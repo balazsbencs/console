@@ -51,11 +51,156 @@ class Compand(ctypes.Structure):
     _fields_ = [("compressor", CompandGain * 2), ("expander", CompandGain * 2)]
 
 
+class TapeHead(ctypes.Structure):
+    _fields_ = [("peak", (ctypes.c_float * 5) * 2), ("history", ctypes.c_double * 16)]
+
+
+class WetControls(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_float) for name in (
+        "drive", "width", "saturation", "compand_amount", "comp_exp_mix",
+        "tilt", "bump_frequency", "bump_db",
+    )]
+
+
+class Wet(ctypes.Structure):
+    _fields_ = [
+        ("play", Play * 2), ("head", TapeHead), ("compand", Compand),
+        ("crossover", Crossover), ("bands", PhaseHistory),
+        ("rate", ctypes.c_float), ("drive", ctypes.c_float),
+        ("low_gain", ctypes.c_float), ("high_gain", ctypes.c_float),
+        ("dc_feedback", ctypes.c_float), ("dc_feed", ctypes.c_float),
+        ("dc_input", ctypes.c_float * 2), ("dc_output", ctypes.c_float * 2),
+    ]
+
+
 FloatPointer = ctypes.POINTER(ctypes.c_float)
 
 
 class Buffer(ctypes.Structure):
     _fields_ = [("unused", ctypes.c_void_p), ("channels", ctypes.POINTER(FloatPointer))]
+
+
+class AudioBlock(ctypes.Structure):
+    _fields_ = [("channels", ctypes.POINTER(FloatPointer)), ("count", ctypes.c_size_t),
+                ("start", ctypes.c_size_t), ("frames", ctypes.c_size_t)]
+
+
+class TapeBlock(ctypes.Structure):
+    _fields_ = [
+        ("unused", ctypes.c_void_p), ("channels", ctypes.POINTER(FloatPointer)),
+        ("count", ctypes.c_int), ("capacity", ctypes.c_int),
+        ("gain", ctypes.c_float), ("flags", ctypes.c_uint64),
+    ]
+
+
+def compare_wet(lib, base, rng):
+    lib.rs_tape_wet_reset.argtypes = [ctypes.POINTER(Wet), ctypes.c_float, ctypes.c_float,
+                                     ctypes.POINTER(WetControls)]
+    lib.rs_tape_wet_reset.restype = ctypes.c_bool
+    lib.rs_tape_wet_set.argtypes = [ctypes.POINTER(Wet), ctypes.POINTER(WetControls)]
+    lib.rs_tape_wet_set.restype = ctypes.c_bool
+    lib.rs_tape_wet_process.argtypes = [ctypes.POINTER(Wet), FloatPointer, FloatPointer, ctypes.c_size_t]
+    lib.rs_tape_wet_process.restype = None
+
+    init = ctypes.CFUNCTYPE(None, ctypes.c_void_p)(base + 0x5A6A20)
+    prepare = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_float)(base + 0x4F06E0)
+    compand = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_float, ctypes.c_float)(base + 0x5A5220)
+    select_play = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int)(base + 0x5A53D0)
+    process = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(TapeBlock))(base + 0x5A55A0)
+    total = 0
+    for rate in (1000, 44100, 48000, 96000, 192000, 1536000):
+        state = Wet()
+        controls = WetControls(1.0, 0.7, 0.5, 0.2, 0.2, 0.2, 62, 1.5)
+        assert lib.rs_tape_wet_reset(ctypes.byref(state), rate, 9000, ctypes.byref(controls))
+        native = ctypes.create_string_buffer(0x1098)
+        init(native)
+        buffers = [(ctypes.c_float * 64)() for _ in range(4)]
+        native_bands = []
+        for offset, channels in ((0x1010, buffers[:2]), (0x1038, buffers[2:])):
+            block = TapeBlock(None, (FloatPointer * 2)(*channels), 2, 2, 1, 0)
+            ctypes.memmove(ctypes.byref(native, offset), ctypes.byref(block), ctypes.sizeof(block))
+            # Retain the pointer array after copying the block by value.
+            native_bands.append(block)
+        for offset in (0, 0x320, 0x640, 0x960):
+            prepare(ctypes.byref(native, offset + 0x240), rate)
+        for offset in (0xE50, 0xE68):
+            struct.pack_into("<24s", native, offset, bytes(state.crossover))
+        struct.pack_into("<2f", native, 0xFA4, state.dc_feed, state.dc_feedback)
+        struct.pack_into("<f", native, 0xFBC, rate)
+        for offset in (0xCE0, 0xD98):
+            struct.pack_into("<3d", native, offset, controls.drive, controls.width, controls.saturation)
+            struct.pack_into("<d", native, offset + 0x40, 0.001)
+            struct.pack_into("<d", native, offset + 0x70, 0.75)
+        select_play(native, 5)
+
+        for drive, saturation, tilt in ((1.0, 0.5, 0.2), (6.309573445, 1.0, 0.6), (0.158489319, 0.2, 0)):
+            controls.drive, controls.saturation, controls.tilt = drive, saturation, tilt
+            assert lib.rs_tape_wet_set(ctypes.byref(state), ctypes.byref(controls))
+            compand(native, controls.compand_amount, controls.comp_exp_mix)
+            struct.pack_into("<2f", native, 0xFD4, state.low_gain, state.high_gain)
+            struct.pack_into("<f", native, 0xFEC, controls.drive)
+            for stage in range(2):
+                struct.pack_into("<20s", native, 0xEE0 + stage * 0x1C, bytes(state.head.peak[stage]))
+            for offset in (0xCE0, 0xD98):
+                struct.pack_into("<3d", native, offset + 0x20, controls.drive, controls.width, controls.saturation)
+            for block in range(32):
+                samples = [(ctypes.c_float * 64)(*(rng.uniform(-1, 1) for _ in range(64)))
+                           for _ in range(2)]
+                port = [(ctypes.c_float * 64)(*channel) for channel in samples]
+                native_block = TapeBlock(None, (FloatPointer * 2)(*samples), 2, 2, 1, 0)
+                process(native, ctypes.byref(native_block))
+                lib.rs_tape_wet_process(ctypes.byref(state), *port, 64)
+                assert [bytes(c) for c in port] == [bytes(c) for c in samples], (
+                    rate, drive, tilt, block, max(abs(a - b) for c, d in zip(port, samples) for a, b in zip(c, d))
+                )
+                total += 128
+    print(f"Tape wet path matched native output across {total:,} samples.")
+
+
+def compare_head(lib, image, base, rng):
+    lib.rs_tape_head_set.argtypes = [ctypes.POINTER(TapeHead), *([ctypes.c_float] * 3)]
+    lib.rs_tape_head_set.restype = ctypes.c_bool
+    lib.rs_tape_head_process.argtypes = [ctypes.POINTER(TapeHead), FloatPointer, FloatPointer, ctypes.c_size_t]
+    lib.rs_tape_head_process.restype = None
+
+    libm = ctypes.CDLL("libm.so.6")
+    for function in (libm.sinf, libm.cosf):
+        function.argtypes = [ctypes.c_float]
+        function.restype = ctypes.c_float
+
+    @ctypes.CFUNCTYPE(ctypes.c_double, ctypes.c_float)
+    def sincos_pair(angle):
+        # Darwin returns the two packed float values in XMM0.
+        return struct.unpack("<d", struct.pack("<2f", libm.sinf(angle), libm.cosf(angle)))[0]
+
+    struct.pack_into("<Q", image, 0x17E7758, ctypes.cast(sincos_pair, ctypes.c_void_p).value)
+    prepare = ctypes.CFUNCTYPE(None, ctypes.c_void_p, *([ctypes.c_float] * 3), ctypes.c_int)(base + 0x5128F0)
+    post_solver = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(AudioBlock))(base + 0x5A98A0)
+    total = 0
+    for rate in (1000, 44100, 48000, 96000, 192000, 1536000):
+        native = ctypes.create_string_buffer(0x1098)
+        struct.pack_into("<f", native, 0xFBC, rate)
+        head = TapeHead()
+        for frequency, gain in ((62, 1), (80, 6), (400, -6), (62, 0)):
+            assert lib.rs_tape_head_set(ctypes.byref(head), rate, frequency, gain)
+            for stage, frequency_scale, gain_scale in ((0, 1, 1), (1, 2, -0.5)):
+                offset = 0xEE0 + stage * 0x1C
+                prepare(ctypes.byref(native, offset), frequency * frequency_scale / rate,
+                        1.0, gain * gain_scale, 4)
+                assert bytes(head.peak[stage]) == native.raw[offset:offset + 20], (
+                    rate, frequency, gain, stage
+                )
+            for block in range(24):
+                samples = [(ctypes.c_float * 64)(*(rng.uniform(-1, 1) for _ in range(64)))
+                           for _ in range(2)]
+                port = [(ctypes.c_float * 64)(*channel) for channel in samples]
+                native_block = AudioBlock((FloatPointer * 2)(*samples), 2, 0, 64)
+                post_solver(native, ctypes.byref(native_block))
+                lib.rs_tape_head_process(ctypes.byref(head), *port, 64)
+                assert [bytes(c) for c in port] == [bytes(c) for c in samples], (rate, frequency, gain, block)
+                assert bytes(head.history) == native.raw[0xF18:0xF98], (rate, frequency, gain, block, "history")
+                total += 128
+    print(f"Tape head-bump stages matched native output and history across {total:,} samples.")
 
 
 def compare_compand(lib, image, base, rng):
@@ -147,6 +292,7 @@ def compare_compand(lib, image, base, rng):
                     stereo_total += 256
     print(f"Tape compander matched native gain across {total:,} samples.")
     print(f"Tape compression and expansion matched native stereo output across {stereo_total:,} samples.")
+    return memset_pattern16
 
 
 def compare_crossover(lib, image, base, rng):
@@ -273,8 +419,11 @@ def main():
                         total += 1
     print(f"Play solver matched native output and history bit for bit across {total:,} samples.")
     compare_crossover(lib, image, base, rng)
-    compare_compand(lib, image, base, rng)
+    pattern_callback = compare_compand(lib, image, base, rng)
+    compare_head(lib, image, base, rng)
+    compare_wet(lib, base, rng)
     image.close()
+    del pattern_callback
 
 
 if __name__ == "__main__":

@@ -56,6 +56,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.6.0"));
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",
         .url = "", .version = "1", .get_extension = extension, .request_restart = request,
@@ -104,7 +105,7 @@ int main(int argc, char **argv) {
     assert(memcmp(output, input, sizeof(output)) != 0);
     const rs_dist_v2_type menu[] = {RS_DIST_V2_TUBE_PAIR, RS_DIST_V2_IRON,
         RS_DIST_V2_CRUNCH, RS_DIST_V2_HEAVY, RS_DIST_V2_ZAP, RS_DIST_V2_AIR_PRESSURE,
-        RS_DIST_V2_CLASSIC_PRE, RS_DIST_V2_PORTA};
+        RS_DIST_V2_CLASSIC_PRE, RS_DIST_V2_PORTA, RS_DIST_V2_TAPE};
     float previous[2][FRAMES];
     for (unsigned character = 0; character < sizeof(menu) / sizeof(*menu); ++character) {
         changes[0].header.time = 0;
@@ -123,7 +124,8 @@ int main(int argc, char **argv) {
         assert(rs_dist_v2_tube_set(core, &parameters));
         rs_dist_v2_tube_reset(core);
         memcpy(expected, input, sizeof(expected));
-        rs_dist_v2_tube_process(core, expected[0], expected[1], FRAMES);
+        rs_dist_v2_tube_process(core, expected[0], expected[1], change);
+        rs_dist_v2_tube_process(core, expected[0] + change, expected[1] + change, FRAMES - change);
         assert(memcmp(output, expected, sizeof(output)) == 0);
         if (character)
             assert(memcmp(output, previous, sizeof(output)) != 0);
@@ -143,12 +145,26 @@ int main(int argc, char **argv) {
     assert(memcmp(output, expected, sizeof(output)) == 0);
     assert(memcmp(output, previous, sizeof(output)) != 0);
 
-    /* Porta's linked envelopes must advance identically across host block boundaries. */
-    rs_dist_v2_tube_reset(core);
-    memcpy(expected, input, sizeof(expected));
-    rs_dist_v2_tube_process(core, expected[0], expected[1], change);
-    rs_dist_v2_tube_process(core, expected[0] + change, expected[1] + change, FRAMES - change);
-    assert(memcmp(output, expected, sizeof(output)) == 0);
+    /* Exercise Tape's wet, dry and Focus branches across host block boundaries. */
+    changes[0].param_id = 7001;
+    changes[0].value = .62;
+    parameters.mix = .62f;
+    changes[1].param_id = 7006;
+    for (unsigned cut = 0; cut < 2; ++cut) {
+        changes[1].value = cut;
+        parameters.cut = cut;
+        assert(rs_dist_v2_tube_set(core, &parameters));
+        plugin->reset(plugin);
+        assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+        rs_dist_v2_tube_reset(core);
+        memcpy(expected, input, sizeof(expected));
+        rs_dist_v2_tube_process(core, expected[0], expected[1], change);
+        rs_dist_v2_tube_process(core, expected[0] + change, expected[1] + change, FRAMES - change);
+        assert(memcmp(output, expected, sizeof(output)) == 0);
+        if (cut)
+            assert(memcmp(output, previous, sizeof(output)) != 0);
+        memcpy(previous, output, sizeof(previous));
+    }
 
     plugin->stop_processing(plugin);
     plugin->deactivate(plugin);
@@ -162,7 +178,7 @@ int main(int argc, char **argv) {
     assert(state->save(plugin, &writer) && saved.size == sizeof(saved.bytes));
     assert(state->load(plugin, &reader));
     double value;
-    assert(params->get_value(plugin, 7008, &value) && value == 7);
+    assert(params->get_value(plugin, 7008, &value) && value == 8);
     assert(params->get_value(plugin, 7009, &value) && fabs(value - .55) < 1e-7);
     assert(params->get_value(plugin, 7010, &value) && fabs(value - .8) < 1e-7);
 
@@ -170,6 +186,7 @@ int main(int argc, char **argv) {
     saved.bytes[8] = 10;
     saved.size = 12 + 10 * 8;
     saved.bytes[12 + 8 * 8 + 4 + 2] = 0xa0; /* Float32 Character 5 (Air Pressure). */
+    saved.bytes[12 + 8 * 8 + 4 + 3] = 0x40;
     saved.offset = 0;
     assert(state->load(plugin, &reader));
     assert(params->get_value(plugin, 7008, &value) && value == 5);

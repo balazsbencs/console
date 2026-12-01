@@ -8,6 +8,7 @@
 #include "noise_follow_filter.h"
 #include "peak_eq.h"
 #include "relations.h"
+#include "tape_wet.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -41,6 +42,9 @@ struct rs_dist_v2_tube {
     porta_history porta;
     float porta_drive, porta_trim, porta_knee_adjust, porta_attack, porta_release;
     float porta_dc_pole, porta_dc_feed;
+    rs_tape_wet tape;
+    rs_tape_phase_history tape_dry, tape_remainder;
+    bool tape_ready;
     float dc_coefficients[5], dc_history[2][4];
     unsigned remaining;
 };
@@ -84,7 +88,7 @@ bool rs_dist_v2_tube_set(rs_dist_v2_tube *s, const rs_dist_v2_tube_params *p) {
 }
 
 bool rs_dist_v2_tube_set_model(rs_dist_v2_tube *s, rs_dist_v2_type character, float flux) {
-    if (!s || (unsigned)character >= RS_DIST_V2_TYPE_COUNT || character == RS_DIST_V2_TAPE ||
+    if (!s || (unsigned)character >= RS_DIST_V2_TYPE_COUNT ||
         !(flux >= 0 && flux <= 1))
         return false;
     s->requested_character = character;
@@ -166,6 +170,9 @@ void rs_dist_v2_tube_reset(rs_dist_v2_tube *s) {
     float idle_b = porta_saturate(idle_a + .0005f, 0, .6f, .52f);
     s->porta.held[1] = s->porta.level[1] = idle_a;
     s->porta.previous_input[0] = s->porta.previous_input[1] = (idle_b - .001f) - .0005f;
+    s->tape_ready = false;
+    s->tape_dry = (rs_tape_phase_history){0};
+    s->tape_remainder = (rs_tape_phase_history){0};
     memset(s->dc_history, 0, sizeof(s->dc_history));
     s->remaining = 0;
 }
@@ -192,10 +199,23 @@ static void begin_batch(rs_dist_v2_tube *s) {
     s->overload = s->overload_amount;
     rs_dist_v2_map(s->character, amount, p->mix, s->overload, p->enabled, &s->routing);
     rs_dist_v2_focus_set(&s->focus, p->low_hz, p->high_hz, p->cut);
-    if (s->character == RS_DIST_V2_CLASSIC_PRE || s->character == RS_DIST_V2_PORTA) {
+    if (s->character >= RS_DIST_V2_TAPE) {
         rs_dist_targets t;
         rs_dist_flux_targets(&s->flux, &legacy, &t);
-        if (s->character == RS_DIST_V2_CLASSIC_PRE) {
+        s->makeup = 1;
+        if (s->character == RS_DIST_V2_TAPE) {
+            const rs_tape_wet_controls controls = {
+                .drive = db_to_gain(-16 + 32 * amount), .width = .7f, .saturation = amount,
+                .compand_amount = rs_relation_from_to(amount, 0, 1, .05f, .4f, (.2f - .05f) / (.4f - .05f)),
+                .comp_exp_mix = .2f, .tilt = .2f, .bump_frequency = 62,
+                .bump_db = retro_scale_fit3(amount, 0, 6, 1.5f),
+            };
+            if (s->tape_ready)
+                rs_tape_wet_set(&s->tape, &controls);
+            else if (s->routing.wet_enabled)
+                s->tape_ready = rs_tape_wet_reset(&s->tape, s->focus.rate, 9000, &controls);
+            s->makeup = db_to_gain(retro_scale_fit3(amount, -3.7417f, -7, -6));
+        } else if (s->character == RS_DIST_V2_CLASSIC_PRE) {
             s->preamp_drive = db_to_gain(16 * amount);
             s->preamp_knee = .5f + 3 * amount;
             s->preamp_trim = db_to_gain(retro_scale_fit3(amount, 0, -3.0351f, -2.9802f));
@@ -211,7 +231,6 @@ static void begin_batch(rs_dist_v2_tube *s) {
         s->flux_out = t.output_gain;
         s->pre_gain = 1;
         s->post_gain = 1;
-        s->makeup = 1;
         s->remaining = 64;
         return;
     }
@@ -314,6 +333,10 @@ static void process_porta(rs_dist_v2_tube *s, float *left, float *right, size_t 
 
 static void process_character(rs_dist_v2_tube *s, float *left, float *right, size_t frames) {
     unsigned i = (unsigned)s->character;
+    if (i == RS_DIST_V2_TAPE) {
+        rs_tape_wet_process(&s->tape, left, right, frames);
+        return;
+    }
     if (i == RS_DIST_V2_PORTA) {
         process_porta(s, left, right, frames);
         return;
@@ -355,6 +378,7 @@ void rs_dist_v2_tube_process(rs_dist_v2_tube *s, float *left, float *right, size
         if (!s->remaining)
             begin_batch(s);
         size_t count = frames < s->remaining ? frames : s->remaining;
+        const bool tape = s->character == RS_DIST_V2_TAPE && s->tape_ready && s->routing.wet_enabled;
         if (s->routing.wet_enabled && s->routing.wet_input > 0) {
             float wet[2][64], remainder[2][64], overload_gain[64];
             float input_gain = s->routing.wet_input * s->flux_in;
@@ -368,6 +392,10 @@ void rs_dist_v2_tube_process(rs_dist_v2_tube *s, float *left, float *right, size
                 for (size_t i = 0; i < count; ++i)
                     wet[c][i] *= s->pre_gain;
             process_character(s, wet[0], wet[1], count);
+            if (tape && !s->focus.cut)
+                rs_tape_phase_process(&s->tape.crossover, &s->tape_remainder, remainder[0], remainder[1], count);
+            if (tape && s->routing.dry_mix > 0)
+                rs_tape_phase_process(&s->tape.crossover, &s->tape_dry, left, right, count);
             float *out[] = {left, right};
             for (unsigned c = 0; c < 2; ++c)
                 for (size_t i = 0; i < count; ++i) {
@@ -378,6 +406,8 @@ void rs_dist_v2_tube_process(rs_dist_v2_tube *s, float *left, float *right, size
                         band += remainder[c][i];
                     out[c][i] = out[c][i] * s->routing.dry_mix + band * s->flux_out;
                 }
+        } else if (tape) {
+            rs_tape_phase_process(&s->tape.crossover, &s->tape_dry, left, right, count);
         }
         left += count;
         right += count;

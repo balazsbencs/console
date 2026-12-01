@@ -301,8 +301,8 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.5.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
-Air Pressure, Classic Pre and Porta through the host's generic parameter
+`RetroStudyDistort.clap` 0.6.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+Air Pressure, Classic Pre, Porta and Tape through the host's generic parameter
 editor. Turn Enable on and raise Amount. The editor also exposes Overload, Mix, Flux, Magnitude, Low
 Cutoff, High Cutoff, Focus/Cut and host Bypass. The plugin uses stereo
 float32 buffers and reports zero latency.
@@ -315,4 +315,6 @@ filter coefficient and transition parity still need native v2
 verification. Classic Pre uses its recovered three-stage core at the host
 sample rate with the factory emphasis and internal bias settings.
 Porta uses its two envelope-driven saturation stages at the host sample
-rate. Tape, oversampling and the Color Rack editor remain pending.
+rate. Tape uses the Play solver, stereo companding and independent phase
+compensation on the dry and Focus remainder paths. Oversampling and the
+Color Rack editor remain pending.
