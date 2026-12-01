@@ -239,3 +239,43 @@ to Samples mode. Version 1 and 2 states default to neutral Tone. [Tone findings]
 Noise Ducking 0.4.0 adds the dry-input Follow envelope in Samples mode.
 Transport events drive the original zero-Follow gate behavior. Versions 1–3
 load with Follow at zero. [Follow findings](noise-control-findings.md#follow-dsp)
+
+## RC-20 Retro Color v2.0.1 Distort
+
+The supplied DMG yielded an x86_64/arm64 VST3 and separate resource packs.
+The x86_64 analysis slice has SHA-256
+`6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02`.
+The original package and extracted files are local. The installer and Lua
+resources were read as data.
+
+- `RC20v2_Config.lua:91–126` identifies six legacy model branches and three
+  additions. Selector IDs 0–8 are Crunch, Heavy, Zap, Tube Pair, Air Pressure,
+  Iron, Tape, Classic Pre and Porta. The menu presents them in a different
+  order, with Tube Pair first and selected by default.
+- `RC20v2_BlockSystemConfig.lua:317–542` places the Focus/Cut split before
+  Overload, the per-model DynamicBias and the selected distortion. The focused
+  band returns through type makeup, a 20 Hz high-pass DC blocker and Overload
+  output restoration. Focus adds the original band complement back. Cut drops
+  that complement and doubles the one-pole filter stages. Oversampling
+  introduces separate alignment paths. Tape also applies phase compensation.
+- `RC20v2_FxModules.lua:354–574` defines the Amount-dependent wet input and dry
+  mix, per-model makeup gains, and the Overload-to-DynamicBias scaling. The
+  Porta scale is 0.01 in the executable Lua declaration.
+- `src/dsp/dist_v2.c` implements these settled targets with Flux at zero and the
+  shared stereo Focus/Cut split. The filter uses the existing code-derived
+  v1 one-pole law, following the v2 resource's description of the shared
+  primitive. Cutoff automation, filter state transitions and the coefficient
+  law still need confirmation against the v2 native routines.
+- v2 Distort remains a partial C implementation. The nonlinear models, native
+  Overload and DynamicBias processing, oversampling and CLAP integration
+  remain open. The deep REA provider was unavailable for this image. The
+  current evidence comes from REA artifact identification, static Mach-O
+  inspection and the extracted graph. The DSP contract test checks control
+  anchors, Focus recombination and the doubled Cut slope.
+
+Retro Study Distort 0.1.0 uses the Tube Pair branch of that graph in a
+standalone CLAP. The v2 Lua branch specifies the existing Magic shape 0
+with the legacy ±12 dB offsets and ±22 dB Amount-scaled staging. The port
+uses the existing v1 C Magic implementation and the v2 settled routing.
+Tests compare the CLAP adapter to the C engine, including a mid-block
+control change. They do not compare rendered output to the commercial plugin.

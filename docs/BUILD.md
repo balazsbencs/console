@@ -298,3 +298,18 @@ python3 tools/compare_native_nxac.py --library build-release/libretro_dsp.so
 python3 tools/compare_native_noise_tone.py --library build-release/libretro_dsp.so
 python3 tools/compare_native_noise_follow.py --library build-release/libretro_dsp.so
 ```
+
+## Retro Study Distort
+
+`RetroStudyDistort.clap` is the first RC-20 v2 Distort build. It exposes the
+Tube Pair branch through the host's generic parameter editor. Turn Enable on
+and raise Amount. Mix, Magnitude, Low Cutoff, High Cutoff, Focus/Cut and host
+Bypass are available. The plugin uses stereo float32 buffers and adds zero
+samples of declared latency. Its first state format uses IDs 7000–7007.
+
+The Tube Pair kernel comes from the existing code-derived C implementation.
+The v2 resources establish its placement, input mix, gain targets, Focus/Cut
+and DC blocking. The current DC block uses the project's 12 dB/octave biquad
+at 20 Hz. Native v2 coefficient and transition parity remain open. The
+Color Rack artwork is the design reference for the pending custom editor.
+Overload, Flux, oversampling and the other eight characters remain pending.

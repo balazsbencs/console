@@ -1,0 +1,19 @@
+#ifndef RS_DIST_V2_TUBE_H
+#define RS_DIST_V2_TUBE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+typedef struct rs_dist_v2_tube rs_dist_v2_tube;
+typedef struct {
+    float amount, mix, magnitude, low_hz, high_hz;
+    bool enabled, cut;
+} rs_dist_v2_tube_params;
+
+rs_dist_v2_tube *rs_dist_v2_tube_create(void);
+void rs_dist_v2_tube_destroy(rs_dist_v2_tube *state);
+bool rs_dist_v2_tube_set(rs_dist_v2_tube *state, const rs_dist_v2_tube_params *parameters);
+bool rs_dist_v2_tube_prepare(rs_dist_v2_tube *state, float rate);
+void rs_dist_v2_tube_reset(rs_dist_v2_tube *state);
+void rs_dist_v2_tube_process(rs_dist_v2_tube *state, float *left, float *right, size_t frames);
+#endif

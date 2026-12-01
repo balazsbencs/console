@@ -1,6 +1,7 @@
 #include "bitcolor.h"
 #include "classic.h"
 #include "classic_chain.h"
+#include "dist_v2.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -126,7 +127,40 @@ static void check_classic_chain_contract(unsigned character,float rate,int cross
     retro_classic_chain_destroy(a);retro_classic_chain_destroy(b);
 }
 
+static void check_dist_v2(void) {
+    rs_dist_v2_targets targets;
+    assert(rs_dist_v2_map(RS_DIST_V2_TUBE_PAIR, .5f, .8f, 1, true, &targets));
+    assert(targets.wet_enabled && targets.wet_input == .8f);
+    assert(fabsf(targets.makeup_db - -4.5f) < 1e-5f && targets.dynamic_bias == .1f);
+    assert(rs_dist_v2_map(RS_DIST_V2_PORTA, 0, 1, 1, true, &targets));
+    assert(!targets.wet_enabled && targets.wet_input == 0 && targets.dry_mix == 1);
+    assert(targets.makeup_db == 0 && fabsf(targets.dynamic_bias - .001f) < 1e-8f);
+    assert(rs_dist_v2_map(RS_DIST_V2_IRON, 1, 1, 1, false, &targets));
+    assert(!targets.wet_enabled && targets.wet_input == 0 && targets.dry_mix == 1);
+    assert(!rs_dist_v2_map(RS_DIST_V2_TYPE_COUNT, 0, 1, 0, true, &targets));
+
+    rs_dist_v2_focus focus;
+    const float input[2][4] = {{1, .2f, -.3f, 0}, {.2f, 0, 1, 0}};
+    float band[2][4], remainder[2][4], cut[2][4];
+    memcpy(band, input, sizeof(band));
+    assert(rs_dist_v2_focus_prepare(&focus, 48000));
+    rs_dist_v2_focus_process(&focus, band[0], band[1], remainder[0], remainder[1], 4);
+    assert(memcmp(band, input, sizeof(band)) == 0);
+    assert(remainder[0][0] == 0 && remainder[1][2] == 0);
+    assert(rs_dist_v2_focus_set(&focus, 250, 3000, false));
+    rs_dist_v2_focus_process(&focus, band[0], band[1], remainder[0], remainder[1], 4);
+    for (unsigned c = 0; c < 2; ++c)
+        for (unsigned i = 0; i < 4; ++i)
+            assert(fabsf(band[c][i] + remainder[c][i] - input[c][i]) < 1e-7f);
+    assert(rs_dist_v2_focus_set(&focus, 250, 3000, true));
+    rs_dist_v2_focus_reset(&focus);
+    memcpy(cut, input, sizeof(cut));
+    rs_dist_v2_focus_process(&focus, cut[0], cut[1], NULL, NULL, 4);
+    assert(fabsf(cut[0][0]) < fabsf(band[0][0]));
+}
+
 int main(void) {
+    check_dist_v2();
     retro_digital_params p = retro_digital_defaults();
     p.smooth = 0.67f; p.feedback = 0.81f; p.rate = 127.0f;
     check_partition(p);
