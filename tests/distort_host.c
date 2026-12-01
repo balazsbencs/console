@@ -103,7 +103,7 @@ int main(int argc, char **argv) {
     assert(memcmp(output, expected, sizeof(output)) == 0);
     assert(memcmp(output, input, sizeof(output)) != 0);
     const rs_dist_v2_type menu[] = {RS_DIST_V2_TUBE_PAIR, RS_DIST_V2_IRON,
-        RS_DIST_V2_CRUNCH, RS_DIST_V2_HEAVY, RS_DIST_V2_ZAP, RS_DIST_V2_AIR_PRESSURE};
+        RS_DIST_V2_CRUNCH, RS_DIST_V2_HEAVY, RS_DIST_V2_ZAP, RS_DIST_V2_AIR_PRESSURE, RS_DIST_V2_CLASSIC_PRE};
     float previous[2][FRAMES];
     for (unsigned character = 0; character < sizeof(menu) / sizeof(*menu); ++character) {
         changes[0].header.time = 0;
@@ -154,13 +154,14 @@ int main(int argc, char **argv) {
     assert(state->save(plugin, &writer) && saved.size == sizeof(saved.bytes));
     assert(state->load(plugin, &reader));
     double value;
-    assert(params->get_value(plugin, 7008, &value) && value == 5);
+    assert(params->get_value(plugin, 7008, &value) && value == 6);
     assert(params->get_value(plugin, 7009, &value) && fabs(value - .55) < 1e-7);
     assert(params->get_value(plugin, 7010, &value) && fabs(value - .8) < 1e-7);
 
     saved.bytes[4] = 2;
     saved.bytes[8] = 10;
     saved.size = 12 + 10 * 8;
+    saved.bytes[12 + 8 * 8 + 4 + 2] = 0xa0; /* Float32 Character 5 (Air Pressure). */
     saved.offset = 0;
     assert(state->load(plugin, &reader));
     assert(params->get_value(plugin, 7008, &value) && value == 5);

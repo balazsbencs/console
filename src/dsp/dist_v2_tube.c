@@ -2,6 +2,7 @@
 
 #include "classic_chain.h"
 #include "classic.h"
+#include "curves.h"
 #include "magic.h"
 #include "noise_biquad.h"
 #include "noise_follow_filter.h"
@@ -29,7 +30,9 @@ struct rs_dist_v2_tube {
     float pre_gain, post_gain, makeup, flux_in, flux_out, flux_amount;
     float overload, overload_amount, overload_envelope;
     float attack, release, bias_smoothing;
-    dynamic_bias bias[RS_DIST_V2_IRON + 1];
+    dynamic_bias bias[RS_DIST_V2_TYPE_COUNT];
+    float preamp_shelf[5], preamp_highpass[5], preamp_history[2][3][4];
+    float preamp_drive, preamp_knee, preamp_trim;
     float dc_coefficients[5], dc_history[2][4];
     unsigned remaining;
 };
@@ -73,7 +76,8 @@ bool rs_dist_v2_tube_set(rs_dist_v2_tube *s, const rs_dist_v2_tube_params *p) {
 }
 
 bool rs_dist_v2_tube_set_model(rs_dist_v2_tube *s, rs_dist_v2_type character, float flux) {
-    if (!s || (unsigned)character > RS_DIST_V2_IRON || !(flux >= 0 && flux <= 1))
+    if (!s || ((unsigned)character > RS_DIST_V2_IRON && character != RS_DIST_V2_CLASSIC_PRE) ||
+        !(flux >= 0 && flux <= 1))
         return false;
     s->requested_character = character;
     s->flux_amount = flux;
@@ -107,6 +111,17 @@ bool rs_dist_v2_tube_prepare(rs_dist_v2_tube *s, float rate) {
             !rs_peak_eq_prepare(&s->heavy_extra[j], rate))
             return false;
     rs_noise_follow_filter(rate, 20, s->dc_coefficients);
+    rs_noise_follow_filter(rate, 10, s->preamp_highpass);
+    /* The Classic Pre emphasis shelves both have unity gain at the factory setting. */
+    float angle = fminf(525 / rate, .49f) * 6.2831855f;
+    float alpha = (sinf(angle) * .5f) / .707f;
+    float twice_alpha = alpha + alpha;
+    float inverse = 1 / (2 + twice_alpha);
+    s->preamp_shelf[0] = 1;
+    s->preamp_shelf[1] = (-4 * cosf(angle)) * inverse;
+    s->preamp_shelf[2] = (2 - twice_alpha) * inverse;
+    s->preamp_shelf[3] = s->preamp_shelf[1];
+    s->preamp_shelf[4] = s->preamp_shelf[2];
     s->attack = expf(-2.1972246f / (rate * .01f));
     s->release = expf(-2.1972246f / (rate * .666f));
     s->bias_smoothing = expf(-6.2831855f / rate);
@@ -129,6 +144,7 @@ void rs_dist_v2_tube_reset(rs_dist_v2_tube *s) {
     rs_dist_flux_reset(&s->flux, 7);
     s->overload_envelope = 0;
     memset(s->bias, 0, sizeof(s->bias));
+    memset(s->preamp_history, 0, sizeof(s->preamp_history));
     memset(s->dc_history, 0, sizeof(s->dc_history));
     s->remaining = 0;
 }
@@ -149,6 +165,20 @@ static void begin_batch(rs_dist_v2_tube *s) {
     s->overload = s->overload_amount;
     rs_dist_v2_map(s->character, amount, p->mix, s->overload, p->enabled, &s->routing);
     rs_dist_v2_focus_set(&s->focus, p->low_hz, p->high_hz, p->cut);
+    if (s->character == RS_DIST_V2_CLASSIC_PRE) {
+        rs_dist_targets t;
+        rs_dist_flux_targets(&s->flux, &legacy, &t);
+        s->preamp_drive = db_to_gain(16 * amount);
+        s->preamp_knee = .5f + 3 * amount;
+        s->preamp_trim = db_to_gain(retro_scale_fit3(amount, 0, -3.0351f, -2.9802f));
+        s->flux_in = t.input_gain;
+        s->flux_out = t.output_gain;
+        s->pre_gain = 1;
+        s->post_gain = 1;
+        s->makeup = 1;
+        s->remaining = 64;
+        return;
+    }
     if (s->character < RS_DIST_V2_TUBE_PAIR) {
         unsigned i = (unsigned)s->character;
         rs_classic_targets t;
@@ -215,6 +245,23 @@ static void apply_overload(rs_dist_v2_tube *s, float *left, float *right, float 
 
 static void process_character(rs_dist_v2_tube *s, float *left, float *right, size_t frames) {
     unsigned i = (unsigned)s->character;
+    if (i == RS_DIST_V2_CLASSIC_PRE) {
+        float *channels[] = {left, right};
+        float level = 1 / s->preamp_knee;
+        for (unsigned c = 0; c < 2; ++c) {
+            float (*history)[4] = s->preamp_history[c];
+            for (size_t frame = 0; frame < frames; ++frame) {
+                float signal = channels[c][frame] * s->preamp_drive;
+                signal = rs_noise_biquad_sample(s->preamp_shelf, history[0], signal);
+                for (unsigned stage = 0; stage < 3; ++stage)
+                    signal = tanhf(signal * s->preamp_knee) * level;
+                signal = rs_noise_biquad_sample(s->preamp_shelf, history[1], signal);
+                signal = rs_noise_biquad_sample(s->preamp_highpass, history[2], signal);
+                channels[c][frame] = signal * s->preamp_trim;
+            }
+        }
+        return;
+    }
     if (i >= RS_DIST_V2_TUBE_PAIR) {
         retro_magic_process(s->magic[i - RS_DIST_V2_TUBE_PAIR], left, right, frames);
         return;

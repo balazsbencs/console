@@ -19,13 +19,16 @@ static const parameter parameters[PARAM_COUNT] = {
     {"Amount", 0, 1, 0}, {"Mix", 0, 1, 1}, {"Enable", 0, 1, 0}, {"Bypass", 0, 1, 0},
     {"Low Cutoff", 20, 20000, 20}, {"High Cutoff", 20, 20000, 20000},
     {"Filter Mode", 0, 1, 0}, {"Magnitude", 0, 1, 1},
-    {"Character", 0, 5, 0}, {"Flux", 0, 1, 0},
+    {"Character", 0, 6, 0}, {"Flux", 0, 1, 0},
     {"Overload", 0, 1, 0},
 };
-static const char *const character_names[] = {"Tube Pair", "Iron", "Crunch", "Heavy", "Zap", "Air Pressure"};
+static const char *const character_names[] = {
+    "Tube Pair", "Iron", "Crunch", "Heavy", "Zap", "Air Pressure", "Classic Pre",
+};
 static const rs_dist_v2_type character_ids[] = {
     RS_DIST_V2_TUBE_PAIR, RS_DIST_V2_IRON, RS_DIST_V2_CRUNCH,
     RS_DIST_V2_HEAVY, RS_DIST_V2_ZAP, RS_DIST_V2_AIR_PRESSURE,
+    RS_DIST_V2_CLASSIC_PRE,
 };
 enum { V1_PARAM_COUNT = 8, V2_PARAM_COUNT = 10 };
 static const char *const filter_names[] = {"Focus", "Cut"};
@@ -34,8 +37,8 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.3.0",
-    .description = "RC-20 v2 Distort study with six legacy characters, Overload, Flux, Focus and Cut.",
+    .manual_url = "", .support_url = "", .version = "0.4.0",
+    .description = "RC-20 v2 Distort study with seven characters, Overload, Flux, Focus and Cut.",
     .features = features,
 };
 typedef struct {

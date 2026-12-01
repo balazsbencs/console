@@ -301,4 +301,19 @@ and character-transition behavior still need verification.
 
 The initial REA session identified the artifact. Direct Mach-O inspection
 and targeted Ghidra decompilation supplied the processing evidence above.
-Tape, Classic Pre, Porta and oversampling remain open.
+
+Retro Study Distort 0.4.0 adds Classic Pre at the host sample rate. The
+channel processor at `0x5b6950` applies drive, emphasis, three scaled
+`tanhf` stages, inverse emphasis and a 10 Hz high-pass. The batch wrapper
+at `0x5b5dd0` sets the stage knee to `0.5 + 3 * saturation` with
+reciprocal gain after each stage. The C engine uses the v2 Lua Drive,
+Saturation and OutGain mappings with the factory emphasis of 0 dB at
+525 Hz and the factory internal bias of zero. The host test exercises it
+through the same CLAP and C paths as the legacy characters. Native block
+ramps and oversampled processing remain open.
+
+Tape and Porta remain open. The Tape block dispatches to `0x5a55a0`
+after updating its model and solver at `0x5a5220` and `0x5a53d0`.
+Porta's processing routine starts at `0x5b2d60`, including the linked
+envelope and nonlinear channel paths. The original oversampler also
+requires timing verification for the paired Focus and dry paths.
