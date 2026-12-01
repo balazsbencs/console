@@ -322,7 +322,28 @@ and reciprocal input gain compensation. The host test also checks block
 partition invariance with Porta, Flux and Overload active. Native
 parameter smoothing and oversampled processing remain open.
 
-Tape remains open. The Tape block dispatches to `0x5a55a0` after
-updating its model and solver at `0x5a5220` and `0x5a53d0`.
-The original oversampler also requires timing verification for the
-paired Focus and dry paths.
+The standalone C DSP library now contains Tape's Play hysteresis solver,
+two-band crossover, phase compensation and stereo-linked companding.
+Tape remains outside the CLAP menu while the wet path is being connected. The isolated
+Play dispatcher and leaf at `0x5ad0c0` and `0x5ae570` matched the C port
+bit for bit in output and history across 331,776 samples with changing
+Drive, Width and Saturation. The crossover setup at `0x513030`, split at
+`0x5a8f20` and phase compensation at `0x5aa570` also matched bit for bit
+across 73,728 samples per routine at six sample rates and three cutoffs,
+including 9 kHz. The probe compares individual routines through synthetic
+state. The plugin wrapper, emphasis, head bump and oversampler are still open.
+
+To reproduce the checks on Linux x86_64, pass the local v2.0.1 x86_64
+slice to `tools/compare_native_tape.py --reference PATH`. The probe
+verifies the digest recorded above before loading the numerical routines.
+
+The Tape block dispatches to `0x5a55a0` after updating its solver and
+companding controls at `0x5a53d0` and `0x5a5220`. The compressor and
+expander call the shared gain routine at `0x5aa7b0`. The two compressor bands
+use a stereo mean absolute detector and a −15 dB threshold. The two
+expander bands use a stereo peak detector and a −10 dB threshold. Both
+apply a normalized tanh after the linked gain. The port matches the
+gain routine and its envelope history bit for bit over 221,184 samples.
+The stereo compressor and expander at `0x5a93a0` and `0x5a9fc0` matched
+over 442,368 output samples across both bands and channels.
+Oversampling still requires timing verification for the paired Focus and dry paths.
