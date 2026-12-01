@@ -1,4 +1,5 @@
 #include <clap/clap.h>
+#include "distort_editor.h"
 #include "dist_oversampling.h"
 #include "dist_v2_tube.h"
 #include <math.h>
@@ -14,8 +15,6 @@
 _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Audio parameter publication requires lock-free integers");
 _Static_assert(sizeof(float) == 4, "State format requires 32-bit floats");
 
-enum { AMOUNT, MIX, ENABLE, BYPASS, LOW_HZ, HIGH_HZ, CUT, MAGNITUDE, CHARACTER, FLUX, OVERLOAD,
-       OVERSAMPLING, PARAM_COUNT };
 typedef struct { const char *name; float low, high, initial; } parameter;
 static const parameter parameters[PARAM_COUNT] = {
     {"Amount", 0, 1, 0}, {"Mix", 0, 1, 1}, {"Enable", 0, 1, 0}, {"Bypass", 0, 1, 0},
@@ -41,7 +40,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.7.0",
+    .manual_url = "", .support_url = "", .version = "0.8.0",
     .description = "RC-20 v2 Distort study with nine characters, Overload, Flux, Focus and Cut.",
     .features = features,
 };
@@ -58,6 +57,15 @@ typedef struct {
     bool oversampling;
     float rate;
     uint32_t max_frames;
+#if defined(__APPLE__)
+    void *editor;
+    struct {
+        unsigned parameter;
+        rs_editor_edit type;
+        float value;
+    } editor_events[256];
+    atomic_uint editor_read, editor_write;
+#endif
 } instance;
 
 static instance *self(const clap_plugin_t *plugin) { return plugin->plugin_data; }
@@ -73,13 +81,85 @@ static bool valid_value(unsigned i, double value) {
     return i < PARAM_COUNT && isfinite(value) && value >= parameters[i].low && value <= parameters[i].high
         && (!stepped(i) || value == floor(value));
 }
-static int index_for(clap_id id) { return id >= 7000 && id < 7000 + PARAM_COUNT ? (int)(id - 7000) : -1; }
+static int index_for(clap_id id) {
+    return id >= DISTORT_PARAM_BASE && id < DISTORT_PARAM_BASE + PARAM_COUNT
+        ? (int)(id - DISTORT_PARAM_BASE) : -1;
+}
 static void check_oversampling_restart(instance *s) {
     if (s->active && (value_at(s, OVERSAMPLING) != 0) != s->oversampling &&
         rs_dist_oversampling_factor(s->rate) > 1 &&
         !atomic_exchange_explicit(&s->restart_pending, 1, memory_order_relaxed))
         s->host->request_restart(s->host);
 }
+#if defined(__APPLE__)
+void **rs_distort_editor_slot(const clap_plugin_t *plugin) { return &self(plugin)->editor; }
+
+bool rs_distort_editor_edit(const clap_plugin_t *plugin, unsigned parameter,
+                            rs_editor_edit edit, double value) {
+    instance *s = self(plugin);
+    if (parameter >= PARAM_COUNT || (edit == RS_EDITOR_VALUE && !valid_value(parameter, value)))
+        return false;
+    if (s->host_params) {
+        const unsigned write = atomic_load_explicit(&s->editor_write, memory_order_relaxed);
+        const unsigned read = atomic_load_explicit(&s->editor_read, memory_order_acquire);
+        const unsigned capacity = sizeof(s->editor_events) / sizeof(*s->editor_events);
+        /* Reserve enough space to close a gesture even if the host stops draining values. */
+        const unsigned required = edit == RS_EDITOR_BEGIN ? 3 : edit == RS_EDITOR_VALUE ? 2 : 1;
+        if (write - read > capacity - required)
+            return false;
+        const unsigned slot = write % capacity;
+        s->editor_events[slot].parameter = parameter;
+        s->editor_events[slot].type = edit;
+        s->editor_events[slot].value = (float)value;
+        atomic_store_explicit(&s->editor_write, write + 1, memory_order_release);
+    }
+    if (edit == RS_EDITOR_VALUE) {
+        atomic_store_explicit(&s->values[parameter], float_bits((float)value), memory_order_relaxed);
+        if (parameter == OVERSAMPLING)
+            check_oversampling_restart(s);
+        if (s->host_params == NULL) {
+            const clap_host_state_t *state = s->host->get_extension(s->host, CLAP_EXT_STATE);
+            if (state)
+                state->mark_dirty(s->host);
+        }
+    }
+    if (s->host_params)
+        s->host_params->request_flush(s->host);
+    return true;
+}
+
+static void emit_editor_events(instance *s, const clap_output_events_t *out) {
+    if (!out)
+        return;
+    unsigned read = atomic_load_explicit(&s->editor_read, memory_order_relaxed);
+    const unsigned write = atomic_load_explicit(&s->editor_write, memory_order_acquire);
+    const unsigned capacity = sizeof(s->editor_events) / sizeof(*s->editor_events);
+    for (; read != write; ++read) {
+        const unsigned slot = read % capacity;
+        const clap_id id = DISTORT_PARAM_BASE + s->editor_events[slot].parameter;
+        const rs_editor_edit type = s->editor_events[slot].type;
+        if (type == RS_EDITOR_VALUE) {
+            const clap_event_param_value_t event = {
+                .header = {sizeof(event), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, CLAP_EVENT_IS_LIVE},
+                .param_id = id, .value = s->editor_events[slot].value,
+                .note_id = -1, .port_index = -1, .channel = -1, .key = -1,
+            };
+            if (!out->try_push(out, &event.header))
+                break;
+        } else {
+            const clap_event_param_gesture_t event = {
+                .header = {sizeof(event), 0, CLAP_CORE_EVENT_SPACE_ID,
+                           type == RS_EDITOR_BEGIN ? CLAP_EVENT_PARAM_GESTURE_BEGIN : CLAP_EVENT_PARAM_GESTURE_END,
+                           CLAP_EVENT_IS_LIVE},
+                .param_id = id,
+            };
+            if (!out->try_push(out, &event.header))
+                break;
+        }
+    }
+    atomic_store_explicit(&s->editor_read, read, memory_order_release);
+}
+#endif
 static void apply_dsp_values(instance *s) {
     const float *v=s->applied;
     rs_dist_v2_tube_params p = {
@@ -104,7 +184,12 @@ static bool CLAP_ABI plugin_init(const clap_plugin_t *plugin) {
     return true;
 }
 static void CLAP_ABI destroy(const clap_plugin_t *plugin) {
-    instance *s = self(plugin); rs_dist_v2_tube_destroy(s->dsp); free(s);
+    instance *s = self(plugin);
+#if defined(__APPLE__)
+    rs_distort_gui.destroy(plugin);
+#endif
+    rs_dist_v2_tube_destroy(s->dsp);
+    free(s);
 }
 static bool CLAP_ABI activate(const clap_plugin_t *plugin, double rate, uint32_t min_frames, uint32_t max_frames) {
     instance *s = self(plugin);
@@ -165,6 +250,9 @@ static clap_process_status CLAP_ABI process(const clap_plugin_t *plugin, const c
 #if defined(__SSE__)
     unsigned previous_mxcsr = _mm_getcsr();
     _mm_setcsr(previous_mxcsr | 0x8040u);
+#endif
+#if defined(__APPLE__)
+    emit_editor_events(s, p->out_events);
 #endif
     apply_values(s);
     uint32_t cursor = 0, count = p->in_events ? p->in_events->size(p->in_events) : 0;
@@ -244,7 +332,12 @@ static bool CLAP_ABI param_parse(const clap_plugin_t *p, clap_id id, const char 
     return true;
 }
 static void CLAP_ABI param_flush(const clap_plugin_t *p, const clap_input_events_t *in, const clap_output_events_t *out) {
-    (void)out; instance *s = self(p);
+    instance *s = self(p);
+#if defined(__APPLE__)
+    emit_editor_events(s, out);
+#else
+    (void)out;
+#endif
     if (in) for (uint32_t i = 0, n = in->size(in); i < n; ++i) accept_event(s, in->get(in, i));
     apply_values(s);
 }
@@ -315,6 +408,9 @@ static const void *CLAP_ABI extension(const clap_plugin_t *p, const char *id) {
     if (!strcmp(id, CLAP_EXT_AUDIO_PORTS)) return &ports_ext;
     if (!strcmp(id, CLAP_EXT_STATE)) return &state_ext;
     if (!strcmp(id, CLAP_EXT_LATENCY)) return &latency_ext;
+#if defined(__APPLE__)
+    if (!strcmp(id, CLAP_EXT_GUI)) return &rs_distort_gui;
+#endif
     return NULL;
 }
 static void CLAP_ABI on_main(const clap_plugin_t *p) { (void)p; }
@@ -329,6 +425,10 @@ static const clap_plugin_t *CLAP_ABI factory_create(const clap_plugin_factory_t 
     s->host = host; s->dsp = rs_dist_v2_tube_create();
     if (!s->dsp) { free(s); return NULL; }
     atomic_init(&s->restart_pending, 0);
+#if defined(__APPLE__)
+    atomic_init(&s->editor_read, 0);
+    atomic_init(&s->editor_write, 0);
+#endif
     for (unsigned i = 0; i < PARAM_COUNT; ++i) {
         atomic_init(&s->values[i], float_bits(parameters[i].initial)); s->applied[i] = parameters[i].initial;
     }

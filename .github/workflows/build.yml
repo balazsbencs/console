@@ -11,7 +11,7 @@ permissions:
 jobs:
   macos:
     name: macOS universal CLAP
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Configure universal Release build
@@ -44,7 +44,10 @@ jobs:
               RetroStudyMagnetic) bundle_id=local.retro-study.magnetic; version=0.2.0 ;;
               RetroStudyNoiseDucking) bundle_id=local.retro-study.noise-duck; version=0.4.0 ;;
               RetroStudySpace) bundle_id=local.retro-study.space; version=0.2.0 ;;
-              RetroStudyDistort) bundle_id=local.retro-study.distort; version=0.7.0 ;;
+              RetroStudyDistort)
+                bundle_id=local.retro-study.distort; version=0.8.0
+                test -s "${bundle}/Contents/Resources/color-rack-art.png"
+                ;;
               RetroStudyDriveCores) bundle_id=local.retro-study.drive-cores; version=0.5.0 ;;
             esac
             test "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" = "$bundle_id"
@@ -60,10 +63,16 @@ jobs:
           name: RetroStudy-macOS-universal
           path: dist/*.zip
           if-no-files-found: error
+      - name: Upload Distort editor capture
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: RetroStudy-Distort-editor
+          path: build/RetroStudyDistort-editor.png
+          if-no-files-found: error
 
   linux:
     name: Linux Release and host tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Configure

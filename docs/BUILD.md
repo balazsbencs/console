@@ -301,11 +301,13 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.7.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
-Air Pressure, Classic Pre, Porta and Tape through the host's generic parameter
-editor. Turn Enable on and raise Amount. The editor also exposes Overload, Mix, Flux, Magnitude, Low
-Cutoff, High Cutoff, Focus/Cut, Oversampling and host Bypass. The plugin uses
-stereo float32 buffers.
+`RetroStudyDistort.clap` 0.8.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
+The macOS bundle includes an embedded Color Rack editor. Its Distort
+controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
+Magnitude, Oversampling and Bypass are in the header. The other rack
+sections are visible and inactive. Hosts can also use their generic
+parameter editor. The plugin uses stereo float32 buffers.
 
 Oversampling defaults to Off. When On, it runs at 4× at 44.1/48 kHz and
 2× at 88.2/96 kHz, with six and four host samples of reported latency
@@ -325,4 +327,3 @@ Porta uses its two envelope-driven saturation stages at the host sample
 rate. Tape uses the Play solver, stereo companding and independent phase
 compensation on the dry and Focus remainder paths. Its hysteresis and
 head-bump stages run at the higher rate when oversampling is active.
-The Color Rack editor remains pending.
