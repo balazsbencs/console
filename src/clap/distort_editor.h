@@ -18,6 +18,8 @@ typedef enum {
 #if defined(__APPLE__)
 extern const clap_plugin_gui_t rs_distort_gui;
 void **rs_distort_editor_slot(const clap_plugin_t *plugin);
+void rs_distort_editor_set_visible(const clap_plugin_t *plugin, bool visible);
+void rs_distort_editor_refresh(const clap_plugin_t *plugin);
 bool rs_distort_editor_edit(const clap_plugin_t *plugin, unsigned parameter,
                             rs_editor_edit edit, double value);
 #endif

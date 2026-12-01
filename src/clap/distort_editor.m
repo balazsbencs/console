@@ -296,8 +296,7 @@ static NSImage *load_rack_art(void)
 @interface RSColorRackView : NSView
 - (instancetype)initWithPlugin:(const clap_plugin_t *)plugin;
 - (void)refresh;
-- (void)startUpdates;
-- (void)stopUpdates;
+- (void)endGestures;
 @end
 
 @implementation RSColorRackView {
@@ -306,7 +305,6 @@ static NSImage *load_rack_art(void)
     NSMutableArray<RSColorRackDial *> *_dials;
     NSArray<NSButton *> *_switches;
     NSPopUpButton *_character;
-    NSTimer *_timer;
 }
 - (RSColorRackDial *)dial:(unsigned)parameter title:(NSString *)title rect:(NSRect)rect
                    accent:(NSColor *)accent ivory:(BOOL)ivory horizontal:(BOOL)horizontal
@@ -406,18 +404,8 @@ static NSImage *load_rack_art(void)
     if (_character.selectedItem.tag != character)
         [_character selectItemWithTag:character];
 }
-- (void)tick:(NSTimer *)timer { (void)timer; [self refresh]; }
-- (void)startUpdates
+- (void)endGestures
 {
-    if (!_timer)
-        _timer = [NSTimer scheduledTimerWithTimeInterval:1.0 / 24 target:self
-                                             selector:@selector(tick:) userInfo:nil repeats:YES];
-    [self refresh];
-}
-- (void)stopUpdates
-{
-    [_timer invalidate];
-    _timer = nil;
     for (RSColorRackDial *dial in _dials)
         [dial endGesture];
 }
@@ -514,6 +502,11 @@ static RSColorRackView *rack_view(const clap_plugin_t *plugin)
     return (__bridge RSColorRackView *)*rs_distort_editor_slot(plugin);
 }
 
+void rs_distort_editor_refresh(const clap_plugin_t *plugin)
+{
+    [rack_view(plugin) refresh];
+}
+
 static bool CLAP_ABI supported(const clap_plugin_t *plugin, const char *api, bool floating)
 {
     (void)plugin;
@@ -541,7 +534,8 @@ static void CLAP_ABI destroy(const clap_plugin_t *plugin)
     void **slot = rs_distort_editor_slot(plugin);
     RSColorRackView *view = (__bridge_transfer RSColorRackView *)*slot;
     *slot = NULL;
-    [view stopUpdates];
+    rs_distort_editor_set_visible(plugin, false);
+    [view endGestures];
     [view removeFromSuperview];
 }
 static bool CLAP_ABI get_size(const clap_plugin_t *plugin, uint32_t *width, uint32_t *height)
@@ -597,8 +591,9 @@ static bool CLAP_ABI show(const clap_plugin_t *plugin)
     RSColorRackView *view = rack_view(plugin);
     if (!view.superview)
         return false;
+    rs_distort_editor_set_visible(plugin, true);
     view.hidden = NO;
-    [view startUpdates];
+    [view refresh];
     return true;
 }
 static bool CLAP_ABI hide(const clap_plugin_t *plugin)
@@ -606,8 +601,9 @@ static bool CLAP_ABI hide(const clap_plugin_t *plugin)
     RSColorRackView *view = rack_view(plugin);
     if (!view)
         return false;
+    rs_distort_editor_set_visible(plugin, false);
     view.hidden = YES;
-    [view stopUpdates];
+    [view endGestures];
     return true;
 }
 static bool CLAP_ABI set_scale(const clap_plugin_t *plugin, double scale)

@@ -7,12 +7,18 @@
 
 typedef struct {
     unsigned requests;
+    unsigned callbacks;
     unsigned events;
     uint16_t types[64];
     clap_id parameters[64];
 } host_state;
 
 static void CLAP_ABI request(const clap_host_t *host) { (void)host; }
+static void CLAP_ABI callback_requested(const clap_host_t *host)
+{
+    host_state *state = host->host_data;
+    ++state->callbacks;
+}
 static void CLAP_ABI flush_requested(const clap_host_t *host)
 {
     host_state *state = host->host_data;
@@ -77,7 +83,7 @@ int main(int argc, char **argv)
         const clap_host_t host = {
             .clap_version = CLAP_VERSION_INIT, .name = "Distort GUI test", .vendor = "Local",
             .url = "", .version = "1", .host_data = &state, .get_extension = extension,
-            .request_restart = request, .request_process = request, .request_callback = request,
+            .request_restart = request, .request_process = request, .request_callback = callback_requested,
         };
         const clap_plugin_t *plugin = factory->create_plugin(factory, &host, "local.retro-study.distort");
         assert(plugin && plugin->init(plugin));
@@ -152,7 +158,9 @@ int main(int argc, char **argv)
         };
         const clap_input_events_t input = {.ctx = &automation, .size = one_event, .get = event_at};
         params->flush(plugin, &input, &output);
-        [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.2]];
+        check_value(params, plugin, 7001, .72);
+        assert(state.callbacks == 1);
+        plugin->on_main_thread(plugin);
         assert(fabs([labelled(editor, @"Mix").accessibilityValue doubleValue] - .72) < 1e-5);
         assert(state.events == 39);
 

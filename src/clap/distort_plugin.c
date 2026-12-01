@@ -65,6 +65,7 @@ typedef struct {
         float value;
     } editor_events[256];
     atomic_uint editor_read, editor_write;
+    atomic_uint editor_visible, editor_update_pending;
 #endif
 } instance;
 
@@ -93,6 +94,16 @@ static void check_oversampling_restart(instance *s) {
 }
 #if defined(__APPLE__)
 void **rs_distort_editor_slot(const clap_plugin_t *plugin) { return &self(plugin)->editor; }
+
+void rs_distort_editor_set_visible(const clap_plugin_t *plugin, bool visible) {
+    atomic_store_explicit(&self(plugin)->editor_visible, visible, memory_order_relaxed);
+}
+
+static void request_editor_refresh(instance *s) {
+    if (atomic_load_explicit(&s->editor_visible, memory_order_relaxed) &&
+        !atomic_exchange_explicit(&s->editor_update_pending, 1, memory_order_acq_rel))
+        s->host->request_callback(s->host);
+}
 
 bool rs_distort_editor_edit(const clap_plugin_t *plugin, unsigned parameter,
                             rs_editor_edit edit, double value) {
@@ -223,7 +234,13 @@ static void accept_event(instance *s, const clap_event_header_t *header) {
     int i = index_for(event->param_id);
     if (i < 0 || event->note_id != -1 || event->port_index != -1 || event->channel != -1 || event->key != -1 ||
         !valid_value((unsigned)i, event->value)) return;
-    atomic_store_explicit(&s->values[i], float_bits((float)event->value), memory_order_relaxed);
+    const unsigned bits = float_bits((float)event->value);
+#if defined(__APPLE__)
+    if (atomic_exchange_explicit(&s->values[i], bits, memory_order_relaxed) != bits)
+        request_editor_refresh(s);
+#else
+    atomic_store_explicit(&s->values[i], bits, memory_order_relaxed);
+#endif
     if (i == OVERSAMPLING)
         check_oversampling_restart(s);
 }
@@ -393,6 +410,9 @@ static bool CLAP_ABI load_state(const clap_plugin_t *p, const clap_istream_t *st
     for (unsigned i = 0; i < PARAM_COUNT; ++i)
         atomic_store_explicit(&s->values[i], float_bits(values[i]), memory_order_relaxed);
     check_oversampling_restart(s);
+#if defined(__APPLE__)
+    request_editor_refresh(s);
+#endif
     /* Audio state is touched only by process/flush/activate/reset. */
     if (s->host_params) s->host_params->rescan(s->host, CLAP_PARAM_RESCAN_VALUES);
     return true;
@@ -413,7 +433,16 @@ static const void *CLAP_ABI extension(const clap_plugin_t *p, const char *id) {
 #endif
     return NULL;
 }
-static void CLAP_ABI on_main(const clap_plugin_t *p) { (void)p; }
+static void CLAP_ABI on_main(const clap_plugin_t *p) {
+#if defined(__APPLE__)
+    instance *s = self(p);
+    atomic_exchange_explicit(&s->editor_update_pending, 0, memory_order_acq_rel);
+    if (atomic_load_explicit(&s->editor_visible, memory_order_relaxed))
+        rs_distort_editor_refresh(p);
+#else
+    (void)p;
+#endif
+}
 static uint32_t CLAP_ABI factory_count(const clap_plugin_factory_t *f) { (void)f; return 1; }
 static const clap_plugin_descriptor_t *CLAP_ABI factory_descriptor(const clap_plugin_factory_t *f, uint32_t index) {
     (void)f; return index == 0 ? &descriptor : NULL;
@@ -428,6 +457,8 @@ static const clap_plugin_t *CLAP_ABI factory_create(const clap_plugin_factory_t 
 #if defined(__APPLE__)
     atomic_init(&s->editor_read, 0);
     atomic_init(&s->editor_write, 0);
+    atomic_init(&s->editor_visible, 0);
+    atomic_init(&s->editor_update_pending, 0);
 #endif
     for (unsigned i = 0; i < PARAM_COUNT; ++i) {
         atomic_init(&s->values[i], float_bits(parameters[i].initial)); s->applied[i] = parameters[i].initial;
