@@ -70,6 +70,7 @@ class Wet(ctypes.Structure):
         ("low_gain", ctypes.c_float), ("high_gain", ctypes.c_float),
         ("dc_feedback", ctypes.c_float), ("dc_feed", ctypes.c_float),
         ("dc_input", ctypes.c_float * 2), ("dc_output", ctypes.c_float * 2),
+        ("head_rate", ctypes.c_float),
     ]
 
 

@@ -45,6 +45,9 @@ struct rs_dist_v2_tube {
     rs_tape_wet tape;
     rs_tape_phase_history tape_dry, tape_remainder;
     bool tape_ready;
+    rs_dist_oversampling oversampling[RS_DIST_V2_TYPE_COUNT];
+    rs_dist_delay dry_delay, remainder_delay;
+    float character_rate;
     float dc_coefficients[5], dc_history[2][4];
     unsigned remaining;
 };
@@ -104,30 +107,38 @@ bool rs_dist_v2_tube_set_overload(rs_dist_v2_tube *s, float overload) {
 }
 
 bool rs_dist_v2_tube_prepare(rs_dist_v2_tube *s, float rate) {
+    return rs_dist_v2_tube_prepare_oversampling(s, rate, false);
+}
+
+bool rs_dist_v2_tube_prepare_oversampling(rs_dist_v2_tube *s, float rate, bool oversampling) {
     if (!s || !rs_dist_v2_focus_prepare(&s->focus, rate))
         return false;
+    unsigned factor = oversampling ? rs_dist_oversampling_factor(rate) : 1;
+    s->character_rate = rate * (float)factor;
+    for (unsigned i = 0; i < RS_DIST_V2_TYPE_COUNT; ++i)
+        rs_dist_oversampling_prepare(&s->oversampling[i], factor);
     for (unsigned i = 0; i < 3; ++i) {
         retro_magic_params magic = retro_magic_defaults();
         magic.character = (float)i;
-        if (!retro_magic_set(s->magic[i], &magic) || !retro_magic_prepare(s->magic[i], rate) ||
-            !retro_classic_prepare(s->classic[i], rate))
+        if (!retro_magic_set(s->magic[i], &magic) || !retro_magic_prepare(s->magic[i], s->character_rate) ||
+            !retro_classic_prepare(s->classic[i], s->character_rate))
             return false;
         for (unsigned j = 0; j < 2; ++j) {
             if (!rs_peak_eq_set(&s->classic_eq[i][j], i == 2 ? 850 : 900, i == 2 ? .2f : .4f, 0) ||
-                !rs_peak_eq_prepare(&s->classic_eq[i][j], rate))
+                !rs_peak_eq_prepare(&s->classic_eq[i][j], s->character_rate))
                 return false;
         }
     }
     for (unsigned j = 0; j < 2; ++j)
         if (!rs_peak_eq_set(&s->heavy_extra[j], 900, .4f, 0) ||
-            !rs_peak_eq_prepare(&s->heavy_extra[j], rate))
+            !rs_peak_eq_prepare(&s->heavy_extra[j], s->character_rate))
             return false;
     rs_noise_follow_filter(rate, 20, s->dc_coefficients);
-    rs_noise_follow_filter(rate, 10, s->preamp_highpass);
-    s->porta_dc_pole = expf(-6.2831855f * (10 / rate));
+    rs_noise_follow_filter(s->character_rate, 10, s->preamp_highpass);
+    s->porta_dc_pole = expf(-6.2831855f * (10 / s->character_rate));
     s->porta_dc_feed = (1 + s->porta_dc_pole) * .5f;
     /* The Classic Pre emphasis shelves both have unity gain at the factory setting. */
-    float angle = fminf(525 / rate, .49f) * 6.2831855f;
+    float angle = fminf(525 / s->character_rate, .49f) * 6.2831855f;
     float alpha = (sinf(angle) * .5f) / .707f;
     float twice_alpha = alpha + alpha;
     float inverse = 1 / (2 + twice_alpha);
@@ -173,6 +184,10 @@ void rs_dist_v2_tube_reset(rs_dist_v2_tube *s) {
     s->tape_ready = false;
     s->tape_dry = (rs_tape_phase_history){0};
     s->tape_remainder = (rs_tape_phase_history){0};
+    for (unsigned i = 0; i < RS_DIST_V2_TYPE_COUNT; ++i)
+        rs_dist_oversampling_reset(&s->oversampling[i]);
+    s->dry_delay = (rs_dist_delay){0};
+    s->remainder_delay = (rs_dist_delay){0};
     memset(s->dc_history, 0, sizeof(s->dc_history));
     s->remaining = 0;
 }
@@ -210,10 +225,12 @@ static void begin_batch(rs_dist_v2_tube *s) {
                 .comp_exp_mix = .2f, .tilt = .2f, .bump_frequency = 62,
                 .bump_db = retro_scale_fit3(amount, 0, 6, 1.5f),
             };
+            if (!s->tape_ready && s->routing.wet_enabled) {
+                s->tape_ready = rs_tape_wet_reset(&s->tape, s->focus.rate, 9000, &controls);
+                s->tape.head_rate = s->character_rate;
+            }
             if (s->tape_ready)
                 rs_tape_wet_set(&s->tape, &controls);
-            else if (s->routing.wet_enabled)
-                s->tape_ready = rs_tape_wet_reset(&s->tape, s->focus.rate, 9000, &controls);
             s->makeup = db_to_gain(retro_scale_fit3(amount, -3.7417f, -7, -6));
         } else if (s->character == RS_DIST_V2_CLASSIC_PRE) {
             s->preamp_drive = db_to_gain(16 * amount);
@@ -224,8 +241,8 @@ static void begin_batch(rs_dist_v2_tube *s) {
             s->porta_trim = db_to_gain(retro_scale_fit3(amount, 0, 8, 2));
             s->porta_knee_adjust = -5 + 10 * rs_relation_from_to(amount, 0, 1, .4f, .2f, .5f);
             float attack = rs_relation_from_to(amount, 0, 1, .01f, .3f, (.1f - .01f) / (.3f - .01f));
-            s->porta_attack = porta_envelope_feed(s->focus.rate, attack);
-            s->porta_release = porta_envelope_feed(s->focus.rate, .2f);
+            s->porta_attack = porta_envelope_feed(s->character_rate, attack);
+            s->porta_release = porta_envelope_feed(s->character_rate, .2f);
         }
         s->flux_in = t.input_gain;
         s->flux_out = t.output_gain;
@@ -331,12 +348,8 @@ static void process_porta(rs_dist_v2_tube *s, float *left, float *right, size_t 
     }
 }
 
-static void process_character(rs_dist_v2_tube *s, float *left, float *right, size_t frames) {
+static void process_character_core(rs_dist_v2_tube *s, float *left, float *right, size_t frames) {
     unsigned i = (unsigned)s->character;
-    if (i == RS_DIST_V2_TAPE) {
-        rs_tape_wet_process(&s->tape, left, right, frames);
-        return;
-    }
     if (i == RS_DIST_V2_PORTA) {
         process_porta(s, left, right, frames);
         return;
@@ -371,6 +384,29 @@ static void process_character(rs_dist_v2_tube *s, float *left, float *right, siz
     rs_peak_eq_process(&s->classic_eq[i][1], left, right, frames);
 }
 
+static void process_character(rs_dist_v2_tube *s, float *left, float *right, size_t frames) {
+    rs_dist_oversampling *oversampling = &s->oversampling[s->character];
+    if (s->character == RS_DIST_V2_TAPE) {
+        rs_tape_wet_process_oversampled(&s->tape, oversampling, left, right, frames);
+    } else if (oversampling->stages) {
+        float high_rate[2][RS_DIST_BLOCK * RS_DIST_MAX_FACTOR];
+        rs_dist_oversampling_up(oversampling, left, right, high_rate, frames);
+        process_character_core(s, high_rate[0], high_rate[1], frames << oversampling->stages);
+        rs_dist_oversampling_down(oversampling, high_rate, left, right, frames);
+    } else {
+        process_character_core(s, left, right, frames);
+    }
+}
+
+unsigned rs_dist_v2_tube_latency(const rs_dist_v2_tube *s) {
+    return s->oversampling[0].latency;
+}
+
+void rs_dist_v2_tube_bypass(rs_dist_v2_tube *s, float *left, float *right, size_t frames) {
+    rs_dist_delay_process(&s->dry_delay, rs_dist_v2_tube_latency(s), left, right, frames);
+    s->remainder_delay = (rs_dist_delay){0};
+}
+
 void rs_dist_v2_tube_process(rs_dist_v2_tube *s, float *left, float *right, size_t frames) {
     if (!s || !s->focus.rate || !left || !right)
         return;
@@ -394,6 +430,8 @@ void rs_dist_v2_tube_process(rs_dist_v2_tube *s, float *left, float *right, size
             process_character(s, wet[0], wet[1], count);
             if (tape && !s->focus.cut)
                 rs_tape_phase_process(&s->tape.crossover, &s->tape_remainder, remainder[0], remainder[1], count);
+            rs_dist_delay_process(&s->remainder_delay, rs_dist_v2_tube_latency(s), remainder[0], remainder[1], count);
+            rs_dist_delay_process(&s->dry_delay, rs_dist_v2_tube_latency(s), left, right, count);
             if (tape && s->routing.dry_mix > 0)
                 rs_tape_phase_process(&s->tape.crossover, &s->tape_dry, left, right, count);
             float *out[] = {left, right};
@@ -406,12 +444,16 @@ void rs_dist_v2_tube_process(rs_dist_v2_tube *s, float *left, float *right, size
                         band += remainder[c][i];
                     out[c][i] = out[c][i] * s->routing.dry_mix + band * s->flux_out;
                 }
-        } else if (tape) {
-            rs_tape_phase_process(&s->tape.crossover, &s->tape_dry, left, right, count);
+        } else {
+            rs_dist_v2_tube_bypass(s, left, right, count);
+            if (tape)
+                rs_tape_phase_process(&s->tape.crossover, &s->tape_dry, left, right, count);
         }
         left += count;
         right += count;
         frames -= count;
         s->remaining -= (unsigned)count;
+        if (!s->remaining)
+            rs_dist_oversampling_finish_batch(&s->oversampling[s->character]);
     }
 }

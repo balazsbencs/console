@@ -8,12 +8,24 @@
 
 enum { FRAMES = 256 };
 
+typedef struct {
+    unsigned restarts, latency_changes;
+} host_calls;
+
+static void CLAP_ABI latency_changed(const clap_host_t *host) {
+    host_calls *calls = host->host_data;
+    ++calls->latency_changes;
+}
 static const void *CLAP_ABI extension(const clap_host_t *host, const char *id) {
     (void)host;
-    (void)id;
-    return NULL;
+    static const clap_host_latency_t latency = {latency_changed};
+    return !strcmp(id, CLAP_EXT_LATENCY) ? &latency : NULL;
 }
 static void CLAP_ABI request(const clap_host_t *host) { (void)host; }
+static void CLAP_ABI restart(const clap_host_t *host) {
+    host_calls *calls = host->host_data;
+    ++calls->restarts;
+}
 
 static uint32_t CLAP_ABI count(const clap_input_events_t *events) {
     (void)events;
@@ -26,7 +38,7 @@ static const clap_event_header_t *CLAP_ABI event_at(const clap_input_events_t *e
 }
 
 typedef struct {
-    uint8_t bytes[100];
+    uint8_t bytes[108];
     size_t size, offset;
 } state_buffer;
 
@@ -56,10 +68,11 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.6.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.7.0"));
+    host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",
-        .url = "", .version = "1", .get_extension = extension, .request_restart = request,
+        .url = "", .version = "1", .host_data = &calls, .get_extension = extension, .request_restart = restart,
         .request_process = request, .request_callback = request,
     };
     const clap_plugin_t *plugin = factory->create_plugin(factory, &host, "local.retro-study.distort");
@@ -182,6 +195,13 @@ int main(int argc, char **argv) {
     assert(params->get_value(plugin, 7009, &value) && fabs(value - .55) < 1e-7);
     assert(params->get_value(plugin, 7010, &value) && fabs(value - .8) < 1e-7);
 
+    saved.bytes[4] = 3;
+    saved.bytes[8] = 11;
+    saved.size = 12 + 11 * 8;
+    saved.offset = 0;
+    assert(state->load(plugin, &reader));
+    assert(params->get_value(plugin, 7011, &value) && value == 0);
+
     saved.bytes[4] = 2;
     saved.bytes[8] = 10;
     saved.size = 12 + 10 * 8;
@@ -201,6 +221,78 @@ int main(int argc, char **argv) {
     assert(params->get_value(plugin, 7000, &value) && fabs(value - .7) < 1e-7);
     assert(params->get_value(plugin, 7008, &value) && value == 0);
     assert(params->get_value(plugin, 7009, &value) && value == 0);
+
+    const clap_plugin_latency_t *latency = plugin->get_extension(plugin, CLAP_EXT_LATENCY);
+    clap_param_info_t os_info;
+    assert(latency && params->get_info(plugin, 11, &os_info) && os_info.id == 7011);
+    assert(!(os_info.flags & CLAP_PARAM_IS_AUTOMATABLE));
+    assert(plugin->activate(plugin, 48000, 1, FRAMES) && latency->get(plugin) == 0);
+    changes[0].param_id = 7011;
+    changes[0].value = 1;
+    changes[1].param_id = 7001;
+    changes[1].value = .62;
+    changes[2].param_id = 7003;
+    changes[2].value = 1;
+    params->flush(plugin, &events, NULL);
+    params->flush(plugin, &events, NULL);
+    assert(calls.restarts == 1 && latency->get(plugin) == 0);
+    plugin->deactivate(plugin);
+
+    const float rates[] = {44100, 48000, 88200, 96000, 192000};
+    const unsigned delays[] = {6, 6, 4, 4, 0};
+    for (unsigned r = 0; r < sizeof(rates) / sizeof(*rates); ++r) {
+        assert(plugin->activate(plugin, rates[r], 1, FRAMES));
+        assert(latency->get(plugin) == delays[r]);
+        assert(plugin->start_processing(plugin));
+        process.in_events = NULL;
+        assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+        for (unsigned c = 0; c < 2; ++c)
+            for (unsigned i = 0; i < FRAMES; ++i)
+                assert(output[c][i] == (i < delays[r] ? 0 : input[c][i - delays[r]]));
+
+        assert(rs_dist_v2_tube_prepare_oversampling(core, rates[r], true));
+        changes[2].value = 0;
+        changes[0].param_id = 7008;
+        changes[1].param_id = 7006;
+        changes[1].value = 0;
+        parameters.cut = false;
+        for (unsigned character = 0; character < sizeof(menu) / sizeof(*menu); ++character) {
+            changes[0].value = character;
+            params->flush(plugin, &events, NULL);
+            plugin->reset(plugin);
+            assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+            assert(rs_dist_v2_tube_set_model(core, menu[character], 0));
+            assert(rs_dist_v2_tube_set_overload(core, 0));
+            assert(rs_dist_v2_tube_set(core, &parameters));
+            rs_dist_v2_tube_reset(core);
+            memcpy(expected, input, sizeof(expected));
+            rs_dist_v2_tube_process(core, expected[0], expected[1], change);
+            rs_dist_v2_tube_process(core, expected[0] + change, expected[1] + change, FRAMES - change);
+            assert(memcmp(expected, output, sizeof(expected)) == 0);
+            for (unsigned i = 0; i < FRAMES; ++i)
+                assert(isfinite(output[0][i]) && isfinite(output[1][i]));
+        }
+        changes[2].value = 1;
+        params->flush(plugin, &events, NULL);
+        plugin->stop_processing(plugin);
+        plugin->deactivate(plugin);
+    }
+    assert(calls.latency_changes == 3);
+
+    saved = (state_buffer){0};
+    assert(state->save(plugin, &writer));
+    changes[0].param_id = 7011;
+    changes[0].value = 0;
+    params->flush(plugin, &events, NULL);
+    assert(state->load(plugin, &reader));
+    assert(params->get_value(plugin, 7011, &value) && value == 1);
+    assert(plugin->activate(plugin, 48000, 1, FRAMES) && latency->get(plugin) == 6);
+    params->flush(plugin, &events, NULL);
+    assert(calls.restarts == 2 && latency->get(plugin) == 6);
+    plugin->deactivate(plugin);
+    assert(plugin->activate(plugin, 48000, 1, FRAMES) && latency->get(plugin) == 0);
+    assert(calls.latency_changes == 5);
+    plugin->deactivate(plugin);
 
     rs_dist_v2_tube_destroy(core);
     plugin->destroy(plugin);

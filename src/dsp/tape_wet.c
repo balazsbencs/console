@@ -20,7 +20,7 @@ static void set_controls(rs_tape_wet *state, const rs_tape_wet_controls *control
     state->high_gain = controls->tilt * 1.5f + 0.5f;
     state->low_gain = 1.0f / state->high_gain;
     rs_tape_compand_set(&state->compand, controls->compand_amount, controls->comp_exp_mix);
-    rs_tape_head_set(&state->head, state->rate, controls->bump_frequency, controls->bump_db);
+    rs_tape_head_set(&state->head, state->head_rate, controls->bump_frequency, controls->bump_db);
 }
 
 bool rs_tape_wet_reset(rs_tape_wet *state, float rate, float cutoff, const rs_tape_wet_controls *controls)
@@ -31,6 +31,7 @@ bool rs_tape_wet_reset(rs_tape_wet *state, float rate, float cutoff, const rs_ta
     }
 
     prepared.rate = rate;
+    prepared.head_rate = rate;
     prepared.dc_feedback = expf((10.0f / rate) * -6.2831855f);
     prepared.dc_feed = (1.0f + prepared.dc_feedback) * 0.5f;
     rs_tape_compand_reset(&prepared.compand, rate, controls->compand_amount, controls->comp_exp_mix);
@@ -57,11 +58,21 @@ bool rs_tape_wet_set(rs_tape_wet *state, const rs_tape_wet_controls *controls)
     return true;
 }
 
-void rs_tape_wet_process(rs_tape_wet *state, float *left, float *right, size_t frames)
+static void process_hysteresis(rs_tape_wet *state, float *left, float *right, size_t count)
+{
+    float *const channels[] = {left, right};
+    for (unsigned c = 0; c < 2; ++c)
+        for (size_t i = 0; i < count; ++i)
+            channels[c][i] = (float)rs_tape_play_process(&state->play[c], channels[c][i]);
+    rs_tape_head_process(&state->head, left, right, count);
+}
+
+void rs_tape_wet_process_oversampled(rs_tape_wet *state, rs_dist_oversampling *oversampling,
+                                    float *left, float *right, size_t frames)
 {
     while (frames) {
-        const size_t count = frames > 64 ? 64 : frames;
-        float low_band[2][64], high_band[2][64];
+        const size_t count = frames > RS_DIST_BLOCK ? RS_DIST_BLOCK : frames;
+        float low_band[2][RS_DIST_BLOCK], high_band[2][RS_DIST_BLOCK];
         float *low[] = {low_band[0], low_band[1]};
         float *high[] = {high_band[0], high_band[1]};
         float *const channels[] = {left, right};
@@ -75,12 +86,17 @@ void rs_tape_wet_process(rs_tape_wet *state, float *left, float *right, size_t f
         }
         rs_tape_compress(&state->compand, state->drive, low, high, count);
         for (int channel = 0; channel < 2; ++channel) {
-            for (size_t i = 0; i < count; ++i) {
-                const float combined = low[channel][i] + high[channel][i];
-                channels[channel][i] = (float)rs_tape_play_process(&state->play[channel], combined);
-            }
+            for (size_t i = 0; i < count; ++i)
+                channels[channel][i] = low[channel][i] + high[channel][i];
         }
-        rs_tape_head_process(&state->head, left, right, count);
+        if (oversampling && oversampling->stages) {
+            float high_rate[2][RS_DIST_BLOCK * RS_DIST_MAX_FACTOR];
+            rs_dist_oversampling_up(oversampling, left, right, high_rate, count);
+            process_hysteresis(state, high_rate[0], high_rate[1], count << oversampling->stages);
+            rs_dist_oversampling_down(oversampling, high_rate, left, right, count);
+        } else {
+            process_hysteresis(state, left, right, count);
+        }
         for (int channel = 0; channel < 2; ++channel) {
             for (size_t i = 0; i < count; ++i) {
                 rs_tape_crossover_split(&state->crossover, &state->bands.merge[channel],
@@ -105,4 +121,9 @@ void rs_tape_wet_process(rs_tape_wet *state, float *left, float *right, size_t f
         right += count;
         frames -= count;
     }
+}
+
+void rs_tape_wet_process(rs_tape_wet *state, float *left, float *right, size_t frames)
+{
+    rs_tape_wet_process_oversampled(state, NULL, left, right, frames);
 }

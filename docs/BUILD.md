@@ -301,20 +301,28 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.6.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.7.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape through the host's generic parameter
 editor. Turn Enable on and raise Amount. The editor also exposes Overload, Mix, Flux, Magnitude, Low
-Cutoff, High Cutoff, Focus/Cut and host Bypass. The plugin uses stereo
-float32 buffers and reports zero latency.
+Cutoff, High Cutoff, Focus/Cut, Oversampling and host Bypass. The plugin uses
+stereo float32 buffers.
 
-State format `RSV2` v3 saves parameter IDs 7000–7010. Sessions saved
+Oversampling defaults to Off. When On, it runs at 4× at 44.1/48 kHz and
+2× at 88.2/96 kHz, with six and four host samples of reported latency
+respectively. It stays at 1× at 176.4/192 kHz. A change at an active rate
+that supports oversampling takes effect when the host reactivates the
+plugin. The dry, Focus remainder and host Bypass paths include that delay.
+
+State format `RSV2` v4 saves parameter IDs 7000–7011. Sessions saved
 with 0.1.0 load with Tube Pair and Flux at zero. Sessions from either
-earlier release load with Overload at zero. The six kernels come
+earlier release load with Overload at zero. Versions 1–3 load with oversampling
+off. The six legacy kernels come
 from the existing code-derived C implementations. Cross-version kernel,
 filter coefficient and transition parity still need native v2
 verification. Classic Pre uses its recovered three-stage core at the host
 sample rate with the factory emphasis and internal bias settings.
 Porta uses its two envelope-driven saturation stages at the host sample
 rate. Tape uses the Play solver, stereo companding and independent phase
-compensation on the dry and Focus remainder paths. Oversampling and the
-Color Rack editor remain pending.
+compensation on the dry and Focus remainder paths. Its hysteresis and
+head-bump stages run at the higher rate when oversampling is active.
+The Color Rack editor remains pending.

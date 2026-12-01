@@ -352,5 +352,21 @@ The two post-solver peaking filters use Q = 1. The second runs at twice
 the first's frequency with half its gain in the opposite direction. Their
 output and double-precision histories matched over 73,728 samples. The
 assembled wet path also matched bit for bit over 73,728 samples, including
-drive, saturation and emphasis changes. Oversampling still requires timing
-verification for the paired Focus and dry paths.
+drive, saturation and emphasis changes.
+
+Retro Study Distort 0.7.0 adds the v2 polyphase IIR oversampler. The stage
+constructor at `0xc539d0` yields transition widths 0.05/0.06 and stopband
+targets −90/−75 dB for up/down on the first stage, then 0.10/0.12 and
+−80/−65 dB on the second. The coefficients and raw stage delays come
+from the isolated constructor. The correction at `0xc1df20` pads the
+rate-adjusted delay with a first-order Thiran all-pass for overall
+latencies of four samples at 2× and six at 4×. The isolated comparison at
+`0xc1e230` and `0xc1e630` matches 98,304 interpolated and 32,768
+decimated samples bit for bit over 64-frame processing intervals,
+including the fractional correction. Reproduce with
+`tools/compare_native_oversampling.py --reference PATH` on Linux x86_64.
+
+The host test covers latency reporting, reactivation after changing
+oversampling, delaying host bypass, older saved states and partitioned
+processing for all nine characters. The oversampling comparison isolates
+the resampler. Full native wrapper parity remains unverified.
