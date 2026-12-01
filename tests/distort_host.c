@@ -25,6 +25,29 @@ static const clap_event_header_t *CLAP_ABI event_at(const clap_input_events_t *e
     return &values[i].header;
 }
 
+typedef struct {
+    uint8_t bytes[92];
+    size_t size, offset;
+} state_buffer;
+
+static int64_t CLAP_ABI write_state(const clap_ostream_t *stream, const void *bytes, uint64_t count) {
+    state_buffer *buffer = stream->ctx;
+    if (count > sizeof(buffer->bytes) - buffer->size)
+        return -1;
+    memcpy(buffer->bytes + buffer->size, bytes, (size_t)count);
+    buffer->size += (size_t)count;
+    return (int64_t)count;
+}
+
+static int64_t CLAP_ABI read_state(const clap_istream_t *stream, void *bytes, uint64_t count) {
+    state_buffer *buffer = stream->ctx;
+    size_t remaining = buffer->size - buffer->offset;
+    size_t copy = count < remaining ? (size_t)count : remaining;
+    memcpy(bytes, buffer->bytes + buffer->offset, copy);
+    buffer->offset += copy;
+    return (int64_t)copy;
+}
+
 int main(int argc, char **argv) {
     assert(argc == 2);
     void *library = dlopen(argv[1], RTLD_LOCAL | RTLD_NOW);
@@ -79,10 +102,61 @@ int main(int argc, char **argv) {
     rs_dist_v2_tube_process(core, expected[0] + change, expected[1] + change, FRAMES - change);
     assert(memcmp(output, expected, sizeof(output)) == 0);
     assert(memcmp(output, input, sizeof(output)) != 0);
+    const rs_dist_v2_type menu[] = {RS_DIST_V2_TUBE_PAIR, RS_DIST_V2_IRON,
+        RS_DIST_V2_CRUNCH, RS_DIST_V2_HEAVY, RS_DIST_V2_ZAP, RS_DIST_V2_AIR_PRESSURE};
+    float previous[2][FRAMES];
+    for (unsigned character = 0; character < sizeof(menu) / sizeof(*menu); ++character) {
+        changes[0].header.time = 0;
+        changes[0].param_id = 7008;
+        changes[0].value = character;
+        changes[1].header.time = 0;
+        changes[1].param_id = 7009;
+        changes[1].value = .55;
+        changes[2].header.time = 0;
+        changes[2].param_id = 7006;
+        changes[2].value = character % 2;
+        plugin->reset(plugin);
+        assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+        assert(rs_dist_v2_tube_set_model(core, menu[character], .55f));
+        parameters.cut = character % 2;
+        assert(rs_dist_v2_tube_set(core, &parameters));
+        rs_dist_v2_tube_reset(core);
+        memcpy(expected, input, sizeof(expected));
+        rs_dist_v2_tube_process(core, expected[0], expected[1], FRAMES);
+        assert(memcmp(output, expected, sizeof(output)) == 0);
+        if (character)
+            assert(memcmp(output, previous, sizeof(output)) != 0);
+        for (unsigned i = 0; i < FRAMES; ++i)
+            assert(isfinite(output[0][i]) && isfinite(output[1][i]));
+        memcpy(previous, output, sizeof(previous));
+    }
 
-    rs_dist_v2_tube_destroy(core);
     plugin->stop_processing(plugin);
     plugin->deactivate(plugin);
+
+    const clap_plugin_state_t *state = plugin->get_extension(plugin, CLAP_EXT_STATE);
+    const clap_plugin_params_t *params = plugin->get_extension(plugin, CLAP_EXT_PARAMS);
+    assert(state && params);
+    state_buffer saved = {0};
+    clap_ostream_t writer = {.ctx = &saved, .write = write_state};
+    clap_istream_t reader = {.ctx = &saved, .read = read_state};
+    assert(state->save(plugin, &writer) && saved.size == sizeof(saved.bytes));
+    assert(state->load(plugin, &reader));
+    double value;
+    assert(params->get_value(plugin, 7008, &value) && value == 5);
+    assert(params->get_value(plugin, 7009, &value) && fabs(value - .55) < 1e-7);
+
+    /* A v1 stream ends after the original eight parameter records. */
+    saved.bytes[4] = 1;
+    saved.bytes[8] = 8;
+    saved.size = 12 + 8 * 8;
+    saved.offset = 0;
+    assert(state->load(plugin, &reader));
+    assert(params->get_value(plugin, 7000, &value) && fabs(value - .7) < 1e-7);
+    assert(params->get_value(plugin, 7008, &value) && value == 0);
+    assert(params->get_value(plugin, 7009, &value) && value == 0);
+
+    rs_dist_v2_tube_destroy(core);
     plugin->destroy(plugin);
     entry->deinit();
     assert(dlclose(library) == 0);

@@ -301,15 +301,15 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` is the first RC-20 v2 Distort build. It exposes the
-Tube Pair branch through the host's generic parameter editor. Turn Enable on
-and raise Amount. Mix, Magnitude, Low Cutoff, High Cutoff, Focus/Cut and host
-Bypass are available. The plugin uses stereo float32 buffers and adds zero
-samples of declared latency. Its first state format uses IDs 7000–7007.
+`RetroStudyDistort.clap` 0.2.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap
+and Air Pressure through the host's generic parameter editor. Turn Enable
+on and raise Amount. The editor also exposes Mix, Flux, Magnitude, Low
+Cutoff, High Cutoff, Focus/Cut and host Bypass. The plugin uses stereo
+float32 buffers and reports zero latency.
 
-The Tube Pair kernel comes from the existing code-derived C implementation.
-The v2 resources establish its placement, input mix, gain targets, Focus/Cut
-and DC blocking. The current DC block uses the project's 12 dB/octave biquad
-at 20 Hz. Native v2 coefficient and transition parity remain open. The
-Color Rack artwork is the design reference for the pending custom editor.
-Overload, Flux, oversampling and the other eight characters remain pending.
+State format `RSV2` v2 saves parameter IDs 7000–7009. Sessions saved
+with 0.1.0 load with Tube Pair and Flux at zero. The six kernels come
+from the existing code-derived C implementations. Cross-version kernel,
+filter coefficient and transition parity still need native v2
+verification. Tape, Classic Pre, Porta, Overload, oversampling and the
+Color Rack editor remain pending.

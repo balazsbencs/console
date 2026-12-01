@@ -266,16 +266,27 @@ resources were read as data.
   v1 one-pole law, following the v2 resource's description of the shared
   primitive. Cutoff automation, filter state transitions and the coefficient
   law still need confirmation against the v2 native routines.
-- v2 Distort remains a partial C implementation. The nonlinear models, native
-  Overload and DynamicBias processing, oversampling and CLAP integration
-  remain open. The deep REA provider was unavailable for this image. The
-  current evidence comes from REA artifact identification, static Mach-O
-  inspection and the extracted graph. The DSP contract test checks control
-  anchors, Focus recombination and the doubled Cut slope.
 
-Retro Study Distort 0.1.0 uses the Tube Pair branch of that graph in a
-standalone CLAP. The v2 Lua branch specifies the existing Magic shape 0
-with the legacy ±12 dB offsets and ±22 dB Amount-scaled staging. The port
-uses the existing v1 C Magic implementation and the v2 settled routing.
-Tests compare the CLAP adapter to the C engine, including a mid-block
-control change. They do not compare rendered output to the commercial plugin.
+Retro Study Distort 0.2.0 wires all six legacy kernels into the v2 graph
+and applies Flux before Focus and after recombination. The v2 legacy
+chain resource specifies two 900 Hz peak stages on either side of Heavy's
+nonlinear core. The C engine retains a separate history for each kernel.
+The host test compares the adapter with the C engine for every available
+character and checks a mid-block control change. Native v2 model parity
+and transition behavior still need verification.
+
+Static x86_64 Mach-O inspection identified these primary class tables.
+Addresses refer to the SHA-256 slice above.
+
+| Class | Virtual table |
+| --- | --- |
+| DynamicBias | `0x1803d80` |
+| GainMatch | `0x1803ee8` |
+| cTapeDist | `0x1809ad8` |
+| cTransformerDist | `0x1809ec0` |
+| cTascamDistBlock | `0x1809d58` |
+
+Tape, Classic Pre, Porta, native Overload and DynamicBias, and oversampling
+remain open. The initial REA session identified the artifact. Its deep
+Ghidra provider was unavailable, so the class-table evidence comes from
+direct Mach-O inspection.

@@ -50,10 +50,11 @@ retro_configure_clap(retro_drive RetroStudyDriveCores local.retro-study.drive-co
 add_library(retro_distort MODULE
   src/clap/distort_plugin.c src/dsp/dist_v2.c src/dsp/dist_v2_tube.c
   src/dsp/curves.c src/dsp/relations.c src/dsp/noise_follow_filter.c
-  src/dsp/magic.c src/dsp/tube_pair.c src/dsp/air_pressure.c src/dsp/iron_transformer.c)
+  src/dsp/classic_chain.c src/dsp/dist_chain.c src/dsp/noisegen.c src/dsp/gain.c
+  src/dsp/classic.c src/dsp/classic_split.c src/dsp/peak_eq.c src/dsp/magic.c src/dsp/tube_pair.c src/dsp/air_pressure.c src/dsp/iron_transformer.c)
 target_include_directories(retro_distort PRIVATE src/dsp third_party/clap/include)
 target_link_libraries(retro_distort PRIVATE m)
-set_target_properties(retro_distort PROPERTIES RETRO_CLAP_VERSION 0.1.0)
+set_target_properties(retro_distort PROPERTIES RETRO_CLAP_VERSION 0.2.0)
 retro_configure_clap(retro_distort RetroStudyDistort local.retro-study.distort)
 
 add_library(retro_space MODULE src/clap/space_plugin.c src/dsp/space.c src/dsp/space_macro.c src/dsp/space_prepare.c src/dsp/noisegen.c src/dsp/relations.c)
