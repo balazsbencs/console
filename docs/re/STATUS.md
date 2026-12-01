@@ -312,8 +312,17 @@ Saturation and OutGain mappings with the factory emphasis of 0 dB at
 through the same CLAP and C paths as the legacy characters. Native block
 ramps and oversampled processing remain open.
 
-Tape and Porta remain open. The Tape block dispatches to `0x5a55a0`
-after updating its model and solver at `0x5a5220` and `0x5a53d0`.
-Porta's processing routine starts at `0x5b2d60`, including the linked
-envelope and nonlinear channel paths. The original oversampler also
-requires timing verification for the paired Focus and dry paths.
+Retro Study Distort 0.5.0 adds Porta at the host sample rate. The
+constructor at `0x5b0700` sets the positive and negative knees to
+0.55 and 0.50 for stage A and 0.60 and 0.52 for stage B. The processing
+routine at `0x5b2d60` rectifies the stereo mean and runs two shared
+envelope followers, one on the input and one between saturation stages.
+The C port uses the v2 factory controls, the 10 Hz one-pole DC blocker
+and reciprocal input gain compensation. The host test also checks block
+partition invariance with Porta, Flux and Overload active. Native
+parameter smoothing and oversampled processing remain open.
+
+Tape remains open. The Tape block dispatches to `0x5a55a0` after
+updating its model and solver at `0x5a5220` and `0x5a53d0`.
+The original oversampler also requires timing verification for the
+paired Focus and dry paths.

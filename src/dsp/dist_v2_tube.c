@@ -18,6 +18,11 @@ typedef struct {
     float bias_amount;
 } dynamic_bias;
 
+typedef struct {
+    float level[2], held[2];
+    float previous_input[2], previous_output[2];
+} porta_history;
+
 struct rs_dist_v2_tube {
     retro_magic *magic[3];
     retro_classic *classic[3];
@@ -33,6 +38,9 @@ struct rs_dist_v2_tube {
     dynamic_bias bias[RS_DIST_V2_TYPE_COUNT];
     float preamp_shelf[5], preamp_highpass[5], preamp_history[2][3][4];
     float preamp_drive, preamp_knee, preamp_trim;
+    porta_history porta;
+    float porta_drive, porta_trim, porta_knee_adjust, porta_attack, porta_release;
+    float porta_dc_pole, porta_dc_feed;
     float dc_coefficients[5], dc_history[2][4];
     unsigned remaining;
 };
@@ -76,7 +84,7 @@ bool rs_dist_v2_tube_set(rs_dist_v2_tube *s, const rs_dist_v2_tube_params *p) {
 }
 
 bool rs_dist_v2_tube_set_model(rs_dist_v2_tube *s, rs_dist_v2_type character, float flux) {
-    if (!s || ((unsigned)character > RS_DIST_V2_IRON && character != RS_DIST_V2_CLASSIC_PRE) ||
+    if (!s || (unsigned)character >= RS_DIST_V2_TYPE_COUNT || character == RS_DIST_V2_TAPE ||
         !(flux >= 0 && flux <= 1))
         return false;
     s->requested_character = character;
@@ -112,6 +120,8 @@ bool rs_dist_v2_tube_prepare(rs_dist_v2_tube *s, float rate) {
             return false;
     rs_noise_follow_filter(rate, 20, s->dc_coefficients);
     rs_noise_follow_filter(rate, 10, s->preamp_highpass);
+    s->porta_dc_pole = expf(-6.2831855f * (10 / rate));
+    s->porta_dc_feed = (1 + s->porta_dc_pole) * .5f;
     /* The Classic Pre emphasis shelves both have unity gain at the factory setting. */
     float angle = fminf(525 / rate, .49f) * 6.2831855f;
     float alpha = (sinf(angle) * .5f) / .707f;
@@ -127,6 +137,12 @@ bool rs_dist_v2_tube_prepare(rs_dist_v2_tube *s, float rate) {
     s->bias_smoothing = expf(-6.2831855f / rate);
     rs_dist_v2_tube_reset(s);
     return true;
+}
+
+static float porta_saturate(float input, float envelope, float positive, float negative) {
+    float knee = (1 + envelope) * (input < 0 ? negative : positive);
+    knee = fminf(10, fmaxf(.031622775f, knee));
+    return (float)(tanh((double)input / ((double)knee + 1e-12)) * (double)knee);
 }
 
 void rs_dist_v2_tube_reset(rs_dist_v2_tube *s) {
@@ -145,12 +161,23 @@ void rs_dist_v2_tube_reset(rs_dist_v2_tube *s) {
     s->overload_envelope = 0;
     memset(s->bias, 0, sizeof(s->bias));
     memset(s->preamp_history, 0, sizeof(s->preamp_history));
+    s->porta = (porta_history){0};
+    float idle_a = porta_saturate(.001f, 0, .55f, .5f);
+    float idle_b = porta_saturate(idle_a + .0005f, 0, .6f, .52f);
+    s->porta.held[1] = s->porta.level[1] = idle_a;
+    s->porta.previous_input[0] = s->porta.previous_input[1] = (idle_b - .001f) - .0005f;
     memset(s->dc_history, 0, sizeof(s->dc_history));
     s->remaining = 0;
 }
 
 static float db_to_gain(float db) {
     return expf((db * .05f) * 2.3025851f);
+}
+
+static float porta_envelope_feed(float rate, float normalized) {
+    float root = .1f + normalized * (cbrtf(.5f) - .1f);
+    float time = root * root * root;
+    return 1 - expf(-2 / (rate * time));
 }
 
 static void begin_batch(rs_dist_v2_tube *s) {
@@ -165,12 +192,21 @@ static void begin_batch(rs_dist_v2_tube *s) {
     s->overload = s->overload_amount;
     rs_dist_v2_map(s->character, amount, p->mix, s->overload, p->enabled, &s->routing);
     rs_dist_v2_focus_set(&s->focus, p->low_hz, p->high_hz, p->cut);
-    if (s->character == RS_DIST_V2_CLASSIC_PRE) {
+    if (s->character == RS_DIST_V2_CLASSIC_PRE || s->character == RS_DIST_V2_PORTA) {
         rs_dist_targets t;
         rs_dist_flux_targets(&s->flux, &legacy, &t);
-        s->preamp_drive = db_to_gain(16 * amount);
-        s->preamp_knee = .5f + 3 * amount;
-        s->preamp_trim = db_to_gain(retro_scale_fit3(amount, 0, -3.0351f, -2.9802f));
+        if (s->character == RS_DIST_V2_CLASSIC_PRE) {
+            s->preamp_drive = db_to_gain(16 * amount);
+            s->preamp_knee = .5f + 3 * amount;
+            s->preamp_trim = db_to_gain(retro_scale_fit3(amount, 0, -3.0351f, -2.9802f));
+        } else {
+            s->porta_drive = db_to_gain(18 * amount);
+            s->porta_trim = db_to_gain(retro_scale_fit3(amount, 0, 8, 2));
+            s->porta_knee_adjust = -5 + 10 * rs_relation_from_to(amount, 0, 1, .4f, .2f, .5f);
+            float attack = rs_relation_from_to(amount, 0, 1, .01f, .3f, (.1f - .01f) / (.3f - .01f));
+            s->porta_attack = porta_envelope_feed(s->focus.rate, attack);
+            s->porta_release = porta_envelope_feed(s->focus.rate, .2f);
+        }
         s->flux_in = t.input_gain;
         s->flux_out = t.output_gain;
         s->pre_gain = 1;
@@ -243,8 +279,45 @@ static void apply_overload(rs_dist_v2_tube *s, float *left, float *right, float 
     }
 }
 
+static float porta_follow(rs_dist_v2_tube *s, unsigned stage, float input) {
+    porta_history *p = &s->porta;
+    float rectified = fabsf(input);
+    float feed = rectified > p->level[stage] ? s->porta_attack : s->porta_release;
+    p->level[stage] += (rectified - p->level[stage]) * feed;
+    feed = p->level[stage] > p->held[stage] ? 1 : s->porta_release;
+    p->held[stage] += (p->level[stage] - p->held[stage]) * feed;
+    return p->held[stage] * s->porta_knee_adjust;
+}
+
+static void process_porta(rs_dist_v2_tube *s, float *left, float *right, size_t frames) {
+    float *channels[] = {left, right};
+    float compensate = 1 / s->porta_drive;
+    for (size_t frame = 0; frame < frames; ++frame) {
+        float envelope_a = porta_follow(s, 0, (float)(((double)left[frame] + right[frame]) * .5));
+        float a_left = porta_saturate(left[frame] * s->porta_drive + .001f, envelope_a, .55f, .5f);
+        float a_right = porta_saturate(right[frame] * s->porta_drive + .001f, envelope_a, .55f, .5f);
+        float envelope_b = porta_follow(s, 1, a_left * .5f + a_right * .5f);
+        const float stage_a[] = {a_left, a_right};
+        for (unsigned c = 0; c < 2; ++c) {
+            float sample = porta_saturate(stage_a[c] * s->porta_drive + .0005f, envelope_b, .6f, .52f);
+            sample = (sample - .001f) - .0005f;
+            float highpass = (sample - s->porta.previous_input[c]) * s->porta_dc_feed +
+                s->porta.previous_output[c] * s->porta_dc_pole;
+            volatile float biased = highpass + .0001f;
+            highpass = biased - .0001f;
+            s->porta.previous_input[c] = sample;
+            s->porta.previous_output[c] = highpass;
+            channels[c][frame] = (highpass * compensate) * s->porta_trim;
+        }
+    }
+}
+
 static void process_character(rs_dist_v2_tube *s, float *left, float *right, size_t frames) {
     unsigned i = (unsigned)s->character;
+    if (i == RS_DIST_V2_PORTA) {
+        process_porta(s, left, right, frames);
+        return;
+    }
     if (i == RS_DIST_V2_CLASSIC_PRE) {
         float *channels[] = {left, right};
         float level = 1 / s->preamp_knee;

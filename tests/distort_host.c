@@ -103,7 +103,8 @@ int main(int argc, char **argv) {
     assert(memcmp(output, expected, sizeof(output)) == 0);
     assert(memcmp(output, input, sizeof(output)) != 0);
     const rs_dist_v2_type menu[] = {RS_DIST_V2_TUBE_PAIR, RS_DIST_V2_IRON,
-        RS_DIST_V2_CRUNCH, RS_DIST_V2_HEAVY, RS_DIST_V2_ZAP, RS_DIST_V2_AIR_PRESSURE, RS_DIST_V2_CLASSIC_PRE};
+        RS_DIST_V2_CRUNCH, RS_DIST_V2_HEAVY, RS_DIST_V2_ZAP, RS_DIST_V2_AIR_PRESSURE,
+        RS_DIST_V2_CLASSIC_PRE, RS_DIST_V2_PORTA};
     float previous[2][FRAMES];
     for (unsigned character = 0; character < sizeof(menu) / sizeof(*menu); ++character) {
         changes[0].header.time = 0;
@@ -142,6 +143,13 @@ int main(int argc, char **argv) {
     assert(memcmp(output, expected, sizeof(output)) == 0);
     assert(memcmp(output, previous, sizeof(output)) != 0);
 
+    /* Porta's linked envelopes must advance identically across host block boundaries. */
+    rs_dist_v2_tube_reset(core);
+    memcpy(expected, input, sizeof(expected));
+    rs_dist_v2_tube_process(core, expected[0], expected[1], change);
+    rs_dist_v2_tube_process(core, expected[0] + change, expected[1] + change, FRAMES - change);
+    assert(memcmp(output, expected, sizeof(output)) == 0);
+
     plugin->stop_processing(plugin);
     plugin->deactivate(plugin);
 
@@ -154,7 +162,7 @@ int main(int argc, char **argv) {
     assert(state->save(plugin, &writer) && saved.size == sizeof(saved.bytes));
     assert(state->load(plugin, &reader));
     double value;
-    assert(params->get_value(plugin, 7008, &value) && value == 6);
+    assert(params->get_value(plugin, 7008, &value) && value == 7);
     assert(params->get_value(plugin, 7009, &value) && fabs(value - .55) < 1e-7);
     assert(params->get_value(plugin, 7010, &value) && fabs(value - .8) < 1e-7);
 
