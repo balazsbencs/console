@@ -301,15 +301,16 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.2.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap
+`RetroStudyDistort.clap` 0.3.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap
 and Air Pressure through the host's generic parameter editor. Turn Enable
-on and raise Amount. The editor also exposes Mix, Flux, Magnitude, Low
+on and raise Amount. The editor also exposes Overload, Mix, Flux, Magnitude, Low
 Cutoff, High Cutoff, Focus/Cut and host Bypass. The plugin uses stereo
 float32 buffers and reports zero latency.
 
-State format `RSV2` v2 saves parameter IDs 7000–7009. Sessions saved
-with 0.1.0 load with Tube Pair and Flux at zero. The six kernels come
+State format `RSV2` v3 saves parameter IDs 7000–7010. Sessions saved
+with 0.1.0 load with Tube Pair and Flux at zero. Sessions from either
+earlier release load with Overload at zero. The six kernels come
 from the existing code-derived C implementations. Cross-version kernel,
 filter coefficient and transition parity still need native v2
-verification. Tape, Classic Pre, Porta, Overload, oversampling and the
+verification. Tape, Classic Pre, Porta, oversampling and the
 Color Rack editor remain pending.

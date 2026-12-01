@@ -26,7 +26,7 @@ static const clap_event_header_t *CLAP_ABI event_at(const clap_input_events_t *e
 }
 
 typedef struct {
-    uint8_t bytes[92];
+    uint8_t bytes[100];
     size_t size, offset;
 } state_buffer;
 
@@ -131,6 +131,17 @@ int main(int argc, char **argv) {
         memcpy(previous, output, sizeof(previous));
     }
 
+    changes[2].param_id = 7010;
+    changes[2].value = .8;
+    plugin->reset(plugin);
+    assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+    assert(rs_dist_v2_tube_set_overload(core, .8f));
+    rs_dist_v2_tube_reset(core);
+    memcpy(expected, input, sizeof(expected));
+    rs_dist_v2_tube_process(core, expected[0], expected[1], FRAMES);
+    assert(memcmp(output, expected, sizeof(output)) == 0);
+    assert(memcmp(output, previous, sizeof(output)) != 0);
+
     plugin->stop_processing(plugin);
     plugin->deactivate(plugin);
 
@@ -145,6 +156,15 @@ int main(int argc, char **argv) {
     double value;
     assert(params->get_value(plugin, 7008, &value) && value == 5);
     assert(params->get_value(plugin, 7009, &value) && fabs(value - .55) < 1e-7);
+    assert(params->get_value(plugin, 7010, &value) && fabs(value - .8) < 1e-7);
+
+    saved.bytes[4] = 2;
+    saved.bytes[8] = 10;
+    saved.size = 12 + 10 * 8;
+    saved.offset = 0;
+    assert(state->load(plugin, &reader));
+    assert(params->get_value(plugin, 7008, &value) && value == 5);
+    assert(params->get_value(plugin, 7010, &value) && value == 0);
 
     /* A v1 stream ends after the original eight parameter records. */
     saved.bytes[4] = 1;

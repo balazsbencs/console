@@ -17,6 +17,7 @@ rs_dist_v2_tube *rs_dist_v2_tube_create(void);
 void rs_dist_v2_tube_destroy(rs_dist_v2_tube *state);
 bool rs_dist_v2_tube_set(rs_dist_v2_tube *state, const rs_dist_v2_tube_params *parameters);
 bool rs_dist_v2_tube_set_model(rs_dist_v2_tube *state, rs_dist_v2_type character, float flux);
+bool rs_dist_v2_tube_set_overload(rs_dist_v2_tube *state, float overload);
 bool rs_dist_v2_tube_prepare(rs_dist_v2_tube *state, float rate);
 void rs_dist_v2_tube_reset(rs_dist_v2_tube *state);
 void rs_dist_v2_tube_process(rs_dist_v2_tube *state, float *left, float *right, size_t frames);

@@ -286,7 +286,19 @@ Addresses refer to the SHA-256 slice above.
 | cTransformerDist | `0x1809ec0` |
 | cTascamDistBlock | `0x1809d58` |
 
-Tape, Classic Pre, Porta, native Overload and DynamicBias, and oversampling
-remain open. The initial REA session identified the artifact. Its deep
-Ghidra provider was unavailable, so the class-table evidence comes from
-direct Mach-O inspection.
+Retro Study Distort 0.3.0 adds Overload for the six available characters.
+GainMatch at `0x505aa0` runs the envelope follower at `0x4f10e0` on
+the mean absolute stereo sample. Its default attack and release are
+10 ms and 666 ms with the `exp(-ln(9)/(rate * time))` coefficients
+set by `0x505320`. The current gain is
+`clamp(1 + 8 * overload * envelope, 1, 63.095699)` before distortion.
+After the DC blocker the gain is `1 + 0.7 * (1 / gain - 1)`.
+DynamicBias at `0x5041d0` follows the signed mean of the driven channels,
+smooths the per-character bias amount with `exp(-2π / rate)`, and adds
+the product to both channels. The port retains the previous C engine's
+64-frame control schedule. Native parameter ramps, silence shortcuts,
+and character-transition behavior still need verification.
+
+The initial REA session identified the artifact. Direct Mach-O inspection
+and targeted Ghidra decompilation supplied the processing evidence above.
+Tape, Classic Pre, Porta and oversampling remain open.

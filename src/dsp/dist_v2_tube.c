@@ -12,6 +12,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct {
+    float envelope;
+    float bias_amount;
+} dynamic_bias;
+
 struct rs_dist_v2_tube {
     retro_magic *magic[3];
     retro_classic *classic[3];
@@ -22,6 +27,9 @@ struct rs_dist_v2_tube {
     rs_dist_v2_tube_params parameters;
     rs_dist_v2_targets routing;
     float pre_gain, post_gain, makeup, flux_in, flux_out, flux_amount;
+    float overload, overload_amount, overload_envelope;
+    float attack, release, bias_smoothing;
+    dynamic_bias bias[RS_DIST_V2_IRON + 1];
     float dc_coefficients[5], dc_history[2][4];
     unsigned remaining;
 };
@@ -72,6 +80,13 @@ bool rs_dist_v2_tube_set_model(rs_dist_v2_tube *s, rs_dist_v2_type character, fl
     return true;
 }
 
+bool rs_dist_v2_tube_set_overload(rs_dist_v2_tube *s, float overload) {
+    if (!s || !(overload >= 0 && overload <= 1))
+        return false;
+    s->overload_amount = overload;
+    return true;
+}
+
 bool rs_dist_v2_tube_prepare(rs_dist_v2_tube *s, float rate) {
     if (!s || !rs_dist_v2_focus_prepare(&s->focus, rate))
         return false;
@@ -92,6 +107,9 @@ bool rs_dist_v2_tube_prepare(rs_dist_v2_tube *s, float rate) {
             !rs_peak_eq_prepare(&s->heavy_extra[j], rate))
             return false;
     rs_noise_follow_filter(rate, 20, s->dc_coefficients);
+    s->attack = expf(-2.1972246f / (rate * .01f));
+    s->release = expf(-2.1972246f / (rate * .666f));
+    s->bias_smoothing = expf(-6.2831855f / rate);
     rs_dist_v2_tube_reset(s);
     return true;
 }
@@ -109,6 +127,8 @@ void rs_dist_v2_tube_reset(rs_dist_v2_tube *s) {
     for (unsigned j = 0; j < 2; ++j)
         rs_peak_eq_reset(&s->heavy_extra[j]);
     rs_dist_flux_reset(&s->flux, 7);
+    s->overload_envelope = 0;
+    memset(s->bias, 0, sizeof(s->bias));
     memset(s->dc_history, 0, sizeof(s->dc_history));
     s->remaining = 0;
 }
@@ -126,7 +146,8 @@ static void begin_batch(rs_dist_v2_tube *s) {
         .amount = p->amount, .mix = p->mix, .magnitude = p->magnitude,
     };
     float pre_db, post_db;
-    rs_dist_v2_map(s->character, amount, p->mix, 0, p->enabled, &s->routing);
+    s->overload = s->overload_amount;
+    rs_dist_v2_map(s->character, amount, p->mix, s->overload, p->enabled, &s->routing);
     rs_dist_v2_focus_set(&s->focus, p->low_hz, p->high_hz, p->cut);
     if (s->character < RS_DIST_V2_TUBE_PAIR) {
         unsigned i = (unsigned)s->character;
@@ -170,6 +191,28 @@ static void begin_batch(rs_dist_v2_tube *s) {
     s->remaining = 64;
 }
 
+static float follow(float previous, float input, float attack, float release) {
+    return (previous - input) * (input > previous ? attack : release) + input;
+}
+
+static void apply_overload(rs_dist_v2_tube *s, float *left, float *right, float *gain, size_t frames) {
+    dynamic_bias *bias = &s->bias[s->character];
+    for (size_t i = 0; i < frames; ++i) {
+        float level = (fabsf(left[i]) + fabsf(right[i])) * .5f;
+        s->overload_envelope = follow(s->overload_envelope, level, s->attack, s->release);
+        gain[i] = fminf(1 + (8 * s->overload) * s->overload_envelope, 63.095699f);
+        float driven_left = left[i] * gain[i];
+        float driven_right = right[i] * gain[i];
+        float mid = (driven_left + driven_right) * .5f;
+        bias->envelope = follow(bias->envelope, mid, s->attack, s->release);
+        bias->bias_amount = bias->bias_amount * s->bias_smoothing +
+            s->routing.dynamic_bias * (1 - s->bias_smoothing);
+        float offset = bias->envelope * bias->bias_amount;
+        left[i] = driven_left + offset;
+        right[i] = driven_right + offset;
+    }
+}
+
 static void process_character(rs_dist_v2_tube *s, float *left, float *right, size_t frames) {
     unsigned i = (unsigned)s->character;
     if (i >= RS_DIST_V2_TUBE_PAIR) {
@@ -193,13 +236,14 @@ void rs_dist_v2_tube_process(rs_dist_v2_tube *s, float *left, float *right, size
             begin_batch(s);
         size_t count = frames < s->remaining ? frames : s->remaining;
         if (s->routing.wet_enabled && s->routing.wet_input > 0) {
-            float wet[2][64], remainder[2][64];
+            float wet[2][64], remainder[2][64], overload_gain[64];
             float input_gain = s->routing.wet_input * s->flux_in;
             for (size_t i = 0; i < count; ++i) {
                 wet[0][i] = left[i] * input_gain;
                 wet[1][i] = right[i] * input_gain;
             }
             rs_dist_v2_focus_process(&s->focus, wet[0], wet[1], remainder[0], remainder[1], count);
+            apply_overload(s, wet[0], wet[1], overload_gain, count);
             for (unsigned c = 0; c < 2; ++c)
                 for (size_t i = 0; i < count; ++i)
                     wet[c][i] *= s->pre_gain;
@@ -209,6 +253,7 @@ void rs_dist_v2_tube_process(rs_dist_v2_tube *s, float *left, float *right, size
                 for (size_t i = 0; i < count; ++i) {
                     float band = wet[c][i] * s->post_gain * s->makeup;
                     band = rs_noise_biquad_sample(s->dc_coefficients, s->dc_history[c], band);
+                    band *= 1 + .7f * (1 / overload_gain[i] - 1);
                     if (!s->focus.cut)
                         band += remainder[c][i];
                     out[c][i] = out[c][i] * s->routing.dry_mix + band * s->flux_out;

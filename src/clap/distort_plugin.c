@@ -13,28 +13,29 @@
 _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Audio parameter publication requires lock-free integers");
 _Static_assert(sizeof(float) == 4, "State format requires 32-bit floats");
 
-enum { AMOUNT, MIX, ENABLE, BYPASS, LOW_HZ, HIGH_HZ, CUT, MAGNITUDE, CHARACTER, FLUX, PARAM_COUNT };
+enum { AMOUNT, MIX, ENABLE, BYPASS, LOW_HZ, HIGH_HZ, CUT, MAGNITUDE, CHARACTER, FLUX, OVERLOAD, PARAM_COUNT };
 typedef struct { const char *name; float low, high, initial; } parameter;
 static const parameter parameters[PARAM_COUNT] = {
     {"Amount", 0, 1, 0}, {"Mix", 0, 1, 1}, {"Enable", 0, 1, 0}, {"Bypass", 0, 1, 0},
     {"Low Cutoff", 20, 20000, 20}, {"High Cutoff", 20, 20000, 20000},
     {"Filter Mode", 0, 1, 0}, {"Magnitude", 0, 1, 1},
     {"Character", 0, 5, 0}, {"Flux", 0, 1, 0},
+    {"Overload", 0, 1, 0},
 };
 static const char *const character_names[] = {"Tube Pair", "Iron", "Crunch", "Heavy", "Zap", "Air Pressure"};
 static const rs_dist_v2_type character_ids[] = {
     RS_DIST_V2_TUBE_PAIR, RS_DIST_V2_IRON, RS_DIST_V2_CRUNCH,
     RS_DIST_V2_HEAVY, RS_DIST_V2_ZAP, RS_DIST_V2_AIR_PRESSURE,
 };
-enum { V1_PARAM_COUNT = 8 };
+enum { V1_PARAM_COUNT = 8, V2_PARAM_COUNT = 10 };
 static const char *const filter_names[] = {"Focus", "Cut"};
 static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
     CLAP_PLUGIN_FEATURE_DISTORTION, CLAP_PLUGIN_FEATURE_STEREO, NULL};
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.2.0",
-    .description = "RC-20 v2 Distort study with six legacy characters, Flux, Focus and Cut.",
+    .manual_url = "", .support_url = "", .version = "0.3.0",
+    .description = "RC-20 v2 Distort study with six legacy characters, Overload, Flux, Focus and Cut.",
     .features = features,
 };
 typedef struct {
@@ -69,6 +70,7 @@ static void apply_dsp_values(instance *s) {
     };
     (void)rs_dist_v2_tube_set(s->dsp,&p);
     (void)rs_dist_v2_tube_set_model(s->dsp, character_ids[(unsigned)v[CHARACTER]], v[FLUX]);
+    (void)rs_dist_v2_tube_set_overload(s->dsp, v[OVERLOAD]);
 }
 static void apply_values(instance *s) {
     float v[PARAM_COUNT];
@@ -223,7 +225,7 @@ static uint32_t decode32(const unsigned char *in) {
 enum { STATE_SIZE = 12 + PARAM_COUNT * 8 };
 static bool CLAP_ABI save_state(const clap_plugin_t *p, const clap_ostream_t *stream) {
     unsigned char data[STATE_SIZE]; memcpy(data, "RSV2", 4);
-    encode32(data + 4, 2); encode32(data + 8, PARAM_COUNT);
+    encode32(data + 4, 3); encode32(data + 8, PARAM_COUNT);
     for (unsigned i = 0; i < PARAM_COUNT; ++i) {
         encode32(data + 12 + i * 8, 7000 + i);
         encode32(data + 16 + i * 8, float_bits(value_at(self(p), i)));
@@ -244,7 +246,10 @@ static bool CLAP_ABI load_state(const clap_plugin_t *p, const clap_istream_t *st
         offset += (size_t)n;
     }
     uint32_t version = decode32(data + 4), count = decode32(data + 8);
-    if (memcmp(data, "RSV2", 4) || !((version == 1 && count == V1_PARAM_COUNT) || (version == 2 && count == PARAM_COUNT))) return false;
+    if (memcmp(data, "RSV2", 4) ||
+        !((version == 1 && count == V1_PARAM_COUNT) ||
+          (version == 2 && count == V2_PARAM_COUNT) ||
+          (version == 3 && count == PARAM_COUNT))) return false;
     size_t size = 12 + count * 8;
     while (offset < size) {
         int64_t n = stream->read(stream, data + offset, size - offset);
