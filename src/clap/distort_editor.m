@@ -55,13 +55,29 @@ static void change_parameter(const clap_plugin_t *plugin, unsigned index, double
     }
 }
 
+static BOOL frequency_parameter(unsigned parameter)
+{
+    return parameter == LOW_HZ || parameter == HIGH_HZ || parameter == MASTER_LOW ||
+           parameter == MASTER_HIGH || parameter == MASTER_MID_HZ;
+}
+
 static NSString *format_parameter(unsigned parameter, double value)
 {
-    if (parameter == LOW_HZ || parameter == HIGH_HZ) {
+    if (frequency_parameter(parameter)) {
         return value < 1000 ? [NSString stringWithFormat:@"%.0f Hz", value]
                             : [NSString stringWithFormat:@"%.2g kHz", value / 1000];
     }
+    if (parameter == INPUT_GAIN || parameter == OUTPUT_GAIN)
+        return [NSString stringWithFormat:@"%+.1f dB", value];
+    if (parameter == INPUT_WIDTH || parameter == OUTPUT_WIDTH)
+        return [NSString stringWithFormat:@"%.0f%%", value];
     return [NSString stringWithFormat:@"%.0f%%", value * 100];
+}
+
+static NSArray<NSString *> *master_labels(void)
+{
+    return @[@"Input", @"In Width", @"Varispeed", @"EQ", @"Cut", @"Tone",
+             @"Compress", @"Clip", @"Out Width", @"Output"];
 }
 
 static void dial_face(NSPoint center, CGFloat radius, double position, NSColor *accent,
@@ -151,7 +167,7 @@ static void dial_face(NSPoint center, CGFloat radius, double position, NSColor *
 - (BOOL)acceptsFirstResponder { return YES; }
 - (BOOL)becomeFirstResponder { [self setNeedsDisplay:YES]; return [super becomeFirstResponder]; }
 - (BOOL)resignFirstResponder { [self setNeedsDisplay:YES]; return [super resignFirstResponder]; }
-- (BOOL)isFrequency { return _parameter == LOW_HZ || _parameter == HIGH_HZ; }
+- (BOOL)isFrequency { return frequency_parameter(_parameter); }
 - (double)positionForValue:(double)value
 {
     if ([self isFrequency])
@@ -191,7 +207,7 @@ static void dial_face(NSPoint center, CGFloat radius, double position, NSColor *
         caption(format_parameter(_parameter, _shownValue), NSMakeRect(2, 27, width - 4, 14),
                 10, NSFontWeightMedium, secondary, NSTextAlignmentRight);
     } else {
-        const CGFloat radius = _parameter == AMOUNT ? 34 : 24;
+        const CGFloat radius = _parameter == AMOUNT ? 34 : _parameter >= INPUT_GAIN ? 16 : 24;
         dial_face(NSMakePoint(width * 0.5, radius + 7), radius, position, _accent, _ivory, NO);
         caption(_title, NSMakeRect(0, radius * 2 + 13, width, 15), 11, NSFontWeightBold,
                 ink, NSTextAlignmentCenter);
@@ -348,14 +364,32 @@ static NSImage *load_rack_art(void)
     [self dial:HIGH_HZ title:@"High" rect:NSMakeRect(x + 97, 535, 70, 42) accent:gold ivory:NO horizontal:YES];
     [self dial:MAGNITUDE title:@"MAGNITUDE" rect:NSMakeRect(816, 8, 267, 41)
           accent:color(0xb76255) ivory:YES horizontal:YES];
+    const CGFloat masterWidth = (rack_width - 167) / master_labels().count;
+    NSColor *masterAccent = color(0xce897f);
+    [self dial:INPUT_GAIN title:@"Input" rect:NSMakeRect(153, 731, masterWidth, 78)
+          accent:masterAccent ivory:NO horizontal:NO];
+    [self dial:INPUT_WIDTH title:@"In Width" rect:NSMakeRect(153 + masterWidth, 731, masterWidth, 78)
+          accent:masterAccent ivory:NO horizontal:NO];
+    [self dial:OUTPUT_WIDTH title:@"Out Width" rect:NSMakeRect(153 + 8 * masterWidth, 731, masterWidth, 78)
+          accent:masterAccent ivory:NO horizontal:NO];
+    [self dial:OUTPUT_GAIN title:@"Output" rect:NSMakeRect(153 + 9 * masterWidth, 731, masterWidth, 78)
+          accent:masterAccent ivory:NO horizontal:NO];
+    [self dial:MASTER_LOW title:@"Low Cut" rect:NSMakeRect(157 + 4 * masterWidth, 720, masterWidth - 8, 41)
+          accent:masterAccent ivory:NO horizontal:YES];
+    [self dial:MASTER_HIGH title:@"High Cut" rect:NSMakeRect(157 + 4 * masterWidth, 764, masterWidth - 8, 41)
+          accent:masterAccent ivory:NO horizontal:YES];
+    [self dial:MASTER_TONE title:@"Tone" rect:NSMakeRect(153 + 5 * masterWidth, 731, masterWidth, 78)
+          accent:masterAccent ivory:NO horizontal:NO];
 
     _switches = @[
         [self switchFor:BYPASS title:@"Bypass" rect:NSMakeRect(572, 14, 86, 26)],
         [self switchFor:OVERSAMPLING title:@"Oversampling" rect:NSMakeRect(667, 14, 125, 26)],
         [self switchFor:ENABLE title:@"Enable" rect:NSMakeRect(x + 112, 184, 61, 23)],
         [self switchFor:CUT title:@"Focus" rect:NSMakeRect(x + 46, 580, 88, 23)],
+        [self switchFor:MASTER_EQ title:@"EQ" rect:NSMakeRect(164 + 3 * masterWidth, 742, masterWidth - 22, 23)],
+        [self switchFor:MASTER_CLIP title:@"Clip" rect:NSMakeRect(164 + 7 * masterWidth, 742, masterWidth - 22, 23)],
     ];
-    [_switches.lastObject setAccessibilityLabel:@"Filter mode"];
+    [_switches[3] setAccessibilityLabel:@"Filter mode"];
     _character = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(x + 10, 308, 160, 30) pullsDown:NO];
     _character.font = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
     [_character setAccessibilityLabel:@"Distortion character"];
@@ -449,7 +483,10 @@ static NSImage *load_rack_art(void)
     caption(title, NSMakeRect(20, y + 34, 112, 25), 20, NSFontWeightHeavy, color(0xf4e8cc), NSTextAlignmentLeft);
     plate(NSMakeRect(139, y + 20, 1, 54), 0, color(0x787263));
     const CGFloat width = (rack_width - 167) / labels.count;
+    const BOOL master = [title isEqualToString:@"MASTER"];
     for (NSUInteger i = 0; i < labels.count; ++i) {
+        if (master && i != 2 && i != 6)
+            continue;
         const CGFloat center = 153 + (i + 0.5) * width;
         dial_face(NSMakePoint(center, y + 38), 16, 0, color(0x956366), NO, YES);
         caption(labels[i], NSMakeRect(center - width * 0.5, y + 63, width, 17), 9,
@@ -492,8 +529,7 @@ static NSImage *load_rack_art(void)
     }
     [self drawLowerRow:@"ECHO" labels:@[@"Amount", @"Feedback", @"Delay L", @"Delay R", @"Scrub",
         @"Width", @"Ping", @"Duck", @"Smooth", @"Cut", @"Flux", @"Grains", @"Pitch"] y:615];
-    [self drawLowerRow:@"MASTER" labels:@[@"Input", @"Varispeed", @"EQ", @"Cut", @"Tone", @"Compress",
-        @"Clip", @"Output"] y:716];
+    [self drawLowerRow:@"MASTER" labels:master_labels() y:716];
 }
 @end
 

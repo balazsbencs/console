@@ -17,7 +17,7 @@ typedef struct {
 } rs_dist_oversampling;
 
 typedef struct {
-    float samples[2][RS_DIST_MAX_LATENCY];
+    float samples[2][2 * RS_DIST_MAX_LATENCY];
     unsigned cursor;
 } rs_dist_delay;
 

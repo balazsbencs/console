@@ -3,7 +3,8 @@
 The original has a master signal path before and after the movable FX rack.
 The map comes from the shipped Lua routing and parameter declarations and the
 macOS x86-64 binary. Distort is the only rack section wired into Color Rack
-today. Its current master controls include Magnitude, bypass and oversampling.
+today. The CLAP also implements master input and output gain and width, Cut,
+Tilt, Mid and Clip, alongside Magnitude, bypass and oversampling.
 
 ## Master signal path
 
@@ -32,7 +33,7 @@ flowchart LR
 | Rack order and Echo | The saved PatchBay order controls Wobble, Distort, Digital, Space and Loss. Echo runs after the main rack, with copies of rack effects in its own routing. Space is processed after the feedback loop. Echo's dry and wet signals recombine before the master EQ. |
 | Master EQ and Cut | The EQ toggle bypasses both Cut and Tone. Cut has separate low and high frequencies spanning 20 Hz–20 kHz and separate Soft and Hard modes per side. Soft uses one 6 dB/octave filter per side. Hard uses one 12 dB/octave high-pass for low cut and two cascaded 12 dB/octave low-pass stages for high cut. |
 | Tone | Tilt uses an 800 Hz shelf. Mid is a parametric peak with adjustable frequency and Q. These modes are serial with gain compensation. Filter 1 and Filter 2 use separate loaded convolution slots. Left of center, Tone subtracts the filtered band. Right of center, it crossfades toward the band alone. When switching between slots the old IR can ring out. |
-| Clip | A master `cLimiter` configured as the DS-10 soft clip follows Output Width and precedes Output Gain. Clip defaults on. Disabled Clip uses an equal-latency dry delay that is continuously fed. Magnitude fades in the Clip amount over its first 10%. The Lua routing declares a normalized threshold of 0.495. The physical transfer curve and latency still need native verification. |
+| Clip | A master `cLimiter` configured as the DS-10 soft clip follows Output Width and precedes Output Gain. Clip defaults on. Disabled Clip uses an equal-latency dry delay that is continuously fed. Magnitude fades in the Clip amount over its first 10%. The Lua routing declares a normalized threshold of 0.495, or −0.1 dB in the block. The core applies a clamped bipolar cubic with amount-dependent drive and compensation. |
 | Magnitude | Scales rack amounts and selected master controls, including Input and Output gain and width, Cut, Tone and Compress. Each control's mapping determines its neutral point. Magnitude also drives Varispeed amount and the clip ramp. |
 | Global oversampling | One switch controls oversampling in the main Distort path, the Distort copy in Echo, and master Soft Clip. |
 | Global bypass and Match Loudness | Bypass taps the pre-Input-gain stereo signal and delays it by total plugin latency. Match Loudness is an explicit action that uses a held difference between input and output loudness. A separate input presence meter gates the measurement. The input monitor connection to the output is muted by default. |
@@ -82,8 +83,11 @@ callbacks of 2,048, 1,024, 512, 127, 65, 64, 63, 17 and 1 frame, plus a mixed
 schedule. The test exposed inherited Classic-family peak-EQ bypass transition
 state in Crunch. The Distort adapter now settles each character's initial EQ
 state on first use after reset and retains smoothing for later changes.
-The test covers the Distort CLAP. Master DSP parity still needs a native
-comparison.
+The 0.9.0 version repeats this test with non-neutral gain and width, a hard
+low cut, a soft high cut, Mid and Clip enabled. Its latency is the sum of
+the Distort and Clip stages. The CLAP maintains the Distort delay while
+active to keep existing Enable automation compatible with constant CLAP
+latency.
 
 ## Stereo width kernel
 
@@ -96,8 +100,28 @@ Above 100%, the shaping uses `d = 12 * (w - 0.5)` dB, with
 `10^((-6 - d)/20)` on the sum and `10^((-6 + d)/20)` on the difference.
 At 100% a steady control takes a transparent shortcut. The native code slews
 the width parameter at batch boundaries and interpolates the two gains
-within the 64-frame batch. These findings come from static disassembly.
-Runtime parity for a C width port remains open.
+within the 64-frame batch. REA evidence for the process routine is
+`ev_23cf29d9feb9e3aaee0f2090135bc7023a258b2782088b56e46551d44c62de5f`.
+The isolated comparison with the original numerical routine passed at seven
+rates, with changing controls and irregular C buffer splits. All 716,800
+samples were bit-identical.
+
+## Master Clip and EQ port
+
+The Clip block preparation starts at `0x52dfe0` and its processing routine at
+`0x52e230`. The polynomial uses `1.54x - 0.54x³` with `x` limited to ±1.
+The C transfer, compensation and four-sample interpolation are bit-identical
+to the native non-oversampled routine over 716,800 samples. The port uses the
+existing native-verified polyphase IIR oversampler for higher rates and the
+host tests cover the combined Distort and Clip paths. Oversampled Clip
+still needs a full native block comparison.
+
+Cut implements the shipped soft and hard filter topology. Tilt and Mid
+reuse the recovered shelf and peak coefficient paths. Native EQ cutoff
+scaling, coefficient transitions and enable changes still need comparison.
+The CLAP keeps the wet signal path processing through global bypass and
+selects the latency-matched raw input at output. The original wet graph's
+state during bypass remains open.
 
 ## Evidence and remaining work
 
@@ -110,9 +134,6 @@ Runtime parity for a C width port remains open.
 - Shipped resources `RC20v2_BlockSystemConfig.lua` define signal routing,
   `RC20v2_Config.lua` defines control mappings, `RC20v2_LatencyConfig.lua`
   defines latency accounting, and `RC20v2_GUIBoot.lua` defines loudness match.
-- Master audio implementation remains open. The next dependencies are the
-  gain law and width smoothing verification, Cut and Tone coefficients and IR
-  handling, the compressor and limiter kernels, and Varispeed's transport and
-  resampling.
-  Final verification needs shared latency, automation, and bypass tests with
-  the master chain active and outside the Distort path.
+- Varispeed, Compress and its brickwall stages, Tone's convolution modes,
+  Match Loudness, and Echo routing remain pending. The Varispeed, compressor,
+  and maximizer process entries are `0x5af6d0`, `0x4ecce0`, and `0x533d20`.

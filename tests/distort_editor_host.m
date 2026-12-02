@@ -10,8 +10,8 @@ typedef struct {
     unsigned requests;
     unsigned callbacks;
     unsigned events;
-    uint16_t types[64];
-    clap_id parameters[64];
+    uint16_t types[96];
+    clap_id parameters[96];
 } host_state;
 
 static void CLAP_ABI request(const clap_host_t *host) { (void)host; }
@@ -121,6 +121,8 @@ int main(int argc, char **argv)
         const struct { __unsafe_unretained NSString *label; clap_id id; double value; } dials[] = {
             {@"Amount", 7000, .68}, {@"Mix", 7001, .84}, {@"Low", 7004, 140}, {@"High", 7005, 12000},
             {@"MAGNITUDE", 7007, .8}, {@"Flux", 7009, .18}, {@"Overload", 7010, .37},
+            {@"Input", 7012, 4}, {@"In Width", 7013, 125}, {@"Output", 7014, -3}, {@"Out Width", 7015, 87},
+            {@"Low Cut", 7017, 86}, {@"High Cut", 7018, 11000}, {@"Tone", 7021, -.4},
         };
         for (unsigned i = 0; i < sizeof(dials) / sizeof(*dials); ++i) {
             NSView *dial = labelled(editor, dials[i].label);
@@ -137,6 +139,10 @@ int main(int argc, char **argv)
             [button performClick:nil];
             check_value(params, plugin, toggles[i].id, 1);
         }
+        [(NSButton *)labelled(editor, @"EQ") performClick:nil];
+        check_value(params, plugin, 7016, 0);
+        [(NSButton *)labelled(editor, @"Clip") performClick:nil];
+        check_value(params, plugin, 7025, 0);
         NSPopUpButton *character = (NSPopUpButton *)labelled(editor, @"Distortion character");
         assert(character.numberOfItems == 9);
         [character selectItemWithTag:8];
@@ -146,7 +152,7 @@ int main(int argc, char **argv)
 
         clap_output_events_t output = {.ctx = &state, .try_push = receive};
         params->flush(plugin, NULL, &output);
-        assert(state.events == 39 && state.requests == state.events);
+        assert(state.events == 66 && state.requests == state.events);
         for (unsigned i = 0; i < state.events; i += 3) {
             assert(state.types[i] == CLAP_EVENT_PARAM_GESTURE_BEGIN);
             assert(state.types[i + 1] == CLAP_EVENT_PARAM_VALUE);

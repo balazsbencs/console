@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.8.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.9.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -309,16 +309,23 @@ Magnitude, Oversampling and Bypass are in the header. The other rack
 sections are visible and inactive. Hosts can also use their generic
 parameter editor. The plugin uses stereo float32 buffers.
 
-Oversampling defaults to Off. When On, it runs at 4× at 44.1/48 kHz and
-2× at 88.2/96 kHz, with six and four host samples of reported latency
-respectively. It stays at 1× at 176.4/192 kHz. A change at an active rate
-that supports oversampling takes effect when the host reactivates the
-plugin. The dry, Focus remainder and host Bypass paths include that delay.
+The Master row adds input and output gain and width, Cut, Tone, EQ and Clip.
+The host parameter editor also offers separate Soft/Hard cut slopes, Tilt/Mid
+mode and the Mid band's frequency and Q. Clip defaults on in new instances.
 
-State format `RSV2` v4 saves parameter IDs 7000–7011. Sessions saved
+Oversampling defaults to Off. When On, it runs at 4× at 44.1/48 kHz and
+2× at 88.2/96 kHz. Distort and Clip each contribute six and four host samples
+respectively, so the CLAP reports twelve and eight samples. It stays at 1× at
+176.4/192 kHz. A change at an active rate that supports oversampling takes
+effect when the host reactivates the plugin. Dry mix and Focus remainder
+include the Distort delay. Clip bypass includes the Clip delay, and global
+Bypass includes both delays. Both bypass switches preserve reported latency.
+
+State format `RSV2` v5 saves parameter IDs 7000–7025. Sessions saved
 with 0.1.0 load with Tube Pair and Flux at zero. Sessions from either
 earlier release load with Overload at zero. Versions 1–3 load with oversampling
-off. The six legacy kernels come
+off. Versions 1–4 load with neutral master settings and Clip off. Enabling
+oversampling in 0.9.0 includes the Clip delay in host latency. The six legacy kernels come
 from the existing code-derived C implementations. Cross-version kernel,
 filter coefficient and transition parity still need native v2
 verification. Classic Pre uses its recovered three-stage core at the host
