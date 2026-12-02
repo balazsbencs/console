@@ -50,6 +50,7 @@ struct rs_dist_v2_tube {
     float character_rate;
     float dc_coefficients[5], dc_history[2][4];
     unsigned remaining;
+    bool classic_eq_ready[3];
 };
 
 rs_dist_v2_tube *rs_dist_v2_tube_create(void) {
@@ -173,6 +174,7 @@ void rs_dist_v2_tube_reset(rs_dist_v2_tube *s) {
     for (unsigned j = 0; j < 2; ++j)
         rs_peak_eq_reset(&s->heavy_extra[j]);
     rs_dist_flux_reset(&s->flux, 7);
+    memset(s->classic_eq_ready, 0, sizeof(s->classic_eq_ready));
     s->overload_envelope = 0;
     memset(s->bias, 0, sizeof(s->bias));
     memset(s->preamp_history, 0, sizeof(s->preamp_history));
@@ -264,11 +266,14 @@ static void begin_batch(rs_dist_v2_tube *s) {
         c.reference_db = t.reference_db[i];
         retro_classic_set(s->classic[i], &c);
         float hz = i == 2 ? 850 : 900, q = i == 2 ? .2f : .4f;
-        rs_peak_eq_set(&s->classic_eq[i][0], hz, q, t.eq_db[i]);
-        rs_peak_eq_set(&s->classic_eq[i][1], hz, q, -t.eq_db[i]);
+        int (*set_eq)(rs_peak_eq *, float, float, float) =
+            s->classic_eq_ready[i] ? rs_peak_eq_set : rs_peak_eq_set_initial;
+        s->classic_eq_ready[i] = true;
+        set_eq(&s->classic_eq[i][0], hz, q, t.eq_db[i]);
+        set_eq(&s->classic_eq[i][1], hz, q, -t.eq_db[i]);
         if (i == RS_DIST_V2_HEAVY) {
-            rs_peak_eq_set(&s->heavy_extra[0], 900, .4f, t.eq_db[0]);
-            rs_peak_eq_set(&s->heavy_extra[1], 900, .4f, -t.eq_db[0]);
+            set_eq(&s->heavy_extra[0], 900, .4f, t.eq_db[0]);
+            set_eq(&s->heavy_extra[1], 900, .4f, -t.eq_db[0]);
         }
         pre_db = t.pre_db;
         post_db = t.post_db;

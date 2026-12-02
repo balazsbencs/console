@@ -21,6 +21,7 @@ typedef struct {
 } rs_peak_eq;
 /* Zero initialize, set physical controls, then prepare. */
 int rs_peak_eq_set(rs_peak_eq *s, float frequency, float q, float db);
+int rs_peak_eq_set_initial(rs_peak_eq *s, float frequency, float q, float db);
 int rs_peak_eq_prepare(rs_peak_eq *s, float sample_rate);
 void rs_peak_eq_reset(rs_peak_eq *s);
 void rs_peak_eq_process(rs_peak_eq *s, float *left, float *right, size_t frames);

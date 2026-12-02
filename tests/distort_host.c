@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <dlfcn.h>
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 enum { FRAMES = 256 };
@@ -30,6 +31,10 @@ static void CLAP_ABI restart(const clap_host_t *host) {
 static uint32_t CLAP_ABI count(const clap_input_events_t *events) {
     (void)events;
     return 3;
+}
+static uint32_t CLAP_ABI count_one(const clap_input_events_t *events) {
+    (void)events;
+    return 1;
 }
 
 static const clap_event_header_t *CLAP_ABI event_at(const clap_input_events_t *events, uint32_t i) {
@@ -58,6 +63,67 @@ static int64_t CLAP_ABI read_state(const clap_istream_t *stream, void *bytes, ui
     memcpy(bytes, buffer->bytes + buffer->offset, copy);
     buffer->offset += copy;
     return (int64_t)copy;
+}
+
+static void check_host_partitions(const clap_plugin_t *plugin, const clap_plugin_params_t *params, double rate, unsigned model, unsigned os) {
+    enum { length = 2053, max_block = 2048, automation_sample = 193 };
+    const unsigned partitions[] = {max_block, max_block, 1024, 512, 127, 65, 64, 63, 17, 1};
+    const unsigned partition_count = sizeof(partitions) / sizeof(*partitions);
+    const unsigned mixed_partitions[] = {17, 63, 1, 127, 65, 512, 64, 1024};
+    const unsigned mixed_count = sizeof(mixed_partitions) / sizeof(*mixed_partitions);
+    float source[2][length], output[2][length], reference[2][length];
+    for (unsigned i = 0; i < length; ++i) {
+        source[0][i] = .7f * sinf(.113f * i);
+        source[1][i] = .6f * cosf(.073f * i);
+    }
+
+    clap_event_param_value_t magnitude = {
+        .header = {sizeof(magnitude), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0},
+        .param_id = 7007, .note_id = -1, .port_index = -1, .channel = -1, .key = -1,
+    };
+    const clap_input_events_t events = {.ctx = &magnitude, .size = count_one, .get = event_at};
+    for (unsigned pass = 0; pass <= partition_count; ++pass) {
+        const bool mixed = pass == partition_count;
+        magnitude.header.time = 0;
+        magnitude.value = 1;
+        params->flush(plugin, &events, NULL);
+        plugin->reset(plugin);
+        for (unsigned offset = 0, block = 0; offset < length; ++block) {
+            unsigned n = mixed ? mixed_partitions[block % mixed_count] : partitions[pass];
+            if (n > length - offset)
+                n = length - offset;
+            const bool automation_due = offset <= automation_sample && automation_sample - offset < n;
+            if (automation_due) {
+                magnitude.header.time = automation_sample - offset;
+                magnitude.value = .44;
+            }
+            float *in[] = {source[0] + offset, source[1] + offset};
+            float *out[] = {output[0] + offset, output[1] + offset};
+            clap_audio_buffer_t input = {.data32 = in, .channel_count = 2};
+            clap_audio_buffer_t sink = {.data32 = out, .channel_count = 2};
+            const clap_process_t process = {
+                .steady_time = offset, .frames_count = n, .audio_inputs = &input, .audio_outputs = &sink,
+                .audio_inputs_count = 1, .audio_outputs_count = 1, .in_events = automation_due ? &events : NULL,
+            };
+            assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+            offset += n;
+        }
+        if (pass == 0) {
+            assert(memcmp(source, output, sizeof(source)) != 0);
+            for (unsigned i = 0; i < length; ++i)
+                assert(isfinite(output[0][i]) && isfinite(output[1][i]));
+            memcpy(reference, output, sizeof(reference));
+        } else if (memcmp(reference, output, sizeof(reference)) != 0) {
+            for (unsigned i = 0; i < length; ++i) {
+                if (reference[0][i] != output[0][i] || reference[1][i] != output[1][i]) {
+                    fprintf(stderr, "Partition mismatch at rate %.0f, character %u, OS %u, pass %u, sample %u: %a %a / %a %a\n",
+                            rate, model, os, pass, i, reference[0][i], output[0][i], reference[1][i], output[1][i]);
+                    break;
+                }
+            }
+            assert(0 && "Distort output differs after reset or across host callback partitions");
+        }
+    }
 }
 
 int main(int argc, char **argv) {
@@ -293,6 +359,29 @@ int main(int argc, char **argv) {
     assert(plugin->activate(plugin, 48000, 1, FRAMES) && latency->get(plugin) == 0);
     assert(calls.latency_changes == 5);
     plugin->deactivate(plugin);
+
+    changes[0].param_id = 7003;
+    changes[0].value = 0;
+    changes[1].param_id = 7008;
+    changes[2].param_id = 7011;
+    const double host_rates[] = {32000, 44100, 48000, 88200, 96000, 176400, 192000};
+    const unsigned host_delays[] = {0, 6, 6, 4, 4, 0, 0};
+    for (unsigned os = 0; os <= 1; ++os) {
+        changes[2].value = os;
+        params->flush(plugin, &events, NULL);
+        for (unsigned r = 0; r < sizeof(host_rates) / sizeof(*host_rates); ++r) {
+            assert(plugin->activate(plugin, host_rates[r], 1, 2048));
+            assert(latency->get(plugin) == (os ? host_delays[r] : 0));
+            assert(plugin->start_processing(plugin));
+            for (unsigned model = 0; model < sizeof(menu) / sizeof(*menu); ++model) {
+                changes[1].value = model;
+                params->flush(plugin, &events, NULL);
+                check_host_partitions(plugin, params, host_rates[r], model, os);
+            }
+            plugin->stop_processing(plugin);
+            plugin->deactivate(plugin);
+        }
+    }
 
     rs_dist_v2_tube_destroy(core);
     plugin->destroy(plugin);

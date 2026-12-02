@@ -1,0 +1,97 @@
+# RC-20 2.0.1 global audio behavior
+
+The original has a master signal path before and after the movable FX rack.
+The map comes from the shipped Lua routing and parameter declarations and the
+macOS x86-64 binary. Distort is the only rack section wired into Color Rack
+today. Its current master controls include Magnitude, bypass and oversampling.
+
+## Master signal path
+
+```mermaid
+flowchart LR
+    I[Input and stereo conversion] --> W[Input gain and width]
+    W --> PRE[Pre noise and pre compressor / limiter]
+    PRE --> V[Varispeed]
+    V --> R[Movable FX rack]
+    R --> E[Echo dry and wet sum]
+    E --> Q[Master Cut and Tone]
+    Q --> POST[Post compressor / limiter]
+    POST --> O[Post noise and output width]
+    O --> C[Soft Clip or matched delay]
+    C --> G[Output gain and loudness meter]
+    G --> OUT[Output]
+    I --> D[Global bypass delay]
+    D --> OUT
+```
+
+| Stage or control | Recovered behavior |
+| --- | --- |
+| Input and Output | Gain ranges from −18 to +18 dB at either end. Width ranges from 0 to 200% and defaults to 100%. The input meter taps the signal after stereo conversion but before Input gain. The output meter taps the result after Output gain. |
+| Compress | A single control drives compressor and brickwall limiter pairs before Varispeed, after Master EQ, and inside Echo's feedback path. The parameter table sets each stage to 1:1–2:1, feed-forward detection, manual makeup, 5 ms attack and 100 ms release. Its limiter uses a 2 ms release. The declared thresholds and makeup curves take precedence over the earlier control comment. Pre-routed noise goes into the first compressor. Post-routed noise joins after the last compressor. |
+| Varispeed | Processes the main signal upstream of the effect rack. The published rate choices are Off, ½×, ¼× and ⅛×. The config has a wet mix and a note-based resync interval. Magnitude is sent to the block separately from the target rate so the block can snap to octaves. |
+| Rack order and Echo | The saved PatchBay order controls Wobble, Distort, Digital, Space and Loss. Echo runs after the main rack, with copies of rack effects in its own routing. Space is processed after the feedback loop. Echo's dry and wet signals recombine before the master EQ. |
+| Master EQ and Cut | The EQ toggle bypasses both Cut and Tone. Cut has separate low and high frequencies spanning 20 Hz–20 kHz and separate Soft and Hard modes per side. Soft uses one 6 dB/octave filter per side. Hard uses one 12 dB/octave high-pass for low cut and two cascaded 12 dB/octave low-pass stages for high cut. |
+| Tone | Tilt uses an 800 Hz shelf. Mid is a parametric peak with adjustable frequency and Q. These modes are serial with gain compensation. Filter 1 and Filter 2 use separate loaded convolution slots. Left of center, Tone subtracts the filtered band. Right of center, it crossfades toward the band alone. When switching between slots the old IR can ring out. |
+| Clip | A master `cLimiter` configured as the DS-10 soft clip follows Output Width and precedes Output Gain. Clip defaults on. Disabled Clip uses an equal-latency dry delay that is continuously fed. Magnitude fades in the Clip amount over its first 10%. The Lua routing declares a normalized threshold of 0.495. The physical transfer curve and latency still need native verification. |
+| Magnitude | Scales rack amounts and selected master controls, including Input and Output gain and width, Cut, Tone and Compress. Each control's mapping determines its neutral point. Magnitude also drives Varispeed amount and the clip ramp. |
+| Global bypass and Match Loudness | Bypass taps the pre-Input-gain stereo signal and delays it by total plugin latency. Match Loudness is an explicit action that uses a held difference between input and output loudness. A separate input presence meter gates the measurement. The input monitor connection to the output is muted by default. |
+
+## Host sample rate and callback sizes
+
+The native JUCE wrapper receives sample rate and the expected host block size
+in `prepareToPlay` at `0x462e00`. It caches both, passes the expected size to
+the engine during preparation, and passes the actual frame count from each
+buffer through the virtual engine call at `0x463a1e`. The transport fallback
+also uses the actual frame count divided by the cached sample rate at
+`0x463bc2`. Distort's recovered kernels use 64-frame internal work units. The
+wrapper trace establishes that the host callback can have a different size.
+Engine-wide handling of partial internal work units and the wet graph's state
+during global bypass still need independent verification.
+
+The original latency script adds the Distort latency when Distort is enabled,
+the Codec latency when Loss uses Codec, and the Soft Clip block latency even
+when Clip is off. It converts the sum from samples to seconds using the
+current sample rate, with 44.1 kHz as the pre-prepare fallback. It also
+compensates Distort dry mix, Clip bypass, global bypass, and latency-sensitive
+paths in the rack and Echo. Clip and global bypass can be automated without
+changing the reported latency.
+
+The current Distort CLAP prepares at the host rate on activation, accepts
+varying callback frame counts up to the announced maximum, and carries its
+internal partial batch across callbacks. CLAP reports latency in samples and
+changes it during activation. See the [CLAP lifecycle](https://github.com/free-audio/clap/blob/main/include/clap/plugin.h)
+and [latency contract](https://github.com/free-audio/clap/blob/main/include/clap/ext/latency.h).
+
+| Host rate | Distort factor with oversampling enabled | Distort latency |
+| --- | --- | --- |
+| 32 kHz | 1× | 0 samples |
+| 44.1 / 48 kHz | 4× | 6 samples |
+| 88.2 / 96 kHz | 2× | 4 samples |
+| 176.4 / 192 kHz | 1× | 0 samples |
+
+The host regression test renders all nine characters at those seven rates
+with oversampling off and on. A 2,053-frame stereo render with a Magnitude
+event at frame 193 gives identical float bits after repeated reset and with
+callbacks of 2,048, 1,024, 512, 127, 65, 64, 63, 17 and 1 frame, plus a mixed
+schedule. The test exposed inherited Classic-family peak-EQ bypass transition
+state in Crunch. The Distort adapter now settles each character's initial EQ
+state on first use after reset and retains smoothing for later changes.
+This test verifies the Distort CLAP. It does not execute the full original
+plugin or verify master DSP parity.
+
+## Evidence and remaining work
+
+- Original macOS x86-64 2.0.1 slice SHA-256
+  `6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02`.
+- REA host preparation evidence
+  `ev_cc0f39bab684fc025e8c323b1d46bf05ea8c8c5db0f885b29a516be00a8b9296`.
+  REA oversampling preparation evidence
+  `ev_d37409e8bec1aea2a402a55329d4f44d3e7b7293e2f4ad9cd4f44e573c58de2a`.
+- Shipped resources `RC20v2_BlockSystemConfig.lua` define signal routing,
+  `RC20v2_Config.lua` defines control mappings, `RC20v2_LatencyConfig.lua`
+  defines latency accounting, and `RC20v2_GUIBoot.lua` defines loudness match.
+- Master audio implementation remains open. The next dependencies are the
+  native gain and width laws, Cut and Tone coefficients and IR handling, the
+  compressor and limiter kernels, and Varispeed's transport and resampling.
+  Final verification needs shared latency, automation, and bypass tests with
+  the master chain active and outside the Distort path.

@@ -58,6 +58,14 @@ void rs_peak_eq_reset(rs_peak_eq *s) {
     if(s->fade_active && s->fade_direction==1) s->bypass=1;
     s->fade_active=0;s->fade_left=0;s->batch_left=0;s->lane=0;
 }
+int rs_peak_eq_set_initial(rs_peak_eq *s, float frequency, float q, float db) {
+    if (!rs_peak_eq_set(s, frequency, q, db))
+        return 0;
+    rs_peak_eq_reset(s);
+    s->bypass = s->desired_bypass;
+    s->reset_coefficients = 0;
+    return 1;
+}
 int rs_peak_eq_prepare(rs_peak_eq *s,float rate) {
     if(!s || !isfinite(rate) || rate<1000 || rate>1536000 || !s->frequency || !s->q) return 0;
     s->type=4;s->rate=rate;memset(s->history,0,sizeof(s->history));s->reset_coefficients=1;

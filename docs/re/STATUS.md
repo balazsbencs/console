@@ -1,5 +1,9 @@
 # RC-20 reconstruction status
 
+The [RC-20 2.0.1 global audio map](v2-global-audio.md) covers the original
+master routing, sample rate and buffer handling evidence, and Distort CLAP
+host regression coverage.
+
 ## Digital 0.3.0, Wobble 0.2.0 and Magnetic 0.2.0
 
 The C11 Digital engine and Linux CLAP now implement the recovered `cBitColor`
