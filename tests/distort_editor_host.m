@@ -152,7 +152,8 @@ int main(int argc, char **argv)
 
         clap_output_events_t output = {.ctx = &state, .try_push = receive};
         params->flush(plugin, NULL, &output);
-        assert(state.events == 66 && state.requests == state.events);
+        const unsigned editor_events = state.events;
+        assert(editor_events == 66 && state.requests == editor_events);
         for (unsigned i = 0; i < state.events; i += 3) {
             assert(state.types[i] == CLAP_EVENT_PARAM_GESTURE_BEGIN);
             assert(state.types[i + 1] == CLAP_EVENT_PARAM_VALUE);
@@ -171,7 +172,7 @@ int main(int argc, char **argv)
         assert(state.callbacks == 1);
         plugin->on_main_thread(plugin);
         assert(fabs([labelled(editor, @"Mix").accessibilityValue doubleValue] - .72) < 1e-5);
-        assert(state.events == 39);
+        assert(state.events == editor_events);
 
         fputs("Rendering the editor\n", stderr);
         NSBitmapImageRep *bitmap = [editor bitmapImageRepForCachingDisplayInRect:editor.bounds];

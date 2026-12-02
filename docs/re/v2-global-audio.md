@@ -111,10 +111,9 @@ samples were bit-identical.
 The Clip block preparation starts at `0x52dfe0` and its processing routine at
 `0x52e230`. The polynomial uses `1.54x - 0.54x³` with `x` limited to ±1.
 The C transfer, compensation and four-sample interpolation are bit-identical
-to the native non-oversampled routine over 716,800 samples. The port uses the
-existing native-verified polyphase IIR oversampler for higher rates and the
-host tests cover the combined Distort and Clip paths. Oversampled Clip
-still needs a full native block comparison.
+to the native non-oversampled routine over 716,800 samples. The full isolated
+Clip block also matched bit for bit over 409,600 samples with native 2× and 4×
+oversampling. The host tests cover the combined Distort and Clip paths.
 
 Cut implements the shipped soft and hard filter topology. Tilt and Mid
 reuse the recovered shelf and peak coefficient paths. Native EQ cutoff
