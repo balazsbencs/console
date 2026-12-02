@@ -24,6 +24,14 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Diagnose editor test failure
+        if: failure()
+        run: >-
+          lldb --batch -o 'settings set target.disable-aslr false'
+          -o run -k 'thread backtrace all' --
+          build/distort_editor_host_test
+          build/RetroStudyDistort.clap/Contents/MacOS/RetroStudyDistort
+          build/RetroStudyDistort-editor.png
       - name: Verify and archive CLAP bundles
         shell: bash
         run: |

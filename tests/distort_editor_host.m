@@ -3,6 +3,7 @@
 #import <math.h>
 
 #include <assert.h>
+#include <stdio.h>
 #include <clap/clap.h>
 
 typedef struct {
@@ -70,10 +71,11 @@ static void check_value(const clap_plugin_params_t *params, const clap_plugin_t 
 
 int main(int argc, char **argv)
 {
+    void *library;
     @autoreleasepool {
         assert(argc == 3);
         [NSApplication sharedApplication];
-        void *library = dlopen(argv[1], RTLD_LOCAL | RTLD_NOW);
+        library = dlopen(argv[1], RTLD_LOCAL | RTLD_NOW);
         assert(library);
         const clap_plugin_entry_t *entry = dlsym(library, "clap_entry");
         assert(entry && entry->init(argv[1]));
@@ -156,6 +158,7 @@ int main(int argc, char **argv)
             .header = {sizeof(automation), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0},
             .param_id = 7001, .value = .72, .note_id = -1, .port_index = -1, .channel = -1, .key = -1,
         };
+        fputs("Checking host automation refresh\n", stderr);
         const clap_input_events_t input = {.ctx = &automation, .size = one_event, .get = event_at};
         params->flush(plugin, &input, &output);
         check_value(params, plugin, 7001, .72);
@@ -164,18 +167,20 @@ int main(int argc, char **argv)
         assert(fabs([labelled(editor, @"Mix").accessibilityValue doubleValue] - .72) < 1e-5);
         assert(state.events == 39);
 
+        fputs("Rendering the editor\n", stderr);
         NSBitmapImageRep *bitmap = [editor bitmapImageRepForCachingDisplayInRect:editor.bounds];
         assert(bitmap);
         [editor cacheDisplayInRect:editor.bounds toBitmapImageRep:bitmap];
         NSData *png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
         assert(png.length > 20000);
         assert([png writeToFile:[NSString stringWithUTF8String:argv[2]] atomically:YES]);
+        fputs("Closing the editor\n", stderr);
         assert(gui->hide(plugin) && editor.hidden);
         assert(gui->show(plugin));
         gui->destroy(plugin);
         assert(parent.subviews.count == 0 && !gui->get_size(plugin, &width, &height));
         plugin->destroy(plugin);
         entry->deinit();
-        assert(dlclose(library) == 0);
     }
+    assert(dlclose(library) == 0);
 }
