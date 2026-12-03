@@ -166,5 +166,23 @@ state during bypass remains open.
   independent loop Distort shares the character controls and compensates
   its latency in the delay read. The recovered feedback block is identified
   by RTTI at `0x1803d00`. Exact native delay interpolation and dynamics still
-  need parity tests. Echo throw, grains, Flux, and the other rack effects
-  remain outside this routing implementation.
+  need parity tests. Grains, Flux, and the other rack effects remain outside
+  this routing implementation.
+
+## Echo Throw and Clear
+
+- The native Throw state helper starts at `0x501df0`. It reads the caller's
+  gate and latch state, retains a return during the post-gate phase, and
+  computes separate send and return ramps. The caller at `0x4ff208` clears
+  the delay on entry to a throw-only send. REA evidence is
+  `ev_9afc3948bea5c65f91f812ad20bd16c54b0d4b825ac67bfd5cbbe623be7c9631`.
+- The CLAP uses momentary controls and latches quick presses between
+  callbacks. At zero Amount, Throw clears the hidden delay and opens a
+  separate −6 dB return. With Amount above zero, Throw raises the send and
+  feedback and ducks the existing repeats. Clear empties the delay and
+  suppresses writes while held. Older states retain their parameter IDs
+  and require no migration. The host regression covers isolation of a
+  throw-only send and clearing its tail.
+- The Throw port uses the recovered ramp constants and default controls.
+  Its routing is tested through the CLAP. Native comparison of the
+  surrounding delay and Throw transitions remains open.

@@ -206,6 +206,31 @@ static void check_echo(const clap_plugin_t *plugin) {
     memset(left, 0, sizeof(left));
     assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
     assert(fabsf(left[128] - .25f) < 1e-5f && right[128] == 0);
+
+    /* A silent Echo still records. A throw must discard that earlier send. */
+    set_parameter(plugin, 7031, 0);
+    plugin->reset(plugin);
+    memset(left, 0, sizeof(left));
+    left[240] = .5f;
+    assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+    assert(left[240] == .5f);
+    set_parameter(plugin, 7048, 1);
+    memset(left, 0, sizeof(left));
+    left[100] = .5f;
+    assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+    assert(left[176] == 0 && left[100] == .5f);
+    set_parameter(plugin, 7048, 0);
+    memset(left, 0, sizeof(left));
+    assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+    assert(left[36] > .05f && right[36] == 0);
+
+    /* A full click between two callbacks still flushes the delay lines. */
+    set_parameter(plugin, 7049, 1);
+    set_parameter(plugin, 7049, 0);
+    memset(left, 0, sizeof(left));
+    assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+    for (unsigned i = 0; i < FRAMES; ++i)
+        assert(left[i] == 0 && right[i] == 0);
     plugin->stop_processing(plugin);
     plugin->deactivate(plugin);
 }
@@ -244,7 +269,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.11.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.12.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",

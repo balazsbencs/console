@@ -320,6 +320,70 @@ static NSImage *load_rack_art(void)
     return [[NSImage alloc] initWithContentsOfFile:[contents stringByAppendingPathComponent:@"Resources/color-rack-art.png"]];
 }
 
+@interface RSEchoGate : NSButton
+- (instancetype)initWithPlugin:(const clap_plugin_t *)plugin parameter:(unsigned)parameter
+                           title:(NSString *)title frame:(NSRect)frame;
+- (void)releaseGate;
+@end
+
+@implementation RSEchoGate {
+    const clap_plugin_t *_plugin;
+    unsigned _parameter;
+    BOOL _held;
+}
+
+- (instancetype)initWithPlugin:(const clap_plugin_t *)plugin parameter:(unsigned)parameter
+                           title:(NSString *)title frame:(NSRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (self) {
+        _plugin = plugin;
+        _parameter = parameter;
+        self.title = title;
+        self.target = self;
+        self.action = @selector(pulse:);
+        self.controlSize = NSControlSizeSmall;
+        self.font = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
+        self.bezelStyle = NSBezelStyleRounded;
+        [self setAccessibilityLabel:title];
+    }
+    return self;
+}
+
+- (void)pressGate
+{
+    if (!_held && self.enabled && rs_distort_editor_edit(_plugin, _parameter, RS_EDITOR_BEGIN, 0)) {
+        _held = YES;
+        rs_distort_editor_edit(_plugin, _parameter, RS_EDITOR_VALUE, 1);
+    }
+}
+
+- (void)releaseGate
+{
+    if (_held) {
+        rs_distort_editor_edit(_plugin, _parameter, RS_EDITOR_VALUE, 0);
+        rs_distort_editor_edit(_plugin, _parameter, RS_EDITOR_END, 0);
+        _held = NO;
+    }
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    [self pressGate];
+    [super mouseDown:event];
+    [self releaseGate];
+}
+
+- (void)pulse:(id)sender
+{
+    (void)sender;
+    if (!_held) {
+        [self pressGate];
+        [self releaseGate];
+    }
+}
+@end
+
 @interface RSColorRackView : NSView
 - (instancetype)initWithPlugin:(const clap_plugin_t *)plugin;
 - (void)refresh;
@@ -333,6 +397,7 @@ static NSImage *load_rack_art(void)
     NSArray<NSButton *> *_switches;
     NSMutableArray<NSPopUpButton *> *_menus;
     NSButton *_match;
+    RSEchoGate *_throwGate, *_clearGate;
     RSColorRackDial *_midFrequency;
     RSColorRackDial *_midQ;
 }
@@ -459,13 +524,19 @@ static NSImage *load_rack_art(void)
     }
     const CGFloat echoButtonX = 155 + 6 * echoWidth;
     const CGFloat echoButtonW = (echoWidth - 8) * .5;
+    _throwGate = [[RSEchoGate alloc] initWithPlugin:_plugin parameter:ECHO_THROW
+        title:@"Throw" frame:NSMakeRect(19, 689, 51, 20)];
+    _clearGate = [[RSEchoGate alloc] initWithPlugin:_plugin parameter:ECHO_CLEAR
+        title:@"Clear" frame:NSMakeRect(74, 689, 51, 20)];
+    [self addSubview:_throwGate];
+    [self addSubview:_clearGate];
     _switches = @[
         [self switchFor:BYPASS title:@"Bypass" rect:NSMakeRect(572, 14, 86, 26)],
         [self switchFor:OVERSAMPLING title:@"Oversampling" rect:NSMakeRect(667, 14, 125, 26)],
         [self switchFor:ENABLE title:@"Enable" rect:NSMakeRect(x + 112, 184, 61, 23)],
         [self switchFor:CUT title:@"Focus" rect:NSMakeRect(x + 46, 580, 88, 23)],
         [self switchFor:MASTER_EQ title:@"EQ" rect:NSMakeRect(19, 777, 104, 23)],
-        [self switchFor:ECHO_ENABLE title:@"Echo On" rect:NSMakeRect(19, 670, 104, 22)],
+        [self switchFor:ECHO_ENABLE title:@"Echo On" rect:NSMakeRect(19, 669, 104, 18)],
         [self switchFor:ECHO_SYNC title:@"Sync L" rect:NSMakeRect(echoButtonX, 627, echoButtonW, 22)],
         [self switchFor:ECHO_SYNC_R title:@"Sync R" rect:NSMakeRect(echoButtonX + echoButtonW, 627, echoButtonW, 22)],
         [self switchFor:ECHO_LINK title:@"Link" rect:NSMakeRect(echoButtonX, 667, echoButtonW, 22)],
@@ -513,6 +584,7 @@ static NSImage *load_rack_art(void)
             [menu selectItemWithTag:selection];
     }
     _match.enabled = rs_distort_editor_can_match(_plugin);
+    _throwGate.enabled = _clearGate.enabled = parameter_value(_plugin, ECHO_ENABLE) != 0;
     const BOOL showMid = parameter_value(_plugin, MASTER_TONE_MODE) == 1;
     for (NSButton *button in _switches)
         if (button.tag == ECHO_SYNC_R)
@@ -527,6 +599,8 @@ static NSImage *load_rack_art(void)
 {
     for (RSColorRackDial *dial in _dials)
         [dial endGesture];
+    [_throwGate releaseGate];
+    [_clearGate releaseGate];
 }
 - (void)drawArtwork:(unsigned)column into:(NSRect)target
 {

@@ -8,6 +8,10 @@
 void rs_master_echo_reset(rs_master_echo *state) {
     state->head = state->filled = 0;
     state->initial = true;
+    state->throw_hold = state->throw_release = 0;
+    state->throw_send = 1;
+    state->throw_return = state->throw_duck = state->throw_mute = 0;
+    state->throw_only = state->throwing = state->clear_held = false;
     memset(state->cut, 0, sizeof(state->cut));
     memset(state->smooth_peak, 0, sizeof(state->smooth_peak));
     rs_noise_comp_reset(&state->duck);
@@ -37,9 +41,43 @@ static float delayed(const rs_master_echo *state, unsigned channel, float delay)
     return a + (b - a) * fraction;
 }
 
+static float slew(float current, float target, float seconds, float rate) {
+    const float step = 1 / (seconds * rate);
+    const float delta = target - current;
+    return fabsf(delta) <= step ? target : current + copysignf(step, delta);
+}
+
+static void begin_throw(rs_master_echo *state, const rs_master_echo_params *params,
+                        rs_dist_v2_tube *loop_distort) {
+    const float round_trip = fmaxf(state->delay[0], state->delay[1]) / state->rate;
+    if (params->throw_gate && !state->throwing) {
+        const bool idle = state->throw_hold <= 0 && state->throw_release <= 0;
+        if (idle) {
+            state->throw_only = params->amount == 0;
+            state->throw_mute = fmaxf(0, round_trip - .015f);
+            if (state->throw_only) {
+                state->throw_send = 0;
+                state->filled = 0;
+                memset(state->cut, 0, sizeof(state->cut));
+                memset(state->smooth_peak, 0, sizeof(state->smooth_peak));
+                rs_noise_comp_reset(&state->duck);
+                rs_master_compressor_prepare(&state->compressor, state->rate);
+                rs_dist_v2_tube_reset(loop_distort);
+            }
+        }
+        state->throw_hold = 6;
+        state->throw_release = 0;
+    }
+    if (!params->throw_gate && state->throwing && state->throw_hold <= 0)
+        state->throw_release = fmaxf(.3f, fminf(16, 1.6f * round_trip));
+    state->throwing = params->throw_gate;
+}
+
 void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *params,
                             rs_dist_v2_tube *loop_distort, rs_master_compressor_targets compress,
                             double tempo, float *left, float *right, size_t count) {
+    if (!count)
+        return;
     if (!params->enabled) {
         if (!state->initial) {
             rs_master_echo_reset(state);
@@ -71,6 +109,21 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
         powf(10, retro_scale_fit3(1 - params->amount, -120, 0, -3) * .05f) : 0;
     const float wet_gain = params->amount > 0 ?
         powf(10, retro_scale_fit3(params->amount, -120, 0, -3) * .05f) : 0;
+    if (params->clear_gate) {
+        if (!state->clear_held) {
+            rs_master_echo_reset(state);
+            rs_dist_v2_tube_reset(loop_distort);
+            state->clear_held = true;
+        }
+        for (size_t i = 0; i < count; ++i) {
+            left[i] *= dry_gain;
+            right[i] *= dry_gain;
+        }
+        return;
+    }
+    state->clear_held = false;
+    begin_throw(state, params, loop_distort);
+    const float sample_seconds = 1 / rate;
     rs_noise_comp_params duck = rs_noise_comp_defaults();
     duck.enable = params->duck > 0;
     duck.threshold = params->duck;
@@ -84,11 +137,30 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
         float echo_l = delayed(state, 0, state->delay[0]);
         float echo_r = delayed(state, 1, state->delay[1]);
         const float input_l = left[i], input_r = right[i];
+        if (state->throw_hold > 0) {
+            state->throw_hold -= sample_seconds;
+            if (state->throw_hold <= 0 && !params->throw_gate) {
+                const float round_trip = fmaxf(state->delay[0], state->delay[1]) / rate;
+                state->throw_release = fmaxf(.3f, fminf(16, 1.6f * round_trip));
+            }
+        }
+        const bool active_throw = params->throw_gate || state->throw_hold > 0 || state->throw_release > 0;
+        const float send_target = params->throw_gate ? 2 : active_throw ? 0 : 1;
+        state->throw_send = slew(state->throw_send, send_target,
+                                 send_target > state->throw_send ? .002f : .015f, rate);
+        state->throw_duck = slew(state->throw_duck, active_throw && !state->throw_only ? .75f : 0,
+                                 active_throw ? .02f : .5f, rate);
+        state->throw_return = slew(state->throw_return, active_throw && state->throw_only ? 1 : 0,
+                                   active_throw ? .03f : 1.5f, rate);
+        state->throw_release = fmaxf(0, state->throw_release - sample_seconds);
+        const float feedback = active_throw && state->throw_mute <= 0 ?
+            fmaxf(.7f, params->feedback) : params->feedback;
+        state->throw_mute = fmaxf(0, state->throw_mute - sample_seconds);
         float send[] = {
-            input_l * (1 - steer_right) + input_r * steer_left +
-                params->feedback * (echo_l + (echo_r - echo_l) * ping),
-            input_r * (1 - steer_left) + input_l * steer_right +
-                params->feedback * (echo_r + (echo_l - echo_r) * ping),
+            (input_l * (1 - steer_right) + input_r * steer_left) * state->throw_send +
+                feedback * (echo_l + (echo_r - echo_l) * ping) * (1 - state->throw_duck),
+            (input_r * (1 - steer_left) + input_l * steer_right) * state->throw_send +
+                feedback * (echo_r + (echo_l - echo_r) * ping) * (1 - state->throw_duck),
         };
         rs_master_compressor_process(&state->compressor, compress, send, send + 1, 1);
         rs_dist_v2_tube_process(loop_distort, send, send + 1, 1);
@@ -123,7 +195,9 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
             echo_r = delayed(state, 1, state->delay[1] + offset + 1);
         }
         rs_noise_comp_process(&state->duck, &echo_l, &echo_r, &input_l, &input_r, 1);
-        left[i] = input_l * dry_gain + echo_l * wet_gain;
-        right[i] = input_r * dry_gain + echo_r * wet_gain;
+        const float level = wet_gain * (active_throw && !state->throw_only ? 1.6f : 1) +
+                            .5011872f * state->throw_return;
+        left[i] = input_l * dry_gain + echo_l * level;
+        right[i] = input_r * dry_gain + echo_r * level;
     }
 }

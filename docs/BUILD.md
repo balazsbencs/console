@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.11.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.12.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -319,6 +319,9 @@ DAW transport for resync during playback.
 Compress runs before Varispeed, inside Echo and after Master EQ. Echo has
 independent left and right timing, tempo sync, link, feedback, wet solo,
 loop Distort, width, ping-pong, ducking, smoothing, scrub and filters.
+Hold Throw to send audio into the loop and release it to let the repeats
+ring out. Throw also works with Echo on and Amount at zero. Clear empties
+the delay lines. Both controls are momentary and excluded from saved state.
 Match uses the held input/output measurement to set Output Gain. The
 corresponding CLAP trigger is available in the host parameter editor.
 

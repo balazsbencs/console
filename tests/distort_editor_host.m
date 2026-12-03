@@ -235,6 +235,21 @@ int main(int argc, char **argv)
         assert(!match.enabled);
         params->flush(plugin, NULL, &output);
         assert(state.events == editor_events + 3 && state.parameters[state.events - 2] == 7014);
+        const unsigned before_gates = state.events;
+        [(NSButton *)labelled(editor, @"Throw") performClick:nil];
+        [(NSButton *)labelled(editor, @"Clear") performClick:nil];
+        params->flush(plugin, NULL, &output);
+        assert(state.events == before_gates + 8);
+        for (unsigned i = 0; i < 2; ++i) {
+            const unsigned start = before_gates + 4 * i;
+            assert(state.types[start] == CLAP_EVENT_PARAM_GESTURE_BEGIN);
+            assert(state.types[start + 1] == CLAP_EVENT_PARAM_VALUE);
+            assert(state.types[start + 2] == CLAP_EVENT_PARAM_VALUE);
+            assert(state.types[start + 3] == CLAP_EVENT_PARAM_GESTURE_END);
+            for (unsigned e = start; e < start + 4; ++e)
+                assert(state.parameters[e] == 7048 + i);
+            check_value(params, plugin, 7048 + i, 0);
+        }
         plugin->stop_processing(plugin);
         plugin->deactivate(plugin);
 

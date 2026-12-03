@@ -43,7 +43,7 @@ static const parameter parameters[PARAM_COUNT] = {
     {"Ping Pong", -1, 1, 0}, {"Duck", 0, 1, 0}, {"Smooth", 0, 1, 0},
     {"Low Cut", 20, 20000, 20}, {"High Cut", 20, 20000, 20000}, {"Wet Solo", 0, 1, 0},
     {"Loop Distort", 0, 1, 0}, {"Scrub", -.25f, .25f, 0}, {"Sync R", 0, 1, 1},
-    {"Match Loudness", 0, 1, 0},
+    {"Match Loudness", 0, 1, 0}, {"Throw", 0, 1, 0}, {"Clear", 0, 1, 0},
 };
 static const char *const character_names[] = {
     "Tube Pair", "Iron", "Crunch", "Heavy", "Zap", "Air Pressure", "Classic Pre", "Porta", "Tape",
@@ -65,7 +65,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.11.0",
+    .manual_url = "", .support_url = "", .version = "0.12.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
@@ -84,6 +84,7 @@ typedef struct {
     rs_master_compressor_targets compress;
     rs_loudness_match loudness;
     atomic_uint match_target, match_reset;
+    atomic_uint echo_pulses;
     rs_gain input_gain, output_gain;
     rs_stereo_width input_width, output_width;
     rs_master_eq master_eq;
@@ -116,7 +117,8 @@ static bool stepped(unsigned i) {
     return i == ENABLE || i == BYPASS || i == CUT || i == CHARACTER || i == OVERSAMPLING ||
         i == MASTER_EQ || i == MASTER_LOW_HARD || i == MASTER_HIGH_HARD || i == MASTER_TONE_MODE ||
         i == MASTER_CLIP || i == VARISPEED_RATE || i == VARISPEED_RESYNC ||
-        i == ECHO_ENABLE || i == ECHO_SYNC || i == ECHO_LINK || i == ECHO_SOLO || i == ECHO_SYNC_R || i == MASTER_MATCH;
+        i == ECHO_ENABLE || i == ECHO_SYNC || i == ECHO_LINK || i == ECHO_SOLO || i == ECHO_SYNC_R ||
+        i == MASTER_MATCH || i == ECHO_THROW || i == ECHO_CLEAR;
 }
 static bool valid_value(unsigned i, double value) {
     return i < PARAM_COUNT && isfinite(value) && value >= parameters[i].low && value <= parameters[i].high
@@ -132,6 +134,14 @@ static void check_oversampling_restart(instance *s) {
         !atomic_exchange_explicit(&s->restart_pending, 1, memory_order_relaxed))
         s->host->request_restart(s->host);
 }
+enum { echo_throw_pulse = 1u, echo_clear_pulse = 2u };
+
+static void record_echo_pulse(instance *s, unsigned parameter, float value) {
+    if (value != 0 && (parameter == ECHO_THROW || parameter == ECHO_CLEAR))
+        atomic_fetch_or_explicit(&s->echo_pulses,
+            parameter == ECHO_THROW ? echo_throw_pulse : echo_clear_pulse, memory_order_relaxed);
+}
+
 #if defined(__APPLE__)
 void **rs_distort_editor_slot(const clap_plugin_t *plugin) { return &self(plugin)->editor; }
 
@@ -155,7 +165,9 @@ bool rs_distort_editor_edit(const clap_plugin_t *plugin, unsigned parameter,
         const unsigned read = atomic_load_explicit(&s->editor_read, memory_order_acquire);
         const unsigned capacity = sizeof(s->editor_events) / sizeof(*s->editor_events);
         /* Reserve enough space to close a gesture even if the host stops draining values. */
-        const unsigned required = edit == RS_EDITOR_BEGIN ? 3 : edit == RS_EDITOR_VALUE ? 2 : 1;
+        const bool gate = parameter == ECHO_THROW || parameter == ECHO_CLEAR;
+        const unsigned required = edit == RS_EDITOR_BEGIN ? (gate ? 4 : 3) :
+            edit == RS_EDITOR_VALUE ? (gate && value != 0 ? 3 : 2) : 1;
         if (write - read > capacity - required)
             return false;
         const unsigned slot = write % capacity;
@@ -165,6 +177,7 @@ bool rs_distort_editor_edit(const clap_plugin_t *plugin, unsigned parameter,
         atomic_store_explicit(&s->editor_write, write + 1, memory_order_release);
     }
     if (edit == RS_EDITOR_VALUE) {
+        record_echo_pulse(s, parameter, (float)value);
         atomic_store_explicit(&s->values[parameter], float_bits((float)value), memory_order_relaxed);
         if (parameter == OVERSAMPLING)
             check_oversampling_restart(s);
@@ -260,6 +273,7 @@ static void apply_dsp_values(instance *s) {
         .enabled = v[ECHO_ENABLE] != 0, .sync = v[ECHO_SYNC] != 0, .link = v[ECHO_LINK] != 0,
         .solo = v[ECHO_SOLO] != 0, .scrub = v[ECHO_SCRUB] * v[MAGNITUDE],
         .sync_r = v[ECHO_SYNC_R] != 0,
+        .throw_gate = v[ECHO_THROW] != 0, .clear_gate = v[ECHO_CLEAR] != 0,
     };
     s->master_clip.target = fminf(v[MAGNITUDE] * 10, 1);
 }
@@ -309,6 +323,7 @@ static bool CLAP_ABI activate(const clap_plugin_t *plugin, double rate, uint32_t
     rs_loudness_prepare(&s->loudness, s->rate);
     atomic_store(&s->match_target, float_bits(NAN));
     atomic_store(&s->match_reset, 0);
+    atomic_store(&s->echo_pulses, 0);
     (void)rs_gain_prepare(&s->input_gain, s->rate);
     (void)rs_gain_prepare(&s->output_gain, s->rate);
     rs_stereo_width_prepare(&s->input_width, s->rate);
@@ -345,6 +360,7 @@ static void CLAP_ABI reset(const clap_plugin_t *plugin) {
     rs_loudness_prepare(&s->loudness, s->rate);
     atomic_store(&s->match_target, float_bits(NAN));
     atomic_store(&s->match_reset, 0);
+    atomic_store(&s->echo_pulses, 0);
     s->bypass_delay = (rs_dist_delay){0};
 }
 static void restart_loudness_measurement(instance *s) {
@@ -379,6 +395,7 @@ static void accept_event(instance *s, const clap_event_header_t *header, const c
         }
         return;
     }
+    record_echo_pulse(s, (unsigned)i, (float)event->value);
     const unsigned bits = float_bits((float)event->value);
 #if defined(__APPLE__)
     if (atomic_exchange_explicit(&s->values[i], bits, memory_order_relaxed) != bits)
@@ -398,8 +415,18 @@ static void process_wet(instance *s, float *left, float *right, size_t count) {
     rs_varispeed_process(&s->varispeed, (unsigned)v[VARISPEED_RATE], v[MAGNITUDE],
                          v[VARISPEED_MIX], ldexp(.25, (int)v[VARISPEED_RESYNC]), left, right, count);
     rs_dist_v2_tube_process(s->dsp, left, right, count);
-    rs_master_echo_process(&s->echo, &s->echo_params, s->loop_distort, s->compress,
-                           tempo, left, right, count);
+    const unsigned pulses = atomic_exchange_explicit(&s->echo_pulses, 0, memory_order_relaxed);
+    rs_master_echo_params first = s->echo_params;
+    first.throw_gate |= (pulses & echo_throw_pulse) != 0;
+    first.clear_gate |= (pulses & echo_clear_pulse) != 0;
+    if (first.throw_gate != s->echo_params.throw_gate || first.clear_gate != s->echo_params.clear_gate) {
+        rs_master_echo_process(&s->echo, &first, s->loop_distort, s->compress, tempo, left, right, 1);
+        rs_master_echo_process(&s->echo, &s->echo_params, s->loop_distort, s->compress,
+                               tempo, left + 1, right + 1, count - 1);
+    } else {
+        rs_master_echo_process(&s->echo, &s->echo_params, s->loop_distort, s->compress,
+                               tempo, left, right, count);
+    }
     rs_master_eq_process(&s->master_eq, left, right, count);
     rs_master_compressor_process(&s->output_compressor, s->compress, left, right, count);
     rs_stereo_width_process(&s->output_width, left, right, count);
@@ -540,7 +567,7 @@ static bool CLAP_ABI param_info(const clap_plugin_t *p, uint32_t index, clap_par
     info->default_value = parameters[index].initial;
     snprintf(info->name, sizeof(info->name), "%s", parameters[index].name);
     const bool global = index == BYPASS || index == MAGNITUDE || index >= OVERSAMPLING;
-    snprintf(info->module, sizeof(info->module), "%s", index >= ECHO_ENABLE && index < MASTER_MATCH ? "Echo" : global ? "Master" : "Distort");
+    snprintf(info->module, sizeof(info->module), "%s", ((index >= ECHO_ENABLE && index < MASTER_MATCH) || index == ECHO_THROW || index == ECHO_CLEAR) ? "Echo" : global ? "Master" : "Distort");
     return true;
 }
 static bool CLAP_ABI param_value(const clap_plugin_t *p, clap_id id, double *value) {
@@ -551,7 +578,8 @@ static const char *const *param_options(unsigned index) {
     if (index == CUT) return filter_names;
     if (index == CHARACTER) return character_names;
     if (index == OVERSAMPLING || index == MASTER_EQ || index == MASTER_CLIP || index == ECHO_ENABLE || index == ECHO_SYNC ||
-        index == ECHO_LINK || index == ECHO_SOLO || index == ECHO_SYNC_R) return on_off_names;
+        index == ECHO_LINK || index == ECHO_SOLO || index == ECHO_SYNC_R || index == ECHO_THROW ||
+        index == ECHO_CLEAR) return on_off_names;
     if (index == MASTER_LOW_HARD || index == MASTER_HIGH_HARD) return slope_names;
     if (index == MASTER_TONE_MODE) return tone_modes;
     if (index == VARISPEED_RATE) return speed_names;
@@ -652,6 +680,7 @@ static bool CLAP_ABI load_state(const clap_plugin_t *p, const clap_istream_t *st
     instance *s = self(p);
     for (unsigned i = 0; i < PARAM_COUNT; ++i)
         atomic_store_explicit(&s->values[i], float_bits(values[i]), memory_order_relaxed);
+    atomic_store(&s->echo_pulses, 0);
     check_oversampling_restart(s);
 #if defined(__APPLE__)
     request_editor_refresh(s);
@@ -704,6 +733,7 @@ static const clap_plugin_t *CLAP_ABI factory_create(const clap_plugin_factory_t 
     }
     atomic_init(&s->match_target, float_bits(NAN));
     atomic_init(&s->match_reset, 0);
+    atomic_init(&s->echo_pulses, 0);
     atomic_init(&s->restart_pending, 0);
 #if defined(__APPLE__)
     atomic_init(&s->editor_read, 0);

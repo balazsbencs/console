@@ -7,7 +7,7 @@
 
 typedef struct {
     float amount, feedback, time_l, time_r, width, ping, duck, smooth, low, high, scrub;
-    bool enabled, sync, sync_r, link, solo;
+    bool enabled, sync, sync_r, link, solo, throw_gate, clear_gate;
 } rs_master_echo_params;
 
 typedef struct {
@@ -16,7 +16,8 @@ typedef struct {
     float rate, cut[2][2], smooth_peak[2], delay[2];
     rs_noise_comp duck;
     rs_master_compressor compressor;
-    bool initial;
+    float throw_hold, throw_release, throw_send, throw_return, throw_duck, throw_mute;
+    bool initial, throw_only, throwing, clear_held;
 } rs_master_echo;
 
 bool rs_master_echo_prepare(rs_master_echo *state, float rate);
