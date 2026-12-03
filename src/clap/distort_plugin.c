@@ -44,6 +44,8 @@ static const parameter parameters[PARAM_COUNT] = {
     {"Low Cut", 20, 20000, 20}, {"High Cut", 20, 20000, 20000}, {"Wet Solo", 0, 1, 0},
     {"Loop Distort", 0, 1, 0}, {"Scrub", -.25f, .25f, 0}, {"Sync R", 0, 1, 1},
     {"Match Loudness", 0, 1, 0}, {"Throw", 0, 1, 0}, {"Clear", 0, 1, 0},
+    {"Flux", 0, 1, 0}, {"Grains", 0, 1, 0}, {"Pitch", -24, 24, 0},
+    {"Reverse Grains", 0, 1, 0}, {"Invert Grain Pitch", 0, 1, 0},
 };
 static const char *const character_names[] = {
     "Tube Pair", "Iron", "Crunch", "Heavy", "Zap", "Air Pressure", "Classic Pre", "Porta", "Tape",
@@ -65,7 +67,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.12.0",
+    .manual_url = "", .support_url = "", .version = "0.13.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
@@ -118,7 +120,7 @@ static bool stepped(unsigned i) {
         i == MASTER_EQ || i == MASTER_LOW_HARD || i == MASTER_HIGH_HARD || i == MASTER_TONE_MODE ||
         i == MASTER_CLIP || i == VARISPEED_RATE || i == VARISPEED_RESYNC ||
         i == ECHO_ENABLE || i == ECHO_SYNC || i == ECHO_LINK || i == ECHO_SOLO || i == ECHO_SYNC_R ||
-        i == MASTER_MATCH || i == ECHO_THROW || i == ECHO_CLEAR;
+        i == MASTER_MATCH || i == ECHO_THROW || i == ECHO_CLEAR || i == ECHO_REVERSE || i == ECHO_INVERT;
 }
 static bool valid_value(unsigned i, double value) {
     return i < PARAM_COUNT && isfinite(value) && value >= parameters[i].low && value <= parameters[i].high
@@ -273,6 +275,8 @@ static void apply_dsp_values(instance *s) {
         .enabled = v[ECHO_ENABLE] != 0, .sync = v[ECHO_SYNC] != 0, .link = v[ECHO_LINK] != 0,
         .solo = v[ECHO_SOLO] != 0, .scrub = v[ECHO_SCRUB] * v[MAGNITUDE],
         .sync_r = v[ECHO_SYNC_R] != 0,
+        .flux = v[ECHO_FLUX], .grains = v[ECHO_GRAINS], .pitch = v[ECHO_PITCH],
+        .reverse = v[ECHO_REVERSE] != 0, .invert = v[ECHO_INVERT] != 0,
         .throw_gate = v[ECHO_THROW] != 0, .clear_gate = v[ECHO_CLEAR] != 0,
     };
     s->master_clip.target = fminf(v[MAGNITUDE] * 10, 1);
@@ -567,7 +571,7 @@ static bool CLAP_ABI param_info(const clap_plugin_t *p, uint32_t index, clap_par
     info->default_value = parameters[index].initial;
     snprintf(info->name, sizeof(info->name), "%s", parameters[index].name);
     const bool global = index == BYPASS || index == MAGNITUDE || index >= OVERSAMPLING;
-    snprintf(info->module, sizeof(info->module), "%s", ((index >= ECHO_ENABLE && index < MASTER_MATCH) || index == ECHO_THROW || index == ECHO_CLEAR) ? "Echo" : global ? "Master" : "Distort");
+    snprintf(info->module, sizeof(info->module), "%s", ((index >= ECHO_ENABLE && index < MASTER_MATCH) || index >= ECHO_THROW) ? "Echo" : global ? "Master" : "Distort");
     return true;
 }
 static bool CLAP_ABI param_value(const clap_plugin_t *p, clap_id id, double *value) {
@@ -579,7 +583,7 @@ static const char *const *param_options(unsigned index) {
     if (index == CHARACTER) return character_names;
     if (index == OVERSAMPLING || index == MASTER_EQ || index == MASTER_CLIP || index == ECHO_ENABLE || index == ECHO_SYNC ||
         index == ECHO_LINK || index == ECHO_SOLO || index == ECHO_SYNC_R || index == ECHO_THROW ||
-        index == ECHO_CLEAR) return on_off_names;
+        index == ECHO_CLEAR || index == ECHO_REVERSE || index == ECHO_INVERT) return on_off_names;
     if (index == MASTER_LOW_HARD || index == MASTER_HIGH_HARD) return slope_names;
     if (index == MASTER_TONE_MODE) return tone_modes;
     if (index == VARISPEED_RATE) return speed_names;
@@ -594,6 +598,7 @@ static bool CLAP_ABI param_text(const clap_plugin_t *p, clap_id id, double value
     const char *option = options ? options[(unsigned)value] : NULL;
     const char *format = "%.9g";
     if (i == INPUT_GAIN || i == OUTPUT_GAIN) format = "%.9g dB";
+    if (i == ECHO_PITCH) format = "%.9g st";
     if (i == INPUT_WIDTH || i == OUTPUT_WIDTH) format = "%.9g%%";
     int n = option ? snprintf(text, capacity, "%s", option) : snprintf(text, capacity, format, value);
     return n >= 0 && (uint32_t)n < capacity;
@@ -610,7 +615,8 @@ static bool CLAP_ABI param_parse(const clap_plugin_t *p, clap_id id, const char 
     if (end == text || !isfinite(parsed) || !isfinite(rounded) ||
         rounded < parameters[i].low || rounded > parameters[i].high) return false;
     if (*end && !((i == INPUT_GAIN || i == OUTPUT_GAIN) && !strcmp(end, " dB")) &&
-        !((i == INPUT_WIDTH || i == OUTPUT_WIDTH) && !strcmp(end, "%"))) return false;
+        !((i == INPUT_WIDTH || i == OUTPUT_WIDTH) && !strcmp(end, "%")) &&
+        !(i == ECHO_PITCH && !strcmp(end, " st"))) return false;
     *value = parsed < parameters[i].low ? parameters[i].low :
         parsed > parameters[i].high ? parameters[i].high : parsed;
     return true;
@@ -631,13 +637,21 @@ static void encode32(unsigned char *out, uint32_t value) {
 static uint32_t decode32(const unsigned char *in) {
     return (uint32_t)in[0] | (uint32_t)in[1] << 8 | (uint32_t)in[2] << 16 | (uint32_t)in[3] << 24;
 }
-enum { SAVED_PARAM_COUNT = MASTER_MATCH, STATE_SIZE = 12 + SAVED_PARAM_COUNT * 8 };
+enum {
+    V7_PARAM_COUNT = MASTER_MATCH,
+    SAVED_PARAM_COUNT = V7_PARAM_COUNT + PARAM_COUNT - ECHO_FLUX,
+    STATE_SIZE = 12 + SAVED_PARAM_COUNT * 8
+};
+static unsigned saved_parameter(unsigned record) {
+    return record < V7_PARAM_COUNT ? record : ECHO_FLUX + (record - V7_PARAM_COUNT);
+}
 static bool CLAP_ABI save_state(const clap_plugin_t *p, const clap_ostream_t *stream) {
     unsigned char data[STATE_SIZE]; memcpy(data, "RSV2", 4);
-    encode32(data + 4, 7); encode32(data + 8, SAVED_PARAM_COUNT);
+    encode32(data + 4, 8); encode32(data + 8, SAVED_PARAM_COUNT);
     for (unsigned i = 0; i < SAVED_PARAM_COUNT; ++i) {
-        encode32(data + 12 + i * 8, 7000 + i);
-        encode32(data + 16 + i * 8, float_bits(value_at(self(p), i)));
+        unsigned parameter = saved_parameter(i);
+        encode32(data + 12 + i * 8, 7000 + parameter);
+        encode32(data + 16 + i * 8, float_bits(value_at(self(p), parameter)));
     }
     size_t offset = 0;
     while (offset < sizeof(data)) {
@@ -662,7 +676,8 @@ static bool CLAP_ABI load_state(const clap_plugin_t *p, const clap_istream_t *st
           (version == 4 && count == V4_PARAM_COUNT) ||
           (version == 5 && count == V5_PARAM_COUNT) ||
           (version == 6 && count == V6_PARAM_COUNT) ||
-          (version == 7 && count == SAVED_PARAM_COUNT))) return false;
+          (version == 7 && count == V7_PARAM_COUNT) ||
+          (version == 8 && count == SAVED_PARAM_COUNT))) return false;
     size_t size = 12 + count * 8;
     while (offset < size) {
         int64_t n = stream->read(stream, data + offset, size - offset);
@@ -673,9 +688,10 @@ static bool CLAP_ABI load_state(const clap_plugin_t *p, const clap_istream_t *st
     for (unsigned i = 0; i < PARAM_COUNT; ++i) values[i] = parameters[i].initial;
     if (version < 5) values[MASTER_CLIP] = 0;
     for (unsigned i = 0; i < count; ++i) {
-        if (decode32(data + 12 + i * 8) != 7000 + i) return false;
-        values[i] = bits_float(decode32(data + 16 + i * 8));
-        if (!valid_value(i, values[i])) return false;
+        unsigned parameter = saved_parameter(i);
+        if (decode32(data + 12 + i * 8) != 7000 + parameter) return false;
+        values[parameter] = bits_float(decode32(data + 16 + i * 8));
+        if (!valid_value(parameter, values[parameter])) return false;
     }
     instance *s = self(p);
     for (unsigned i = 0; i < PARAM_COUNT; ++i)

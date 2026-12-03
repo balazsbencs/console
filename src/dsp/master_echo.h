@@ -4,16 +4,30 @@
 #include "dist_v2_tube.h"
 #include "master_dynamics.h"
 #include "noise_comp.h"
+#include "noisegen.h"
 
 typedef struct {
     float amount, feedback, time_l, time_r, width, ping, duck, smooth, low, high, scrub;
+    float flux, grains, pitch;
+    bool reverse, invert;
     bool enabled, sync, sync_r, link, solo, throw_gate, clear_gate;
 } rs_master_echo_params;
+
+enum { RS_ECHO_GRAIN_VOICES = 10 };
+typedef struct {
+    float offset[2], step;
+    unsigned age, length;
+} rs_echo_grain;
 
 typedef struct {
     float *line;
     size_t capacity, head, filled;
     float rate, cut[2][2], smooth_peak[2], delay[2];
+    rs_echo_grain grains[RS_ECHO_GRAIN_VOICES];
+    unsigned grain_wait;
+    uint32_t grain_seed;
+    rs_noisegen drift;
+    float grain_mix;
     rs_noise_comp duck;
     rs_master_compressor compressor;
     float throw_hold, throw_release, throw_send, throw_return, throw_duck, throw_mute;

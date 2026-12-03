@@ -235,6 +235,7 @@ int main(int argc, char **argv)
         assert(!match.enabled);
         params->flush(plugin, NULL, &output);
         assert(state.events == editor_events + 3 && state.parameters[state.events - 2] == 7014);
+        assert(labelled(editor, @"Echo Flux") && labelled(editor, @"Grains") && labelled(editor, @"Pitch"));
         const unsigned before_gates = state.events;
         [(NSButton *)labelled(editor, @"Throw") performClick:nil];
         [(NSButton *)labelled(editor, @"Clear") performClick:nil];
@@ -250,6 +251,11 @@ int main(int argc, char **argv)
                 assert(state.parameters[e] == 7048 + i);
             check_value(params, plugin, 7048 + i, 0);
         }
+        [(NSButton *)labelled(editor, @"Reverse Grains") performClick:nil];
+        [(NSButton *)labelled(editor, @"Invert Grain Pitch") performClick:nil];
+        params->flush(plugin, NULL, &output);
+        check_value(params, plugin, 7053, 1);
+        check_value(params, plugin, 7054, 1);
         plugin->stop_processing(plugin);
         plugin->deactivate(plugin);
 

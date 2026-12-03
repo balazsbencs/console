@@ -70,6 +70,8 @@ static NSString *format_parameter(unsigned parameter, double value)
     }
     if (parameter == ECHO_TIME_L || parameter == ECHO_TIME_R)
         return [NSString stringWithFormat:@"%.3g", value];
+    if (parameter == ECHO_PITCH)
+        return [NSString stringWithFormat:@"%+.1f st", value];
     if (parameter == ECHO_SCRUB)
         return [NSString stringWithFormat:@"%+.0f ms", value * 1000];
     if (parameter == MASTER_MID_Q)
@@ -511,19 +513,20 @@ static NSImage *load_rack_art(void)
     [_match setAccessibilityLabel:@"Match Loudness"];
     [self addSubview:_match];
     const unsigned echoControls[] = {
-        ECHO_AMOUNT, ECHO_FEEDBACK, ECHO_TIME_L, ECHO_TIME_R, ECHO_WIDTH, ECHO_PING,
-        ECHO_DUCK, ECHO_SMOOTH, ECHO_LOW, ECHO_HIGH, ECHO_DISTORT, ECHO_SCRUB,
+        ECHO_AMOUNT, ECHO_FEEDBACK, ECHO_TIME_L, ECHO_TIME_R, ECHO_WIDTH, ECHO_PING, ECHO_FLUX, ECHO_GRAINS,
+        ECHO_DUCK, ECHO_SMOOTH, ECHO_LOW, ECHO_HIGH, ECHO_DISTORT, ECHO_SCRUB, ECHO_PITCH,
     };
-    NSArray<NSString *> *echoLabels = @[@"Echo Amount", @"Feedback", @"Time L", @"Time R", @"Echo Width", @"Ping Pong",
-        @"Duck", @"Smooth", @"Echo Low Cut", @"Echo High Cut", @"Loop Distort", @"Scrub"];
-    const CGFloat echoWidth = (rack_width - 167) / 7.0;
+    NSArray<NSString *> *echoLabels = @[@"Echo Amount", @"Feedback", @"Time L", @"Time R", @"Echo Width", @"Ping Pong", @"Echo Flux", @"Grains",
+        @"Duck", @"Smooth", @"Echo Low Cut", @"Echo High Cut", @"Loop Distort", @"Scrub", @"Pitch"];
+    const CGFloat echoSwitchWidth = 136;
+    const CGFloat echoWidth = (rack_width - 167 - echoSwitchWidth) / 8.0;
     for (unsigned i = 0; i < sizeof(echoControls) / sizeof(*echoControls); ++i) {
         [self dial:echoControls[i] title:echoLabels[i]
-             rect:NSMakeRect(156 + (i % 6) * echoWidth, 618 + (i / 6) * 44, echoWidth - 10, 41)
+             rect:NSMakeRect(156 + (i % 8) * echoWidth, 618 + (i / 8) * 44, echoWidth - 10, 41)
              accent:masterAccent ivory:NO horizontal:YES];
     }
-    const CGFloat echoButtonX = 155 + 6 * echoWidth;
-    const CGFloat echoButtonW = (echoWidth - 8) * .5;
+    const CGFloat echoButtonX = 155 + 8 * echoWidth;
+    const CGFloat echoButtonW = echoSwitchWidth * .5;
     _throwGate = [[RSEchoGate alloc] initWithPlugin:_plugin parameter:ECHO_THROW
         title:@"Throw" frame:NSMakeRect(19, 689, 60, 20)];
     _clearGate = [[RSEchoGate alloc] initWithPlugin:_plugin parameter:ECHO_CLEAR
@@ -537,13 +540,17 @@ static NSImage *load_rack_art(void)
         [self switchFor:CUT title:@"Focus" rect:NSMakeRect(x + 46, 580, 88, 23)],
         [self switchFor:MASTER_EQ title:@"EQ" rect:NSMakeRect(19, 777, 104, 23)],
         [self switchFor:ECHO_ENABLE title:@"Echo On" rect:NSMakeRect(19, 669, 104, 18)],
-        [self switchFor:ECHO_SYNC title:@"Sync L" rect:NSMakeRect(echoButtonX, 627, echoButtonW, 22)],
-        [self switchFor:ECHO_SYNC_R title:@"Sync R" rect:NSMakeRect(echoButtonX + echoButtonW, 627, echoButtonW, 22)],
-        [self switchFor:ECHO_LINK title:@"Link" rect:NSMakeRect(echoButtonX, 667, echoButtonW, 22)],
-        [self switchFor:ECHO_SOLO title:@"Solo" rect:NSMakeRect(echoButtonX + echoButtonW, 667, echoButtonW, 22)],
+        [self switchFor:ECHO_SYNC title:@"Sync L" rect:NSMakeRect(echoButtonX, 620, echoButtonW, 22)],
+        [self switchFor:ECHO_SYNC_R title:@"Sync R" rect:NSMakeRect(echoButtonX + echoButtonW, 620, echoButtonW, 22)],
+        [self switchFor:ECHO_LINK title:@"Link" rect:NSMakeRect(echoButtonX, 649, echoButtonW, 22)],
+        [self switchFor:ECHO_SOLO title:@"Solo" rect:NSMakeRect(echoButtonX + echoButtonW, 649, echoButtonW, 22)],
+        [self switchFor:ECHO_REVERSE title:@"Rev" rect:NSMakeRect(echoButtonX, 678, echoButtonW, 22)],
+        [self switchFor:ECHO_INVERT title:@"Inv" rect:NSMakeRect(echoButtonX + echoButtonW, 678, echoButtonW, 22)],
         [self switchFor:MASTER_CLIP title:@"Clip" rect:NSMakeRect(164 + 8 * masterWidth, 742, masterWidth - 22, 23)],
     ];
     [_switches[3] setAccessibilityLabel:@"Filter mode"];
+    [_switches[_switches.count - 3] setAccessibilityLabel:@"Reverse Grains"];
+    [_switches[_switches.count - 2] setAccessibilityLabel:@"Invert Grain Pitch"];
     [self menuFor:CHARACTER title:@"Distortion character" rect:NSMakeRect(x + 10, 308, 160, 30)];
     [self setAccessibilityIdentifier:@"retro-study-color-rack"];
     [self refresh];

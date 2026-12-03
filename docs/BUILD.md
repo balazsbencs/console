@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.12.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.13.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -319,6 +319,9 @@ DAW transport for resync during playback.
 Compress runs before Varispeed, inside Echo and after Master EQ. Echo has
 independent left and right timing, tempo sync, link, feedback, wet solo,
 loop Distort, width, ping-pong, ducking, smoothing, scrub and filters.
+Flux drifts the delay time. Grains crossfades the normal taps with a cloud
+inside the feedback loop. Pitch spans ±24 semitones, Reverse plays grains
+backwards, and Invert flips the transposition for a random 30% of new grains.
 Throw opens the send for a timed hold, then lets the repeats ring out.
 It also works with Echo on and Amount at zero. Clear empties
 the delay lines. Both controls are momentary and excluded from saved state.
@@ -339,7 +342,8 @@ effect when the host reactivates the plugin. Dry mix and Focus remainder
 include the Distort delay. Clip bypass includes the Clip delay, and global
 Bypass includes both delays. Both bypass switches preserve reported latency.
 
-State format `RSV2` v7 saves parameter IDs 7000–7046. Versions 1–6 load
+State format `RSV2` v8 saves parameter IDs 7000–7046 and 7050–7054.
+Versions 1–7 load with Echo Flux and Grains neutral. Versions 1–6 load
 with neutral Compress and Echo off. Versions 1–5 load
 with Varispeed off. Sessions saved
 with 0.1.0 load with Tube Pair and Flux at zero. Sessions from either

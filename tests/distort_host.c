@@ -46,7 +46,7 @@ static const clap_event_header_t *CLAP_ABI event_at(const clap_input_events_t *e
 }
 
 typedef struct {
-    uint8_t bytes[388];
+    uint8_t bytes[428];
     size_t size, offset;
 } state_buffer;
 
@@ -237,6 +237,42 @@ static void check_echo(const clap_plugin_t *plugin) {
         assert(left[i] == 0 && right[i] == 0);
     plugin->stop_processing(plugin);
     plugin->deactivate(plugin);
+
+    enum { echo_blocks = 192 };
+    float reference[echo_blocks * FRAMES];
+    for (unsigned rate = 48000; rate <= 96000; rate *= 2) {
+        set_parameter(plugin, 7031, 1);
+        set_parameter(plugin, 7033, .035);
+        assert(plugin->activate(plugin, rate, 1, FRAMES));
+        assert(plugin->start_processing(plugin));
+        for (unsigned mode = 0; mode < 6; ++mode) {
+            set_parameter(plugin, 7050, mode == 1 ? 1 : 0);
+            set_parameter(plugin, 7051, mode >= 2 ? 1 : 0);
+            set_parameter(plugin, 7052, mode >= 3 ? 12 : 0);
+            set_parameter(plugin, 7053, mode == 4 ? 1 : 0);
+            set_parameter(plugin, 7054, mode == 5 ? 1 : 0);
+            plugin->reset(plugin);
+            double distance = 0;
+            for (unsigned b = 0; b < echo_blocks; ++b) {
+                for (unsigned i = 0; i < FRAMES; ++i) {
+                    const unsigned sample = b * FRAMES + i;
+                    left[i] = .25f * sinf(sample * .13f) * cosf(sample * .003f);
+                    right[i] = 0;
+                }
+                assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+                for (unsigned i = 0; i < FRAMES; ++i) {
+                    float *expected = &reference[b * FRAMES + i];
+                    assert(isfinite(left[i]) && right[i] == 0);
+                    distance += fabsf(left[i] - (mode ? *expected : 0));
+                    if (mode == 0 || mode == 2 || mode == 3)
+                        *expected = left[i];
+                }
+            }
+            assert(distance > .01);
+        }
+        plugin->stop_processing(plugin);
+        plugin->deactivate(plugin);
+    }
 }
 
 static void check_host_match(const clap_plugin_t *plugin) {
@@ -273,7 +309,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.12.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.13.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",
@@ -401,11 +437,25 @@ int main(int argc, char **argv) {
     state_buffer saved = {0};
     clap_ostream_t writer = {.ctx = &saved, .write = write_state};
     clap_istream_t reader = {.ctx = &saved, .read = read_state};
+    set_parameter(plugin, 7052, -12);
+    set_parameter(plugin, 7054, 1);
     assert(state->save(plugin, &writer) && saved.size == sizeof(saved.bytes));
+    set_parameter(plugin, 7052, 0);
+    set_parameter(plugin, 7054, 0);
     assert(state->load(plugin, &reader));
     assert(params->get_value(plugin, 7008, &value) && value == 8);
     assert(params->get_value(plugin, 7009, &value) && fabs(value - .55) < 1e-7);
     assert(params->get_value(plugin, 7010, &value) && fabs(value - .8) < 1e-7);
+
+    assert(params->get_value(plugin, 7052, &value) && value == -12);
+    assert(params->get_value(plugin, 7054, &value) && value == 1);
+    saved.bytes[4] = 7;
+    saved.bytes[8] = 47;
+    saved.size = 12 + 47 * 8;
+    saved.offset = 0;
+    assert(state->load(plugin, &reader));
+    assert(params->get_value(plugin, 7052, &value) && value == 0);
+    assert(params->get_value(plugin, 7054, &value) && value == 0);
 
     saved.bytes[4] = 5;
     saved.bytes[8] = 26;

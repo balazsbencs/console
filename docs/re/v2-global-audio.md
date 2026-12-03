@@ -166,8 +166,8 @@ state during bypass remains open.
   independent loop Distort shares the character controls and compensates
   its latency in the delay read. The recovered feedback block is identified
   by RTTI at `0x1803d00`. Exact native delay interpolation and dynamics still
-  need parity tests. Grains, Flux, and the other rack effects remain outside
-  this routing implementation.
+  need parity tests. Copies of the other rack effects remain outside this
+  routing implementation.
 
 ## Echo Throw and Clear
 
@@ -189,3 +189,20 @@ state during bypass remains open.
   send and kept the return alive through the release phase. The CLAP
   regression checks the held send. Native comparison of the surrounding
   delay and full audio transitions remains open.
+
+## Echo Grains and Flux
+
+- The delay constructor registers the grain controls at `0x4fc384`–`0x4fc597`.
+  The Echo loop calls the stereo grain scheduler at `0x4ff7b3`, targeting
+  `0x5020c0`. It sums active grains via `0x503130`, whose reads interpolate
+  adjacent delay samples and fade over up to 128 samples at the boundaries.
+  Pitch and reverse change how the voices traverse the delay history.
+- The shipped parameter code defines a 1–10 voice range, a 10–30 ms rate
+  parameter, a delay-dependent spread that plateaus at 129 ms, ±24 semitones,
+  and a 30% inverse-pitch probability when enabled. The C port uses these
+  controls and mixes the cloud with the straight taps before feedback.
+- The CLAP uses a fixed seed, a bounded voice scheduler and normalized
+  overlap. The original uses a different random sequence, so grain placement
+  and levels can differ. Echo Flux uses the recovered shared NoiseGen
+  primitive with a common delay-time offset and a study-specific maximum
+  excursion of 5 ms. The precise v2 Flux parameter mapping remains open.
