@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.13.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.14.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.

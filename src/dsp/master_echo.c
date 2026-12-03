@@ -8,15 +8,23 @@
 
 static void clear_grains(rs_master_echo *state) {
     memset(state->grains, 0, sizeof(state->grains));
-    state->grain_wait = 0;
-    state->grain_seed = 0xc36a2d95u;
+    state->grain_elapsed = 0;
     state->grain_mix = 0;
 }
 
 void rs_master_echo_reset(rs_master_echo *state) {
     state->head = state->filled = 0;
     clear_grains(state);
-    rs_noisegen_reset(&state->drift, 17);
+    state->grain_index = 0;
+    state->grain_random[0] = 42;
+    for (unsigned i = 1; i < RS_ECHO_RANDOM_WORDS; ++i) {
+        uint32_t previous = state->grain_random[i - 1];
+        state->grain_random[i] = 1812433253u * (previous ^ (previous >> 30)) + i;
+    }
+    state->flux_remaining = 0;
+    memset(state->scrub_smooth, 0, sizeof(state->scrub_smooth));
+    rs_noisegen_reset(&state->drift[0], 17);
+    rs_noisegen_reset(&state->drift[1], 18);
     state->initial = true;
     state->throw_hold = state->throw_release = 0;
     state->throw_send = 1;
@@ -37,7 +45,6 @@ bool rs_master_echo_prepare(rs_master_echo *state, float rate) {
     state->capacity = capacity;
     state->rate = rate;
     rs_noise_comp_prepare(&state->duck, rate);
-    rs_noisegen_set_params(&state->drift, 1, 0, .91f, .405f, true, rate);
     rs_master_echo_reset(state);
     return true;
 }
@@ -53,64 +60,78 @@ static float delayed(const rs_master_echo *state, unsigned channel, float delay)
 }
 
 static float grain_random(rs_master_echo *state) {
-    uint32_t x = state->grain_seed;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    state->grain_seed = x;
-    return (float)(x >> 8) * (1.0f / 16777216.0f);
-}
-
-static void start_grain(rs_master_echo *state, const rs_master_echo_params *params,
-                        unsigned voices, float pitch_ratio, float spread, const float delay[2]) {
-    for (unsigned i = 0; i < voices; ++i) {
-        rs_echo_grain *grain = &state->grains[i];
-        if (grain->age < grain->length)
-            continue;
-        const float jitter = (grain_random(state) - .5f) * spread;
-        const bool invert = grain_random(state) < (params->invert ? .3f : 0);
-        const float playback = (params->reverse ? -1 : 1) * (invert ? 1 / pitch_ratio : pitch_ratio);
-        const unsigned length = (unsigned)fmaxf(2, spread * (.5f + grain_random(state)));
-        const float step = 1 - playback;
-        const float min_offset = 1 + fmaxf(0, -step * length);
-        const float max_offset = (float)state->capacity - 2 - fmaxf(0, step * length);
-        *grain = (rs_echo_grain){.step = step, .length = length};
-        for (unsigned c = 0; c < 2; ++c)
-            grain->offset[c] = fminf(max_offset, fmaxf(min_offset, delay[c] + jitter - step * length * .5f));
-        return;
-    }
+    const unsigned i = state->grain_index;
+    const unsigned next = (i + 1) % RS_ECHO_RANDOM_WORDS;
+    const unsigned other = (i + 397) % RS_ECHO_RANDOM_WORDS;
+    uint32_t x = (state->grain_random[i] & 0x80000000u) | (state->grain_random[next] & 0x7fffffffu);
+    x = state->grain_random[other] ^ (x >> 1) ^ ((0u - (x & 1u)) & 0x9908b0dfu);
+    state->grain_random[i] = x;
+    state->grain_index = next;
+    x ^= x >> 11;
+    x ^= (x << 7) & 0x9d2c5680u;
+    x ^= (x << 15) & 0xefc60000u;
+    x ^= x >> 18;
+    return (float)x * 0x1p-32f;
 }
 
 static void read_grains(rs_master_echo *state, const rs_master_echo_params *params,
-                        float pitch_ratio, float level, unsigned voices, unsigned interval,
-                        const float delay[2], float *left, float *right) {
-    if (params->grains > 0 && !state->grain_wait) {
-        const float seconds = fmaxf(delay[0], delay[1]) / state->rate;
-        const float spread_knob = rs_relation_from_to(seconds, 0, .129f, .09f, .5f, .5f);
-        const float spread = (1048576.0f / 48000) * state->rate * (.001f + .099f * spread_knob);
-        start_grain(state, params, voices, pitch_ratio, spread, delay);
-        state->grain_wait = interval;
-    }
-    if (state->grain_wait)
-        --state->grain_wait;
-
-    float cloud[2] = {0, 0}, weight = 0;
-    for (unsigned i = 0; i < RS_ECHO_GRAIN_VOICES; ++i) {
+                        float playback, unsigned voices, float interval, const float delay[2],
+                        float cloud[2]) {
+    const float max_delay = 8 * state->rate;
+    for (unsigned i = 0; i < voices; ++i) {
         rs_echo_grain *grain = &state->grains[i];
-        if (grain->age >= grain->length)
-            continue;
-        const float fade = fminf(128, grain->length * .5f);
-        const float envelope = fminf(1, fminf(grain->age, grain->length - grain->age) / fade);
-        for (unsigned c = 0; c < 2; ++c) {
-            cloud[c] += envelope * delayed(state, c, grain->offset[c]);
-            grain->offset[c] += grain->step;
+        if (grain->phase_step == 0) {
+            if (state->grain_elapsed <= interval)
+                continue;
+            const float seconds = fmaxf(state->delay[0], state->delay[1]) / state->rate;
+            const float spread_knob = rs_relation_from_to(seconds, 0, .129f, .09f, .5f, .5f);
+            const float span = (1048576.0f / 48000) * state->rate * (.001f + .099f * spread_knob) * .5f;
+            const float offset = (2 * grain_random(state) - 1) * span;
+            if (delay[0] + offset < 1 || delay[1] + offset < 1 ||
+                delay[0] + offset >= max_delay || delay[1] + offset >= max_delay)
+                continue;
+            *grain = (rs_echo_grain){
+                .offset = offset, .phase_step = 1 / fmaxf(span, 2 * interval * state->rate / max_delay),
+                .pan = 2 * grain_random(state) - 1,
+            };
+            grain->invert = grain_random(state) < (params->invert ? .3f : 0);
+            state->grain_elapsed = 0;
         }
-        weight += envelope;
-        ++grain->age;
+        const float step = 1 - (grain->invert ? 1 / playback : playback);
+        const float shift = grain->offset + step * (grain->phase / grain->phase_step);
+        if (delay[0] + shift < 1 || delay[1] + shift < 1 ||
+            delay[0] + shift > max_delay || delay[1] + shift > max_delay) {
+            grain->phase_step = 0;
+            continue;
+        }
+        const float p = grain->phase * (1 - grain->phase);
+        const float envelope = p * (3.14158392f + p * (3.14189196f + p * (1.11212301f + .219850868f * p)));
+        float sample[2];
+        for (unsigned c = 0; c < 2; ++c) {
+            const float offset = delay[c] + shift;
+            const float edge = fminf(1, fminf(offset, max_delay - offset) / 128);
+            sample[c] = delayed(state, c, offset) * edge;
+        }
+        const float pan_l = fmaxf(0, -grain->pan);
+        const float pan_r = fmaxf(0, grain->pan);
+        cloud[0] += envelope * (sample[0] * (1 - pan_r) + sample[1] * pan_l);
+        cloud[1] += envelope * (sample[1] * (1 - pan_l) + sample[0] * pan_r);
+        grain->phase += grain->phase_step;
+        if (grain->phase >= 1)
+            grain->phase_step = 0;
     }
-    const float gain = level / fmaxf(1, weight);
-    *left = *left * (1 - state->grain_mix) + cloud[0] * gain;
-    *right = *right * (1 - state->grain_mix) + cloud[1] * gain;
+}
+
+static void update_scrub(rs_master_echo *state, const rs_master_echo_params *params) {
+    const float gain = params->flux_scale * .081964284181595f;
+    for (unsigned c = 0; c < 2; ++c) {
+        rs_noisegen_set_params(&state->drift[c], gain, .28571429848671f, .875f,
+                               .89732140302658f, true, state->rate / 64);
+        const float noise = 16 * rs_noisegen_get_value(&state->drift[c]);
+        state->scrub_target[c] = .25f * state->rate *
+            rs_relation_modulate(4 * params->scrub, noise, .85000002384186f);
+    }
+    state->flux_remaining = 64;
 }
 
 static float slew(float current, float target, float seconds, float rate) {
@@ -166,11 +187,13 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
     const float left_time = params->time_l;
     const float right_time = params->link ? left_time : params->time_r;
     const float target[] = {
-        fminf(8 * rate, fmaxf(1, (left_time * scale_l + params->scrub) * rate - compensation)),
-        fminf(8 * rate, fmaxf(1, (right_time * scale_r + params->scrub) * rate - compensation)),
+        fminf(8 * rate, fmaxf(1, left_time * scale_l * rate - compensation)),
+        fminf(8 * rate, fmaxf(1, right_time * scale_r * rate - compensation)),
     };
     if (state->initial) {
         memcpy(state->delay, target, sizeof(target));
+        for (unsigned c = 0; c < 2; ++c)
+            state->scrub_smooth[c][0] = state->scrub_smooth[c][1] = params->scrub * rate;
         state->initial = false;
     }
     const float delay_feed = 1 - expf(-1 / (.02f * rate));
@@ -196,7 +219,7 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
     }
     state->clear_held = false;
     begin_throw(state, params, loop_distort);
-    const float sample_seconds = 1 / rate;
+    const double sample_seconds = 1.0 / rate;
     rs_noise_comp_params duck = rs_noise_comp_defaults();
     duck.enable = params->duck > 0;
     duck.threshold = params->duck;
@@ -204,28 +227,34 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
     const float ping = fabsf(params->ping);
     const float steer_left = fmaxf(0, -params->ping);
     const float steer_right = fmaxf(0, params->ping);
-    const float pitch_ratio = params->grains > 0 ? exp2f(params->pitch / 12) : 1;
+    const float playback = (params->reverse ? -1 : 1) * exp2f(params->pitch / 12);
     const unsigned voices = 1 + (unsigned)(9 * params->grains);
-    const unsigned interval = (unsigned)fmaxf(1, rate * (.01f + .02f * params->grains));
-    const float drift_depth = .005f * rate * params->flux * params->flux;
+    const float interval = .01f + .02f * params->grains;
+    const float cloud_level = rs_relation_from_to(params->grains, 0, 1, 0, 1, .7f);
+    const float scrub_feed = 1 - expf(-62.831853f / rate);
     for (size_t i = 0; i < count; ++i) {
         state->delay[0] += (target[0] - state->delay[0]) * delay_feed;
         state->delay[1] += (target[1] - state->delay[1]) * delay_feed;
-        float tap[2] = {state->delay[0], state->delay[1]};
-        if (drift_depth > 0) {
-            const float drift = rs_noisegen_get_value(&state->drift) * drift_depth;
-            for (unsigned c = 0; c < 2; ++c)
-                tap[c] = fminf(8 * rate, fmaxf(1, tap[c] + drift));
+        if (!state->flux_remaining)
+            update_scrub(state, params);
+        --state->flux_remaining;
+        float tap[2];
+        for (unsigned c = 0; c < 2; ++c) {
+            float *smooth = state->scrub_smooth[c];
+            smooth[0] += (state->scrub_target[c] - smooth[0]) * scrub_feed;
+            smooth[1] += (smooth[0] - smooth[1]) * scrub_feed;
+            tap[c] = fminf(8 * rate, fmaxf(1, state->delay[c] + smooth[1]));
         }
         float echo_l = delayed(state, 0, tap[0]);
         float echo_r = delayed(state, 1, tap[1]);
-        const bool had_grains = state->grain_mix > 0;
-        state->grain_mix = slew(state->grain_mix, params->grains, .02f, rate);
-        if (state->grain_mix > 0)
-            read_grains(state, params, pitch_ratio, rs_relation_from_to(state->grain_mix, 0, 1, 0, 1, .7f),
-                        voices, interval, tap, &echo_l, &echo_r);
-        else if (had_grains)
-            clear_grains(state);
+        state->grain_elapsed = fminf(1, state->grain_elapsed + (float)sample_seconds);
+        state->grain_mix = slew(state->grain_mix, cloud_level, .02f, rate);
+        if (state->grain_mix > 0) {
+            float cloud[2] = {0, 0};
+            read_grains(state, params, playback, voices, interval, tap, cloud);
+            echo_l += state->grain_mix * (cloud[0] - echo_l);
+            echo_r += state->grain_mix * (cloud[1] - echo_r);
+        }
         const float input_l = left[i], input_r = right[i];
         if (state->throw_hold > 0) {
             state->throw_hold -= sample_seconds;
@@ -244,7 +273,7 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
                                  active_throw ? .02f : .5f, rate);
         state->throw_return = slew(state->throw_return, active_throw && state->throw_only ? 1 : 0,
                                    active_throw ? .03f : 1.5f, rate);
-        state->throw_release = fmaxf(0, state->throw_release - sample_seconds);
+        state->throw_release = fmax(0, state->throw_release - sample_seconds);
         const float feedback = active_throw && state->throw_mute <= 0 ?
             fmaxf(.7f, params->feedback) : params->feedback;
         state->throw_mute = fmaxf(0, state->throw_mute - sample_seconds);

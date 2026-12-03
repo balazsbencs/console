@@ -8,15 +8,15 @@
 
 typedef struct {
     float amount, feedback, time_l, time_r, width, ping, duck, smooth, low, high, scrub;
-    float flux, grains, pitch;
+    float flux_scale, grains, pitch;
     bool reverse, invert;
     bool enabled, sync, sync_r, link, solo, throw_gate, clear_gate;
 } rs_master_echo_params;
 
-enum { RS_ECHO_GRAIN_VOICES = 10 };
+enum { RS_ECHO_GRAIN_VOICES = 10, RS_ECHO_RANDOM_WORDS = 624 };
 typedef struct {
-    float offset[2], step;
-    unsigned age, length;
+    float offset, phase, phase_step, pan;
+    bool invert;
 } rs_echo_grain;
 
 typedef struct {
@@ -24,13 +24,16 @@ typedef struct {
     size_t capacity, head, filled;
     float rate, cut[2][2], smooth_peak[2], delay[2];
     rs_echo_grain grains[RS_ECHO_GRAIN_VOICES];
-    unsigned grain_wait;
-    uint32_t grain_seed;
-    rs_noisegen drift;
+    float grain_elapsed;
+    uint32_t grain_random[RS_ECHO_RANDOM_WORDS];
+    unsigned grain_index, flux_remaining;
+    rs_noisegen drift[2];
+    float scrub_target[2], scrub_smooth[2][2];
     float grain_mix;
     rs_noise_comp duck;
     rs_master_compressor compressor;
-    float throw_hold, throw_release, throw_send, throw_return, throw_duck, throw_mute;
+    double throw_hold, throw_release;
+    float throw_send, throw_return, throw_duck, throw_mute;
     bool initial, throw_only, throwing, clear_held;
 } rs_master_echo;
 

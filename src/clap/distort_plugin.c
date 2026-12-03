@@ -6,6 +6,7 @@
 #include "master_clip.h"
 #include "master_eq.h"
 #include "master_echo.h"
+#include "relations.h"
 #include "stereo_width.h"
 #include "varispeed.h"
 #include <math.h>
@@ -67,7 +68,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.13.0",
+    .manual_url = "", .support_url = "", .version = "0.14.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
@@ -275,7 +276,8 @@ static void apply_dsp_values(instance *s) {
         .enabled = v[ECHO_ENABLE] != 0, .sync = v[ECHO_SYNC] != 0, .link = v[ECHO_LINK] != 0,
         .solo = v[ECHO_SOLO] != 0, .scrub = v[ECHO_SCRUB] * v[MAGNITUDE],
         .sync_r = v[ECHO_SYNC_R] != 0,
-        .flux = v[ECHO_FLUX], .grains = v[ECHO_GRAINS], .pitch = v[ECHO_PITCH],
+        .flux_scale = rs_relation_mul_triple(v[MAGNITUDE], v[ECHO_FLUX], v[ECHO_AMOUNT], .5f, .5f, .99f),
+        .grains = v[ECHO_GRAINS], .pitch = v[ECHO_PITCH],
         .reverse = v[ECHO_REVERSE] != 0, .invert = v[ECHO_INVERT] != 0,
         .throw_gate = v[ECHO_THROW] != 0, .clear_gate = v[ECHO_CLEAR] != 0,
     };

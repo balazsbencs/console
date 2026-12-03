@@ -201,8 +201,27 @@ state during bypass remains open.
   parameter, a delay-dependent spread that plateaus at 129 ms, ±24 semitones,
   and a 30% inverse-pitch probability when enabled. The C port uses these
   controls and mixes the cloud with the straight taps before feedback.
-- The CLAP uses a fixed seed, a bounded voice scheduler and normalized
-  overlap. The original uses a different random sequence, so grain placement
-  and levels can differ. Echo Flux uses the recovered shared NoiseGen
-  primitive with a common delay-time offset and a study-specific maximum
-  excursion of 5 ms. The precise v2 Flux parameter mapping remains open.
+- REA decompiled the scheduler as
+  `ev_dc1a5b73d1c24818b9f9fe28bbeca79b2fa75449dd44a5de4fb208902803c69b`
+  and the reader as
+  `ev_f796f8b6ffb6e73df2890f2119f2f2493a063916045db798c7b06b6fcade738e`.
+  The port uses the seeded MT19937 recurrence, offset jitter over half the
+  configured spread, the timer's first-free voice rule, the native sine
+  polynomial and stereo pan, and sums voices without overlap normalization.
+  An isolated call into the original at 48 kHz with a 250 ms delay and 11 ms
+  grain interval spawned its first voice at sample 527 (zero-based), with
+  offset −6643.4883 samples, duration 0.55159467 s and pan +0.593086.
+  The C regression checks those values and the two channel peaks with a
+  constant signal in the delay ring. The cloud is blended with the
+  straight tap using GrainVolume's 0.7 curvature.
+- The shipped Echo setup modulates the two Scrub targets independently in
+  the ±250 ms range. Both use local gain 0.081964284, chaos 0.2857143,
+  smooth 0.875, decay 0.8973214 and additive bipolar style 0.85.
+  The port uses the declared seeds 17 and 18 and the shared 64-frame
+  NoiseGen update and group scaling. The Scrub targets are smoothed through
+  two 10 Hz one-pole stages as seen at `0x4ff45d`–`0x4ff53b`.
+- Impulse and gate regressions check repeat timing, feedback, throw isolation,
+  and Clear. A stereo automation render compares fixed and mixed host
+  partitions at 44.1, 48, 96 and 192 kHz. Full original-plugin audio comparison
+  remains open, including tap interpolation during transitions, feedback
+  gain compensation, and model initialization.

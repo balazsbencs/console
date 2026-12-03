@@ -1,6 +1,7 @@
 #include <clap/clap.h>
 #include "dist_v2_tube.h"
 #include "master_dynamics.h"
+#include "master_echo.h"
 #include "tone_convolution.h"
 #include <stdlib.h>
 
@@ -183,6 +184,40 @@ static void check_convolution(void) {
     free(conv.storage);
 }
 
+static void check_native_grain_fixture(void) {
+    rs_master_echo echo = {0};
+    rs_dist_v2_tube *loop = rs_dist_v2_tube_create();
+    assert(loop && rs_dist_v2_tube_prepare(loop, 48000));
+    assert(rs_master_echo_prepare(&echo, 48000));
+    rs_master_echo_params params = {
+        .enabled = true, .time_l = .25f, .time_r = .25f, .width = 1,
+        .low = 20, .high = 20000, .grains = .05f, .invert = true,
+    };
+    float left[528] = {0}, right[528] = {0};
+    const rs_master_compressor_targets compress = rs_master_compressor_map(0);
+    rs_master_echo_process(&echo, &params, loop, compress, 120, left, right, 527);
+    assert(echo.grains[0].phase_step == 0);
+    rs_master_echo_process(&echo, &params, loop, compress, 120, left + 527, right + 527, 1);
+    /* Observed from the isolated x86_64 scheduler with the same settings. */
+    assert(fabsf(echo.grains[0].offset - -6643.48828125f) < .002f);
+    assert(fabsf(1 / (echo.grains[0].phase_step * 48000) - .5515946746f) < 1e-6f);
+    assert(fabsf(echo.grains[0].pan - .5930860043f) < 1e-6f);
+    echo.filled = echo.capacity - 1;
+    for (size_t i = 0; i < echo.capacity * 2; ++i)
+        echo.line[i] = .25f;
+    params.amount = 1;
+    for (unsigned block = 0; block < 25; ++block) {
+        for (unsigned i = 0; i < 528; ++i)
+            left[i] = right[i] = .25f;
+        rs_master_echo_process(&echo, &params, loop, compress, 120, left, right, 528);
+    }
+    const float cloud_l = .25f + (left[527] - .25f) / echo.grain_mix;
+    const float cloud_r = .25f + (right[527] - .25f) / echo.grain_mix;
+    assert(fabsf(cloud_l - .10172849f) < 1e-5f && fabsf(cloud_r - .39827147f) < 1e-5f);
+    rs_dist_v2_tube_destroy(loop);
+    free(echo.line);
+}
+
 static void check_echo(const clap_plugin_t *plugin) {
     set_parameter(plugin, 7025, 0);
     set_parameter(plugin, 7030, 1);
@@ -262,13 +297,86 @@ static void check_echo(const clap_plugin_t *plugin) {
                 assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
                 for (unsigned i = 0; i < FRAMES; ++i) {
                     float *expected = &reference[b * FRAMES + i];
-                    assert(isfinite(left[i]) && right[i] == 0);
+                    assert(isfinite(left[i]) && isfinite(right[i]));
                     distance += fabsf(left[i] - (mode ? *expected : 0));
                     if (mode == 0 || mode == 2 || mode == 3)
                         *expected = left[i];
                 }
             }
             assert(distance > .01);
+        }
+        plugin->stop_processing(plugin);
+        plugin->deactivate(plugin);
+    }
+}
+
+static void check_echo_partitions(const clap_plugin_t *plugin) {
+    enum { length = 20019, max_block = 1024 };
+    const unsigned partitions[] = {1, 17, 63, 64, 65, 127, 512, max_block};
+    const double rates[] = {44100, 48000, 96000, 192000};
+    const struct { unsigned frame; clap_id id; double value; } changes[] = {
+        {1703, 7048, 1}, {1911, 7048, 0}, {5219, 7049, 1},
+        {5401, 7049, 0}, {7201, 7031, .7}, {12013, 7053, 1},
+    };
+    float reference[2][length], render[2][length];
+    set_parameter(plugin, 7030, 1);
+    set_parameter(plugin, 7032, .65);
+    set_parameter(plugin, 7033, .035);
+    set_parameter(plugin, 7034, .041);
+    set_parameter(plugin, 7035, 0);
+    set_parameter(plugin, 7036, 0);
+    set_parameter(plugin, 7050, .8);
+    set_parameter(plugin, 7051, .7);
+    set_parameter(plugin, 7052, 7);
+    set_parameter(plugin, 7054, 1);
+    for (unsigned r = 0; r < sizeof(rates) / sizeof(*rates); ++r) {
+        assert(plugin->activate(plugin, rates[r], 1, max_block));
+        assert(plugin->start_processing(plugin));
+        for (unsigned pass = 0; pass < 2; ++pass) {
+            set_parameter(plugin, 7031, 0);
+            set_parameter(plugin, 7053, 0);
+            plugin->reset(plugin);
+            for (unsigned i = 0; i < length; ++i) {
+                render[0][i] = .25f * sinf(i * .107f);
+                render[1][i] = .19f * cosf(i * .071f);
+            }
+            unsigned next = 0;
+            for (unsigned offset = 0, block = 0; offset < length; ++block) {
+                unsigned n = pass ? partitions[block % (sizeof(partitions) / sizeof(*partitions))] : max_block;
+                if (n > length - offset)
+                    n = length - offset;
+                if (next + 1 < sizeof(changes) / sizeof(*changes) && changes[next + 1].frame < offset + n)
+                    n = changes[next + 1].frame - offset;
+                const bool changed = next < sizeof(changes) / sizeof(*changes) && changes[next].frame < offset + n;
+                clap_event_param_value_t event = {0};
+                if (changed) {
+                    event = (clap_event_param_value_t){
+                        .header = {sizeof(event), changes[next].frame - offset, CLAP_CORE_EVENT_SPACE_ID,
+                                   CLAP_EVENT_PARAM_VALUE, 0},
+                        .param_id = changes[next].id, .value = changes[next].value,
+                        .note_id = -1, .port_index = -1, .channel = -1, .key = -1,
+                    };
+                    ++next;
+                }
+                const clap_input_events_t events = {.ctx = &event, .size = count_one, .get = event_at};
+                float *channels[] = {render[0] + offset, render[1] + offset};
+                clap_audio_buffer_t stereo = {.data32 = channels, .channel_count = 2};
+                const clap_process_t process = {
+                    .steady_time = offset, .frames_count = n, .audio_inputs = &stereo,
+                    .audio_outputs = &stereo, .audio_inputs_count = 1, .audio_outputs_count = 1,
+                    .in_events = changed ? &events : NULL,
+                };
+                assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+                offset += n;
+            }
+            assert(next == sizeof(changes) / sizeof(*changes));
+            if (!pass) {
+                for (unsigned i = 0; i < length; ++i)
+                    assert(isfinite(render[0][i]) && isfinite(render[1][i]));
+                memcpy(reference, render, sizeof(reference));
+            } else {
+                assert(memcmp(reference, render, sizeof(reference)) == 0);
+            }
         }
         plugin->stop_processing(plugin);
         plugin->deactivate(plugin);
@@ -309,7 +417,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.13.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.14.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",
@@ -690,7 +798,9 @@ int main(int argc, char **argv) {
     check_convolution();
     const clap_plugin_t *echo = factory->create_plugin(factory, &host, "local.retro-study.distort");
     assert(echo && echo->init(echo));
+    check_native_grain_fixture();
     check_echo(echo);
+    check_echo_partitions(echo);
     check_host_match(echo);
     echo->destroy(echo);
     entry->deinit();
