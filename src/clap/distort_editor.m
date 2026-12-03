@@ -67,6 +67,8 @@ static NSString *format_parameter(unsigned parameter, double value)
         return value < 1000 ? [NSString stringWithFormat:@"%.0f Hz", value]
                             : [NSString stringWithFormat:@"%.2g kHz", value / 1000];
     }
+    if (parameter == MASTER_MID_Q)
+        return [NSString stringWithFormat:@"%.2f", value];
     if (parameter == INPUT_GAIN || parameter == OUTPUT_GAIN)
         return [NSString stringWithFormat:@"%+.1f dB", value];
     if (parameter == INPUT_WIDTH || parameter == OUTPUT_WIDTH)
@@ -76,8 +78,8 @@ static NSString *format_parameter(unsigned parameter, double value)
 
 static NSArray<NSString *> *master_labels(void)
 {
-    return @[@"Input", @"In Width", @"Varispeed", @"EQ", @"Cut", @"Tone",
-             @"Compress", @"Clip", @"Out Width", @"Output"];
+    return @[@"Input", @"In Width", @"Varispeed", @"Cut", @"", @"Tone",
+             @"", @"Compress", @"Clip", @"Out Width", @"Output"];
 }
 
 static void dial_face(NSPoint center, CGFloat radius, double position, NSColor *accent,
@@ -167,17 +169,17 @@ static void dial_face(NSPoint center, CGFloat radius, double position, NSColor *
 - (BOOL)acceptsFirstResponder { return YES; }
 - (BOOL)becomeFirstResponder { [self setNeedsDisplay:YES]; return [super becomeFirstResponder]; }
 - (BOOL)resignFirstResponder { [self setNeedsDisplay:YES]; return [super resignFirstResponder]; }
-- (BOOL)isFrequency { return frequency_parameter(_parameter); }
+- (BOOL)isLogarithmic { return frequency_parameter(_parameter) || _parameter == MASTER_MID_Q; }
 - (double)positionForValue:(double)value
 {
-    if ([self isFrequency])
+    if ([self isLogarithmic])
         return log(value / _info.min_value) / log(_info.max_value / _info.min_value);
     return (value - _info.min_value) / (_info.max_value - _info.min_value);
 }
 - (double)valueForPosition:(double)position
 {
     position = fmin(1.0, fmax(0.0, position));
-    if ([self isFrequency])
+    if ([self isLogarithmic])
         return fmin(_info.max_value, _info.min_value * pow(_info.max_value / _info.min_value, position));
     return _info.min_value + (_info.max_value - _info.min_value) * position;
 }
@@ -207,7 +209,7 @@ static void dial_face(NSPoint center, CGFloat radius, double position, NSColor *
         caption(format_parameter(_parameter, _shownValue), NSMakeRect(2, 27, width - 4, 14),
                 10, NSFontWeightMedium, secondary, NSTextAlignmentRight);
     } else {
-        const CGFloat radius = _parameter == AMOUNT ? 34 : _parameter >= INPUT_GAIN ? 16 : 24;
+        const CGFloat radius = _parameter == AMOUNT ? 34 : _parameter == MASTER_TONE ? 12 : _parameter >= INPUT_GAIN ? 16 : 24;
         dial_face(NSMakePoint(width * 0.5, radius + 7), radius, position, _accent, _ivory, NO);
         caption(_title, NSMakeRect(0, radius * 2 + 13, width, 15), 11, NSFontWeightBold,
                 ink, NSTextAlignmentCenter);
@@ -320,7 +322,9 @@ static NSImage *load_rack_art(void)
     NSImage *_art;
     NSMutableArray<RSColorRackDial *> *_dials;
     NSArray<NSButton *> *_switches;
-    NSPopUpButton *_character;
+    NSMutableArray<NSPopUpButton *> *_menus;
+    RSColorRackDial *_midFrequency;
+    RSColorRackDial *_midQ;
 }
 - (RSColorRackDial *)dial:(unsigned)parameter title:(NSString *)title rect:(NSRect)rect
                    accent:(NSColor *)accent ivory:(BOOL)ivory horizontal:(BOOL)horizontal
@@ -344,6 +348,29 @@ static NSImage *load_rack_art(void)
     [self addSubview:button];
     return button;
 }
+- (void)menuFor:(unsigned)parameter title:(NSString *)title rect:(NSRect)rect
+{
+    NSPopUpButton *menu = [[NSPopUpButton alloc] initWithFrame:rect pullsDown:NO];
+    menu.font = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
+    menu.controlSize = NSControlSizeSmall;
+    menu.tag = parameter;
+    [menu setAccessibilityLabel:title];
+    menu.target = self;
+    menu.action = @selector(selectOption:);
+    const clap_plugin_params_t *params = parameter_api(_plugin);
+    clap_param_info_t info;
+    if (params->get_info(_plugin, parameter, &info)) {
+        for (int i = (int)info.min_value; i <= (int)info.max_value; ++i) {
+            char name[64];
+            if (params->value_to_text(_plugin, info.id, i, name, sizeof(name))) {
+                [menu addItemWithTitle:[NSString stringWithUTF8String:name]];
+                menu.lastItem.tag = i;
+            }
+        }
+    }
+    [_menus addObject:menu];
+    [self addSubview:menu];
+}
 - (instancetype)initWithPlugin:(const clap_plugin_t *)plugin
 {
     self = [super initWithFrame:NSMakeRect(0, 0, rack_width, rack_height)];
@@ -354,6 +381,7 @@ static NSImage *load_rack_art(void)
     _art = load_rack_art();
     self.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     _dials = [NSMutableArray array];
+    _menus = [NSMutableArray array];
     const CGFloat x = first_column + column_pitch * 2;
     NSColor *gold = color(paint[2]);
     [self dial:AMOUNT title:@"Amount" rect:NSMakeRect(x + 43, 61, 94, 112) accent:gold ivory:YES horizontal:NO];
@@ -370,43 +398,39 @@ static NSImage *load_rack_art(void)
           accent:masterAccent ivory:NO horizontal:NO];
     [self dial:INPUT_WIDTH title:@"In Width" rect:NSMakeRect(153 + masterWidth, 731, masterWidth, 78)
           accent:masterAccent ivory:NO horizontal:NO];
-    [self dial:OUTPUT_WIDTH title:@"Out Width" rect:NSMakeRect(153 + 8 * masterWidth, 731, masterWidth, 78)
+    [self dial:OUTPUT_WIDTH title:@"Out Width" rect:NSMakeRect(153 + 9 * masterWidth, 731, masterWidth, 78)
           accent:masterAccent ivory:NO horizontal:NO];
-    [self dial:OUTPUT_GAIN title:@"Output" rect:NSMakeRect(153 + 9 * masterWidth, 731, masterWidth, 78)
+    [self dial:OUTPUT_GAIN title:@"Output" rect:NSMakeRect(153 + 10 * masterWidth, 731, masterWidth, 78)
           accent:masterAccent ivory:NO horizontal:NO];
-    [self dial:MASTER_LOW title:@"Low Cut" rect:NSMakeRect(157 + 4 * masterWidth, 720, masterWidth - 8, 41)
+    [self dial:MASTER_LOW title:@"Low Cut" rect:NSMakeRect(157 + 3 * masterWidth, 720, masterWidth - 8, 41)
           accent:masterAccent ivory:NO horizontal:YES];
-    [self dial:MASTER_HIGH title:@"High Cut" rect:NSMakeRect(157 + 4 * masterWidth, 764, masterWidth - 8, 41)
+    [self dial:MASTER_HIGH title:@"High Cut" rect:NSMakeRect(157 + 3 * masterWidth, 764, masterWidth - 8, 41)
           accent:masterAccent ivory:NO horizontal:YES];
-    [self dial:MASTER_TONE title:@"Tone" rect:NSMakeRect(153 + 5 * masterWidth, 731, masterWidth, 78)
+    [self dial:MASTER_TONE title:@"Tone" rect:NSMakeRect(153 + 5 * masterWidth, 744, masterWidth, 61)
           accent:masterAccent ivory:NO horizontal:NO];
 
+    _midFrequency = [self dial:MASTER_MID_HZ title:@"Mid Frequency"
+        rect:NSMakeRect(157 + 6 * masterWidth, 720, masterWidth - 8, 41)
+        accent:masterAccent ivory:NO horizontal:YES];
+    _midQ = [self dial:MASTER_MID_Q title:@"Mid Q"
+        rect:NSMakeRect(157 + 6 * masterWidth, 764, masterWidth - 8, 41)
+        accent:masterAccent ivory:NO horizontal:YES];
+    [self menuFor:MASTER_LOW_HARD title:@"Low Cut Slope"
+        rect:NSMakeRect(157 + 4 * masterWidth, 743, masterWidth - 8, 20)];
+    [self menuFor:MASTER_HIGH_HARD title:@"High Cut Slope"
+        rect:NSMakeRect(157 + 4 * masterWidth, 787, masterWidth - 8, 20)];
+    [self menuFor:MASTER_TONE_MODE title:@"Tone Mode"
+        rect:NSMakeRect(157 + 5 * masterWidth, 721, masterWidth - 8, 21)];
     _switches = @[
         [self switchFor:BYPASS title:@"Bypass" rect:NSMakeRect(572, 14, 86, 26)],
         [self switchFor:OVERSAMPLING title:@"Oversampling" rect:NSMakeRect(667, 14, 125, 26)],
         [self switchFor:ENABLE title:@"Enable" rect:NSMakeRect(x + 112, 184, 61, 23)],
         [self switchFor:CUT title:@"Focus" rect:NSMakeRect(x + 46, 580, 88, 23)],
-        [self switchFor:MASTER_EQ title:@"EQ" rect:NSMakeRect(164 + 3 * masterWidth, 742, masterWidth - 22, 23)],
-        [self switchFor:MASTER_CLIP title:@"Clip" rect:NSMakeRect(164 + 7 * masterWidth, 742, masterWidth - 22, 23)],
+        [self switchFor:MASTER_EQ title:@"EQ" rect:NSMakeRect(19, 764, 104, 23)],
+        [self switchFor:MASTER_CLIP title:@"Clip" rect:NSMakeRect(164 + 8 * masterWidth, 742, masterWidth - 22, 23)],
     ];
     [_switches[3] setAccessibilityLabel:@"Filter mode"];
-    _character = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(x + 10, 308, 160, 30) pullsDown:NO];
-    _character.font = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
-    [_character setAccessibilityLabel:@"Distortion character"];
-    _character.target = self;
-    _character.action = @selector(selectCharacter:);
-    const clap_plugin_params_t *params = parameter_api(plugin);
-    clap_param_info_t character;
-    if (params->get_info(plugin, CHARACTER, &character)) {
-        for (int i = (int)character.min_value; i <= (int)character.max_value; ++i) {
-            char name[64];
-            if (params->value_to_text(plugin, DISTORT_PARAM_BASE + CHARACTER, i, name, sizeof(name))) {
-                [_character addItemWithTitle:[NSString stringWithUTF8String:name]];
-                _character.lastItem.tag = i;
-            }
-        }
-    }
-    [self addSubview:_character];
+    [self menuFor:CHARACTER title:@"Distortion character" rect:NSMakeRect(x + 10, 308, 160, 30)];
     [self setAccessibilityIdentifier:@"retro-study-color-rack"];
     [self refresh];
     return self;
@@ -418,9 +442,9 @@ static NSImage *load_rack_art(void)
     change_parameter(_plugin, (unsigned)button.tag, button.state == NSControlStateValueOn);
     [self refresh];
 }
-- (void)selectCharacter:(NSPopUpButton *)menu
+- (void)selectOption:(NSPopUpButton *)menu
 {
-    change_parameter(_plugin, CHARACTER, menu.selectedItem.tag);
+    change_parameter(_plugin, (unsigned)menu.tag, menu.selectedItem.tag);
     [self refresh];
 }
 - (void)refresh
@@ -434,9 +458,17 @@ static NSImage *load_rack_art(void)
         if (button.tag == CUT)
             button.title = active ? @"Cut" : @"Focus";
     }
-    const NSInteger character = (NSInteger)parameter_value(_plugin, CHARACTER);
-    if (_character.selectedItem.tag != character)
-        [_character selectItemWithTag:character];
+    for (NSPopUpButton *menu in _menus) {
+        const NSInteger selection = (NSInteger)parameter_value(_plugin, (unsigned)menu.tag);
+        if (menu.selectedItem.tag != selection)
+            [menu selectItemWithTag:selection];
+    }
+    const BOOL showMid = parameter_value(_plugin, MASTER_TONE_MODE) != 0;
+    if (!showMid) {
+        [_midFrequency endGesture];
+        [_midQ endGesture];
+    }
+    _midFrequency.hidden = _midQ.hidden = !showMid;
 }
 - (void)endGestures
 {
@@ -485,7 +517,7 @@ static NSImage *load_rack_art(void)
     const CGFloat width = (rack_width - 167) / labels.count;
     const BOOL master = [title isEqualToString:@"MASTER"];
     for (NSUInteger i = 0; i < labels.count; ++i) {
-        if (master && i != 2 && i != 6)
+        if (master && i != 2 && i != 7)
             continue;
         const CGFloat center = 153 + (i + 0.5) * width;
         dial_face(NSMakePoint(center, y + 38), 16, 0, color(0x956366), NO, YES);

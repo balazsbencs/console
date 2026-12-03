@@ -150,10 +150,30 @@ int main(int argc, char **argv)
         check_value(params, plugin, 7008, 8);
         [(NSButton *)labelled(editor, @"Bypass") performClick:nil];
 
+        NSView *frequency = labelled(editor, @"Mid Frequency");
+        NSView *midQ = labelled(editor, @"Mid Q");
+        assert(frequency && midQ && frequency.hidden && midQ.hidden);
+        const struct { __unsafe_unretained NSString *label; clap_id id; } menus[] = {
+            {@"Low Cut Slope", 7019}, {@"High Cut Slope", 7020}, {@"Tone Mode", 7022},
+        };
+        for (unsigned i = 0; i < sizeof(menus) / sizeof(*menus); ++i) {
+            NSPopUpButton *menu = (NSPopUpButton *)labelled(editor, menus[i].label);
+            assert(menu.numberOfItems == 2 && menu.selectedItem.tag == 0);
+            [menu selectItemWithTag:1];
+            assert(menu.selectedItem.tag == 1);
+            [menu sendAction:menu.action to:menu.target];
+            check_value(params, plugin, menus[i].id, 1);
+        }
+        assert(!frequency.hidden && !midQ.hidden);
+        [frequency setAccessibilityValue:@(1350)];
+        [midQ setAccessibilityValue:@(2.5)];
+        check_value(params, plugin, 7023, 1350);
+        check_value(params, plugin, 7024, 2.5);
+
         clap_output_events_t output = {.ctx = &state, .try_push = receive};
         params->flush(plugin, NULL, &output);
         const unsigned editor_events = state.events;
-        assert(editor_events == 66 && state.requests == editor_events);
+        assert(editor_events == 81 && state.requests == editor_events);
         for (unsigned i = 0; i < state.events; i += 3) {
             assert(state.types[i] == CLAP_EVENT_PARAM_GESTURE_BEGIN);
             assert(state.types[i + 1] == CLAP_EVENT_PARAM_VALUE);
@@ -172,6 +192,15 @@ int main(int argc, char **argv)
         assert(state.callbacks == 1);
         plugin->on_main_thread(plugin);
         assert(fabs([labelled(editor, @"Mix").accessibilityValue doubleValue] - .72) < 1e-5);
+        assert(state.events == editor_events);
+
+        automation.param_id = 7022;
+        automation.value = 0;
+        params->flush(plugin, &input, &output);
+        assert(state.callbacks == 2);
+        plugin->on_main_thread(plugin);
+        NSPopUpButton *toneMode = (NSPopUpButton *)labelled(editor, @"Tone Mode");
+        assert(toneMode.selectedItem.tag == 0 && frequency.hidden && midQ.hidden);
         assert(state.events == editor_events);
 
         fputs("Rendering the editor\n", stderr);

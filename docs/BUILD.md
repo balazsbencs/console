@@ -310,8 +310,9 @@ sections are visible and inactive. Hosts can also use their generic
 parameter editor. The plugin uses stereo float32 buffers.
 
 The Master row adds input and output gain and width, Cut, Tone, EQ and Clip.
-The host parameter editor also offers separate Soft/Hard cut slopes, Tilt/Mid
-mode and the Mid band's frequency and Q. Clip defaults on in new instances.
+The native editor and host parameter editor offer separate Soft/Hard cut
+slopes, Tilt/Mid mode and the Mid band's frequency and Q. In the native editor,
+select Mid to reveal its frequency and Q. Clip defaults on in new instances.
 
 Oversampling defaults to Off. When On, it runs at 4× at 44.1/48 kHz and
 2× at 88.2/96 kHz. Distort and Clip each contribute six and four host samples
