@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(retro_study VERSION 0.10.0 LANGUAGES C)
+project(retro_study VERSION 0.11.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -20,7 +20,8 @@ endif()
 add_library(retro_dsp_objects OBJECT src/dsp/dist_v2.c src/dsp/dist_v2_tube.c src/dsp/noise_follow.c src/dsp/noise_follow_filter.c src/dsp/noise_tone.c src/dsp/noise_tone_coeff.c src/dsp/noise_comp.c src/dsp/noise_interp.c src/dsp/noise_player.c src/dsp/nxac.c src/dsp/nxac_tables.c src/dsp/space.c src/dsp/space_macro.c src/dsp/space_prepare.c src/dsp/bitcolor.c src/dsp/curves.c src/dsp/noisegen.c src/dsp/relations.c src/dsp/digital_flux.c src/dsp/wobble.c src/dsp/wobble_macro.c src/dsp/magnetic.c src/dsp/magnetic_macro.c src/dsp/air_pressure.c src/dsp/tube_pair.c src/dsp/iron_transformer.c src/dsp/drive.c src/dsp/classic.c src/dsp/classic_chain.c src/dsp/peak_eq.c src/dsp/classic_split.c src/dsp/magic.c src/dsp/gain.c src/dsp/dist_chain.c)
 target_include_directories(retro_dsp_objects PUBLIC src/dsp)
 set(retro_distort_dsp_sources src/dsp/dist_oversampling.c src/dsp/tape_play.c src/dsp/tape_crossover.c src/dsp/tape_compand.c
-  src/dsp/tape_head.c src/dsp/tape_wet.c src/dsp/stereo_width.c src/dsp/master_eq.c src/dsp/master_clip.c src/dsp/varispeed.c)
+  src/dsp/tape_head.c src/dsp/tape_wet.c src/dsp/stereo_width.c src/dsp/master_eq.c src/dsp/master_clip.c src/dsp/varispeed.c src/dsp/master_dynamics.c
+  src/dsp/master_echo.c src/dsp/tone_convolution.c)
 target_sources(retro_dsp_objects PRIVATE ${retro_distort_dsp_sources})
 add_library(retro_dsp SHARED $<TARGET_OBJECTS:retro_dsp_objects>)
 target_include_directories(retro_dsp PUBLIC src/dsp)
@@ -53,12 +54,25 @@ retro_configure_clap(retro_drive RetroStudyDriveCores local.retro-study.drive-co
 add_library(retro_distort MODULE
   src/clap/distort_plugin.c src/dsp/dist_v2.c src/dsp/dist_v2_tube.c
   ${retro_distort_dsp_sources}
-  src/dsp/curves.c src/dsp/relations.c src/dsp/noise_follow_filter.c src/dsp/noise_tone_coeff.c
+  src/dsp/curves.c src/dsp/relations.c src/dsp/noise_follow_filter.c src/dsp/noise_tone_coeff.c src/dsp/noise_comp.c
   src/dsp/classic_chain.c src/dsp/dist_chain.c src/dsp/noisegen.c src/dsp/gain.c
   src/dsp/classic.c src/dsp/classic_split.c src/dsp/peak_eq.c src/dsp/magic.c src/dsp/tube_pair.c src/dsp/air_pressure.c src/dsp/iron_transformer.c)
 target_include_directories(retro_distort PRIVATE src/dsp third_party/clap/include)
 target_link_libraries(retro_distort PRIVATE m)
-set_target_properties(retro_distort PROPERTIES RETRO_CLAP_VERSION 0.10.0)
+set(RETRO_REFERENCE_SOUNDS "" CACHE FILEPATH "Optional local RC-20 2.0.1 Sounds.xpak for the Tone captures")
+if(RETRO_REFERENCE_SOUNDS)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${RETRO_REFERENCE_SOUNDS}" tools/prepare_tone_ir.py tools/unpack_xpak.py)
+  execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/prepare_tone_ir.py"
+    "${RETRO_REFERENCE_SOUNDS}" "${CMAKE_CURRENT_BINARY_DIR}/reference_tone_ir.h"
+    COMMAND_ERROR_IS_FATAL ANY)
+  foreach(target retro_distort retro_dsp_objects)
+    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_compile_definitions(${target} PRIVATE RS_REFERENCE_TONE)
+  endforeach()
+endif()
+set_target_properties(retro_distort PROPERTIES RETRO_CLAP_VERSION 0.11.0)
 retro_configure_clap(retro_distort RetroStudyDistort local.retro-study.distort)
 if(APPLE)
   enable_language(OBJC)

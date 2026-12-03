@@ -10,8 +10,8 @@ typedef struct {
     unsigned requests;
     unsigned callbacks;
     unsigned events;
-    uint16_t types[96];
-    clap_id parameters[96];
+    uint16_t types[128];
+    clap_id parameters[128];
 } host_state;
 
 static void CLAP_ABI request(const clap_host_t *host) { (void)host; }
@@ -124,6 +124,7 @@ int main(int argc, char **argv)
             {@"Input", 7012, 4}, {@"In Width", 7013, 125}, {@"Output", 7014, -3}, {@"Out Width", 7015, 87},
             {@"Low Cut", 7017, 86}, {@"High Cut", 7018, 11000}, {@"Tone", 7021, -.4},
             {@"Varispeed Mix", 7028, .75},
+            {@"Compress", 7029, .4}, {@"Echo Amount", 7031, .6},
         };
         for (unsigned i = 0; i < sizeof(dials) / sizeof(*dials); ++i) {
             NSView *dial = labelled(editor, dials[i].label);
@@ -133,6 +134,7 @@ int main(int argc, char **argv)
         }
         const struct { __unsafe_unretained NSString *label; clap_id id; } toggles[] = {
             {@"Enable", 7002}, {@"Bypass", 7003}, {@"Filter mode", 7006}, {@"Oversampling", 7011},
+            {@"Echo On", 7030},
         };
         for (unsigned i = 0; i < sizeof(toggles) / sizeof(*toggles); ++i) {
             NSButton *button = (NSButton *)labelled(editor, toggles[i].label);
@@ -159,7 +161,7 @@ int main(int argc, char **argv)
         };
         for (unsigned i = 0; i < sizeof(menus) / sizeof(*menus); ++i) {
             NSPopUpButton *menu = (NSPopUpButton *)labelled(editor, menus[i].label);
-            assert(menu.numberOfItems == 2 && menu.selectedItem.tag == 0);
+            assert(menu.numberOfItems == (menus[i].id == 7022 ? 4 : 2) && menu.selectedItem.tag == 0);
             [menu selectItemWithTag:1];
             assert(menu.selectedItem.tag == 1);
             [menu sendAction:menu.action to:menu.target];
@@ -184,7 +186,7 @@ int main(int argc, char **argv)
         clap_output_events_t output = {.ctx = &state, .try_push = receive};
         params->flush(plugin, NULL, &output);
         const unsigned editor_events = state.events;
-        assert(editor_events == 90 && state.requests == editor_events);
+        assert(editor_events == 99 && state.requests == editor_events);
         for (unsigned i = 0; i < state.events; i += 3) {
             assert(state.types[i] == CLAP_EVENT_PARAM_GESTURE_BEGIN);
             assert(state.types[i + 1] == CLAP_EVENT_PARAM_VALUE);
@@ -213,6 +215,28 @@ int main(int argc, char **argv)
         NSPopUpButton *toneMode = (NSPopUpButton *)labelled(editor, @"Tone Mode");
         assert(toneMode.selectedItem.tag == 0 && frequency.hidden && midQ.hidden);
         assert(state.events == editor_events);
+        NSButton *match = (NSButton *)labelled(editor, @"Match Loudness");
+        assert(match && !match.enabled);
+        assert(plugin->activate(plugin, 48000, 1, 512));
+        assert(plugin->start_processing(plugin));
+        float audio[2][512];
+        for (unsigned i = 0; i < 512; ++i)
+            audio[0][i] = audio[1][i] = .5f * cosf(.11f * i);
+        float *channels[] = {audio[0], audio[1]};
+        clap_audio_buffer_t stereo = {.data32 = channels, .channel_count = 2};
+        const clap_process_t process = {
+            .frames_count = 512, .audio_inputs = &stereo, .audio_outputs = &stereo,
+            .audio_inputs_count = 1, .audio_outputs_count = 1,
+        };
+        assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+        plugin->on_main_thread(plugin);
+        assert(match.enabled);
+        [match performClick:nil];
+        assert(!match.enabled);
+        params->flush(plugin, NULL, &output);
+        assert(state.events == editor_events + 3 && state.parameters[state.events - 2] == 7014);
+        plugin->stop_processing(plugin);
+        plugin->deactivate(plugin);
 
         fputs("Rendering the editor\n", stderr);
         NSBitmapImageRep *bitmap = [editor bitmapImageRepForCachingDisplayInRect:editor.bounds];

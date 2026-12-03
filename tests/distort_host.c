@@ -1,5 +1,8 @@
 #include <clap/clap.h>
 #include "dist_v2_tube.h"
+#include "master_dynamics.h"
+#include "tone_convolution.h"
+#include <stdlib.h>
 
 #include <assert.h>
 #include <dlfcn.h>
@@ -43,7 +46,7 @@ static const clap_event_header_t *CLAP_ABI event_at(const clap_input_events_t *e
 }
 
 typedef struct {
-    uint8_t bytes[244];
+    uint8_t bytes[388];
     size_t size, offset;
 } state_buffer;
 
@@ -132,6 +135,107 @@ static void check_host_partitions(const clap_plugin_t *plugin, const clap_plugin
     }
 }
 
+static void set_parameter(const clap_plugin_t *plugin, clap_id id, double value) {
+    const clap_plugin_params_t *params = plugin->get_extension(plugin, CLAP_EXT_PARAMS);
+    clap_event_param_value_t event = {
+        .header = {sizeof(event), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0},
+        .param_id = id, .value = value, .note_id = -1, .port_index = -1, .channel = -1, .key = -1,
+    };
+    const clap_input_events_t events = {.ctx = &event, .size = count_one, .get = event_at};
+    params->flush(plugin, &events, NULL);
+}
+
+static void check_master_dynamics(void) {
+    rs_loudness_match meter;
+    rs_loudness_prepare(&meter, 48000);
+    float db;
+    assert(!rs_loudness_target(&meter, 1, 0, &db));
+    for (unsigned i = 0; i < 2048; ++i) {
+        const float input = .6f * cosf(.17f * i);
+        rs_loudness_process(&meter, input, input, .5f * input, .5f * input);
+    }
+    assert(rs_loudness_target(&meter, 1, 0, &db) && fabsf(db - 6.0206f) < .02f);
+    const float measured = db;
+    for (unsigned i = 0; i < 144000; ++i)
+        rs_loudness_process(&meter, 0, 0, 0, 0);
+    assert(meter.gated && rs_loudness_target(&meter, 1, 0, &db));
+    assert(fabsf(db - measured) < .02f);
+
+    rs_master_compressor comp;
+    rs_master_compressor_prepare(&comp, 48000);
+    const rs_master_compressor_targets compress = rs_master_compressor_map(1);
+    float left = 1, right = 1;
+    rs_master_compressor_process(&comp, compress, &left, &right, 1);
+    assert(left == right && left <= compress.ceiling + 1e-6f);
+}
+
+static void check_convolution(void) {
+    rs_tone_convolution conv = {0};
+    assert(rs_tone_convolution_prepare(&conv, 48000));
+    float positive[FRAMES] = {1}, negative[FRAMES] = {1}, right[FRAMES] = {0};
+    rs_tone_convolution_process(&conv, 2, 1, positive, right, FRAMES);
+    rs_tone_convolution_reset(&conv);
+    rs_tone_convolution_process(&conv, 2, -1, negative, right, FRAMES);
+    assert(fabsf(positive[0] + negative[0] - 1) < 1e-6f);
+    assert(positive[0] != 0 && positive[0] != 1);
+    for (unsigned i = 1; i < FRAMES; ++i)
+        assert(positive[i] == -negative[i]);
+    free(conv.storage);
+}
+
+static void check_echo(const clap_plugin_t *plugin) {
+    set_parameter(plugin, 7025, 0);
+    set_parameter(plugin, 7030, 1);
+    set_parameter(plugin, 7031, 1);
+    set_parameter(plugin, 7032, .5);
+    set_parameter(plugin, 7033, .004);
+    set_parameter(plugin, 7035, 0);
+    assert(plugin->activate(plugin, 48000, 1, FRAMES));
+    assert(plugin->start_processing(plugin));
+    float left[FRAMES] = {.5f}, right[FRAMES] = {0};
+    float *buffers[] = {left, right};
+    clap_audio_buffer_t stereo = {.data32 = buffers, .channel_count = 2};
+    const clap_process_t process = {
+        .frames_count = FRAMES, .audio_inputs = &stereo, .audio_outputs = &stereo,
+        .audio_inputs_count = 1, .audio_outputs_count = 1,
+    };
+    assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+    for (unsigned i = 0; i < 191; ++i)
+        assert(left[i] == 0 && right[i] == 0);
+    assert(fabsf(left[192] - .5f) < 1e-5f && right[192] == 0);
+    memset(left, 0, sizeof(left));
+    assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+    assert(fabsf(left[128] - .25f) < 1e-5f && right[128] == 0);
+    plugin->stop_processing(plugin);
+    plugin->deactivate(plugin);
+}
+
+static void check_host_match(const clap_plugin_t *plugin) {
+    const clap_plugin_params_t *params = plugin->get_extension(plugin, CLAP_EXT_PARAMS);
+    set_parameter(plugin, 7030, 0);
+    set_parameter(plugin, 7014, -6);
+    assert(plugin->activate(plugin, 48000, 1, FRAMES));
+    assert(plugin->start_processing(plugin));
+    float left[FRAMES], right[FRAMES];
+    float *buffers[] = {left, right};
+    clap_audio_buffer_t stereo = {.data32 = buffers, .channel_count = 2};
+    const clap_process_t process = {
+        .frames_count = FRAMES, .audio_inputs = &stereo, .audio_outputs = &stereo,
+        .audio_inputs_count = 1, .audio_outputs_count = 1,
+    };
+    for (unsigned block = 0; block < 4; ++block) {
+        for (unsigned i = 0; i < FRAMES; ++i)
+            left[i] = right[i] = .7f * cosf(.14f * (block * FRAMES + i));
+        assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+    }
+    set_parameter(plugin, 7047, 1);
+    double gain;
+    assert(params->get_value(plugin, 7014, &gain) && fabs(gain) < .02);
+    assert(params->get_value(plugin, 7047, &gain) && gain == 0);
+    plugin->stop_processing(plugin);
+    plugin->deactivate(plugin);
+}
+
 int main(int argc, char **argv) {
     assert(argc == 2);
     void *library = dlopen(argv[1], RTLD_LOCAL | RTLD_NOW);
@@ -140,7 +244,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.10.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.11.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",
@@ -503,6 +607,13 @@ int main(int argc, char **argv) {
 
     rs_dist_v2_tube_destroy(core);
     plugin->destroy(plugin);
+    check_master_dynamics();
+    check_convolution();
+    const clap_plugin_t *echo = factory->create_plugin(factory, &host, "local.retro-study.distort");
+    assert(echo && echo->init(echo));
+    check_echo(echo);
+    check_host_match(echo);
+    echo->destroy(echo);
     entry->deinit();
     assert(dlclose(library) == 0);
 }

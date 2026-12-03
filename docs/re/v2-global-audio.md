@@ -4,7 +4,8 @@ The original has a master signal path before and after the movable FX rack.
 The map comes from the shipped Lua routing and parameter declarations and the
 macOS x86-64 binary. Distort is the only rack section wired into Color Rack
 today. The CLAP also implements master input and output gain and width, Cut,
-Tilt, Mid, Clip and Varispeed, alongside Magnitude, bypass and oversampling.
+Tilt, Mid, convolution Tone, Clip, Varispeed, Compress, Match Loudness and
+the Echo routing for the implemented Distort rack.
 
 ## Master signal path
 
@@ -144,6 +145,26 @@ state during bypass remains open.
   speeds across seven rates, including speed and mix changes (1,236,480
   samples) and a straight 120 BPM sixteenth-note grid (1,935,360 samples).
   Full-original host seek and tempo-ramp behavior still needs comparison.
-- Compress and its brickwall stages, Tone's convolution modes, Match
-  Loudness, and Echo routing remain pending. The compressor and maximizer
-  process entries are `0x4ecce0` and `0x533d20`.
+- Compress follows the shipped three-stage routing and parameter curves.
+  The native compressor and maximizer process entries are `0x4ecce0` and
+  `0x533d20`. The C envelope and limiter remain a study implementation
+  pending numerical comparison to those kernels.
+- Loudness preparation at `0x3b20c0` sets a 50 Hz high-pass and a 1.5 kHz
+  high shelf with 4 dB gain. REA evidence is
+  `ev_9936d8e08804ab97580aa4e038dae4eccd391eadeaf0ba77aff60bbe1ca45e94`.
+  The CLAP uses those filters, a three-second power integrator, the Lua
+  presence hysteresis and a held difference. It applies the Lua correction
+  to Output Gain. The original meter's envelope and publish cadence remain
+  open for native comparison.
+- The default reference IRs are entries 16 and 7 in
+  `RC20v2_ToneFilterIrs.lua`, found in `Sounds.xpak`. The optional local
+  reference build uses their archived PCM and published makeup gains.
+  The portable build uses synthesized responses. Mode changes gate
+  each IR input so existing tails can decay, and the bipolar Tone control
+  adds or subtracts the convolved signal according to the graph.
+- Echo follows the main Distort output and returns before Master EQ. Its
+  independent loop Distort shares the character controls and compensates
+  its latency in the delay read. The recovered feedback block is identified
+  by RTTI at `0x1803d00`. Exact native delay interpolation and dynamics still
+  need parity tests. Echo throw, grains, Flux, and the other rack effects
+  remain outside this routing implementation.

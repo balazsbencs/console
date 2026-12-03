@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.10.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.11.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -316,6 +316,17 @@ select Mid to reveal its frequency and Q. Clip defaults on in new instances.
 Varispeed offers Off, half, quarter and eighth speed with a mix and a note
 division for beat-grid resync. It slows the input before Distort and reads the
 DAW transport for resync during playback.
+Compress runs before Varispeed, inside Echo and after Master EQ. Echo has
+independent left and right timing, tempo sync, link, feedback, wet solo,
+loop Distort, width, ping-pong, ducking, smoothing, scrub and filters.
+Match uses the held input/output measurement to set Output Gain. The
+corresponding CLAP trigger is available in the host parameter editor.
+
+Speaker and Mic are the two convolution Tone modes. The portable build
+provides synthesized responses. To build with the original default captures,
+pass `-DRETRO_REFERENCE_SOUNDS=/absolute/path/to/Sounds.xpak` during CMake
+configuration. The build reads the local archive and generates its FIR
+coefficients under the build directory.
 
 Oversampling defaults to Off. When On, it runs at 4× at 44.1/48 kHz and
 2× at 88.2/96 kHz. Distort and Clip each contribute six and four host samples
@@ -325,7 +336,8 @@ effect when the host reactivates the plugin. Dry mix and Focus remainder
 include the Distort delay. Clip bypass includes the Clip delay, and global
 Bypass includes both delays. Both bypass switches preserve reported latency.
 
-State format `RSV2` v6 saves parameter IDs 7000–7028. Versions 1–5 load
+State format `RSV2` v7 saves parameter IDs 7000–7046. Versions 1–6 load
+with neutral Compress and Echo off. Versions 1–5 load
 with Varispeed off. Sessions saved
 with 0.1.0 load with Tube Pair and Flux at zero. Sessions from either
 earlier release load with Overload at zero. Versions 1–3 load with oversampling

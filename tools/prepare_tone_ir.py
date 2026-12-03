@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Read the two default Tone captures from a local RC-20 Sounds.xpak."""
+import argparse
+import math
+from pathlib import Path
+import wave
+from io import BytesIO
+
+from unpack_xpak import catalog, decode_stream
+
+
+def capture(data, entries, filename, makeup):
+    entry = next(item for item in entries if Path(item['name']).name == filename)
+    offset = entry['offset']
+    payload = decode_stream(data[offset:offset + entry['size']])
+    with wave.open(BytesIO(payload)) as wav:
+        if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) != (48000, 2, 3):
+            raise ValueError(f'Unexpected format for {filename}')
+        pcm = wav.readframes(wav.getnframes())
+    channels = [[int.from_bytes(pcm[i:i + 3], 'little', signed=True)
+                 for i in range(c * 3, len(pcm), 6)] for c in range(2)]
+    energy = sum(x * x for channel in channels for x in channel) / 2
+    gain = .125 * 10 ** (makeup / 20) / math.sqrt(energy)
+    return [[x * gain for x in channel] for channel in channels]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('archive', type=Path)
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    data = args.archive.read_bytes()
+    entries = catalog(data)
+    impulses = [capture(data, entries, name, makeup) for name, makeup in
+                [('Tandberg 1 MinPhase.wav', 11.1), ('Ribbon Mics Far MinPhase.wav', 14.3)]]
+    length = len(impulses[0][0])
+    if any(len(channel) != length for ir in impulses for channel in ir):
+        raise ValueError('Tone captures must have equal channel lengths')
+    groups = []
+    for ir in impulses:
+        groups.append('    {\n' + '\n'.join(
+            '        {' + ', '.join(x.hex() + 'f' for x in channel) + '},' for channel in ir
+        ) + '\n    },')
+    args.output.write_text(f'static const float reference_impulses[2][2][{length}] = {{\n'
+                           + '\n'.join(groups) + '\n};\n')
+
+
+if __name__ == '__main__':
+    main()

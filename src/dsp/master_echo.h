@@ -1,0 +1,27 @@
+#ifndef RS_MASTER_ECHO_H
+#define RS_MASTER_ECHO_H
+
+#include "dist_v2_tube.h"
+#include "master_dynamics.h"
+#include "noise_comp.h"
+
+typedef struct {
+    float amount, feedback, time_l, time_r, width, ping, duck, smooth, low, high, scrub;
+    bool enabled, sync, sync_r, link, solo;
+} rs_master_echo_params;
+
+typedef struct {
+    float *line;
+    size_t capacity, head, filled;
+    float rate, cut[2][2], smooth_peak[2], delay[2];
+    rs_noise_comp duck;
+    rs_master_compressor compressor;
+    bool initial;
+} rs_master_echo;
+
+bool rs_master_echo_prepare(rs_master_echo *state, float rate);
+void rs_master_echo_reset(rs_master_echo *state);
+void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *params,
+                            rs_dist_v2_tube *loop_distort, rs_master_compressor_targets compress,
+                            double tempo, float *left, float *right, size_t count);
+#endif

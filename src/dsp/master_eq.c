@@ -24,7 +24,9 @@ static void cut_coefficients(float coefficients[5], float rate, float hz, float 
 void rs_master_eq_set(rs_master_eq *state, const rs_master_eq_params *params) {
     const bool clear_low = state->params.low_hard != params->low_hard;
     const bool clear_high = state->params.high_hard != params->high_hard;
-    const bool clear_tone = state->params.mid != params->mid;
+    const bool clear_tone = state->params.mode != params->mode;
+    if (state->params.enabled && !params->enabled)
+        rs_tone_convolution_reset(&state->convolution);
     state->params = *params;
     if (!state->rate)
         return;
@@ -61,7 +63,7 @@ void rs_master_eq_set(rs_master_eq *state, const rs_master_eq_params *params) {
     const float tone = params->tone * params->magnitude;
     const float db = copysignf(tone * tone * 24, tone);
     (void)rs_gain_set(&state->makeup, rs_relation_knob_to_gain(.5f + tone * .5f, 12, -12, .2f, .2f), 0);
-    if (params->mid) {
+    if (params->mode == 1) {
         if (clear_tone)
             (void)rs_peak_eq_set_initial(&state->mid, params->mid_hz, params->mid_q, db);
         else
@@ -82,18 +84,22 @@ void rs_master_eq_reset(rs_master_eq *state) {
     for (unsigned i = 0; i < 3; ++i)
         memset(state->cut[i].history, 0, sizeof(state->cut[i].history));
     const float tone = state->params.tone * state->params.magnitude;
-    const float mid_db = state->params.mid ? copysignf(tone * tone * 24, tone) : 0;
+    const float mid_db = state->params.mode == 1 ? copysignf(tone * tone * 24, tone) : 0;
     (void)rs_peak_eq_set_initial(&state->mid, state->params.mid_hz, state->params.mid_q, mid_db);
     rs_gain_reset(&state->makeup);
+    rs_tone_convolution_reset(&state->convolution);
 }
 
-void rs_master_eq_prepare(rs_master_eq *state, float rate) {
+bool rs_master_eq_prepare(rs_master_eq *state, float rate) {
+    if (!rs_tone_convolution_prepare(&state->convolution, rate))
+        return false;
     state->rate = rate;
     (void)rs_peak_eq_set(&state->mid, state->params.mid_hz, state->params.mid_q, 0);
     (void)rs_peak_eq_prepare(&state->mid, rate);
     (void)rs_gain_prepare(&state->makeup, rate);
     rs_master_eq_set(state, &state->params);
     rs_master_eq_reset(state);
+    return true;
 }
 
 static void biquad(rs_master_biquad *state, float *left, float *right, size_t frames) {
@@ -130,7 +136,12 @@ void rs_master_eq_process(rs_master_eq *state, float *left, float *right, size_t
         one_pole(state->one_pole[0], state->low_feed, true, left, right, frames);
     if (state->high_active && !state->params.high_hard)
         one_pole(state->one_pole[1], state->high_feed, false, left, right, frames);
-    if (state->params.mid)
+    const unsigned mode = state->params.mode;
+    rs_tone_convolution_process(&state->convolution, mode,
+        state->params.tone * state->params.magnitude, left, right, frames);
+    if (mode >= 2)
+        return;
+    if (mode == 1)
         rs_peak_eq_process(&state->mid, left, right, frames);
     else if (state->tilt_active)
         biquad(&state->tilt, left, right, frames);

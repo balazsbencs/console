@@ -3,11 +3,11 @@
 
 /* BiQuad Params::Setup 0x1a4ff0 caches alpha/cos; ChangeGain type7 at
    0x1a5761..0x1a5866 uses the arithmetic below. Keep FP contraction off. */
-void rs_noise_tone_coeff(float rate, float shelf_db, float coeff[5], float *correction) {
-    float frequency = 800.0f / rate;
+void rs_high_shelf_coeff(float rate, float hz, float q, float shelf_db, float coeff[5]) {
+    float frequency = hz / rate;
     frequency = frequency <= 0.49f ? frequency : 0.49f;
     float omega = frequency * 6.2831855f;
-    float alpha = (sinf(omega) * 0.5f) / 0.5f;
+    float alpha = (sinf(omega) * 0.5f) / q;
     float cosine = cosf(omega);
     float exponent = shelf_db * 0.025f;
     exponent = exponent * 2.3025851f;
@@ -34,6 +34,10 @@ void rs_noise_tone_coeff(float rate, float shelf_db, float coeff[5], float *corr
     coeff[2] = b2 * inverse;
     coeff[3] = a1 * inverse;
     coeff[4] = inverse * a2;
+}
+
+void rs_noise_tone_coeff(float rate, float shelf_db, float coeff[5], float *correction) {
+    rs_high_shelf_coeff(rate, 800, .5f, shelf_db, coeff);
     float correction_exponent = shelf_db * -0.5f;
     correction_exponent = correction_exponent * 0.05f;
     *correction = powf(10.0f, correction_exponent);
