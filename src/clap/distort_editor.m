@@ -426,7 +426,7 @@ static NSImage *load_rack_art(void)
         [self switchFor:OVERSAMPLING title:@"Oversampling" rect:NSMakeRect(667, 14, 125, 26)],
         [self switchFor:ENABLE title:@"Enable" rect:NSMakeRect(x + 112, 184, 61, 23)],
         [self switchFor:CUT title:@"Focus" rect:NSMakeRect(x + 46, 580, 88, 23)],
-        [self switchFor:MASTER_EQ title:@"EQ" rect:NSMakeRect(19, 764, 104, 23)],
+        [self switchFor:MASTER_EQ title:@"EQ" rect:NSMakeRect(19, 777, 104, 23)],
         [self switchFor:MASTER_CLIP title:@"Clip" rect:NSMakeRect(164 + 8 * masterWidth, 742, masterWidth - 22, 23)],
     ];
     [_switches[3] setAccessibilityLabel:@"Filter mode"];
