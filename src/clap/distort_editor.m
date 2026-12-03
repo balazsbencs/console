@@ -525,9 +525,9 @@ static NSImage *load_rack_art(void)
     const CGFloat echoButtonX = 155 + 6 * echoWidth;
     const CGFloat echoButtonW = (echoWidth - 8) * .5;
     _throwGate = [[RSEchoGate alloc] initWithPlugin:_plugin parameter:ECHO_THROW
-        title:@"Throw" frame:NSMakeRect(19, 689, 51, 20)];
+        title:@"Throw" frame:NSMakeRect(19, 689, 60, 20)];
     _clearGate = [[RSEchoGate alloc] initWithPlugin:_plugin parameter:ECHO_CLEAR
-        title:@"Clear" frame:NSMakeRect(74, 689, 51, 20)];
+        title:@"Clear" frame:NSMakeRect(79, 689, 55, 20)];
     [self addSubview:_throwGate];
     [self addSubview:_clearGate];
     _switches = @[
