@@ -145,7 +145,9 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
             }
         }
         const bool active_throw = params->throw_gate || state->throw_hold > 0 || state->throw_release > 0;
-        const float send_target = params->throw_gate ? 2 : active_throw ? 0 : 1;
+        const bool held_send = params->throw_gate || state->throw_hold > 0;
+        const bool throw_returning = state->throw_only && state->throw_return > 0;
+        const float send_target = held_send ? 2 : active_throw || throw_returning ? 0 : 1;
         state->throw_send = slew(state->throw_send, send_target,
                                  send_target > state->throw_send ? .002f : .015f, rate);
         state->throw_duck = slew(state->throw_duck, active_throw && !state->throw_only ? .75f : 0,

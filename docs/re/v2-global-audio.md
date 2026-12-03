@@ -184,5 +184,8 @@ state during bypass remains open.
   and require no migration. The host regression covers isolation of a
   throw-only send and clearing its tail.
 - The Throw port uses the recovered ramp constants and default controls.
-  Its routing is tested through the CLAP. Native comparison of the
-  surrounding delay and Throw transitions remains open.
+  An isolated call to the original helper at 48 kHz kept the send target
+  open for the six-second hold after a short press. It then closed the
+  send and kept the return alive through the release phase. The CLAP
+  regression checks the held send. Native comparison of the surrounding
+  delay and full audio transitions remains open.

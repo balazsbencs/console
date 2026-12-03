@@ -221,8 +221,12 @@ static void check_echo(const clap_plugin_t *plugin) {
     assert(left[176] == 0 && left[100] == .5f);
     set_parameter(plugin, 7048, 0);
     memset(left, 0, sizeof(left));
+    left[120] = .25f;
     assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
     assert(left[36] > .05f && right[36] == 0);
+    memset(left, 0, sizeof(left));
+    assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+    assert(left[56] > .05f && right[56] == 0);
 
     /* A full click between two callbacks still flushes the delay lines. */
     set_parameter(plugin, 7049, 1);

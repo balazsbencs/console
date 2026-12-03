@@ -319,8 +319,8 @@ DAW transport for resync during playback.
 Compress runs before Varispeed, inside Echo and after Master EQ. Echo has
 independent left and right timing, tempo sync, link, feedback, wet solo,
 loop Distort, width, ping-pong, ducking, smoothing, scrub and filters.
-Hold Throw to send audio into the loop and release it to let the repeats
-ring out. Throw also works with Echo on and Amount at zero. Clear empties
+Throw opens the send for a timed hold, then lets the repeats ring out.
+It also works with Echo on and Amount at zero. Clear empties
 the delay lines. Both controls are momentary and excluded from saved state.
 Match uses the held input/output measurement to set Output Gain. The
 corresponding CLAP trigger is available in the host parameter editor.
