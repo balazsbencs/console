@@ -123,6 +123,7 @@ int main(int argc, char **argv)
             {@"MAGNITUDE", 7007, .8}, {@"Flux", 7009, .18}, {@"Overload", 7010, .37},
             {@"Input", 7012, 4}, {@"In Width", 7013, 125}, {@"Output", 7014, -3}, {@"Out Width", 7015, 87},
             {@"Low Cut", 7017, 86}, {@"High Cut", 7018, 11000}, {@"Tone", 7021, -.4},
+            {@"Varispeed Mix", 7028, .75},
         };
         for (unsigned i = 0; i < sizeof(dials) / sizeof(*dials); ++i) {
             NSView *dial = labelled(editor, dials[i].label);
@@ -164,6 +165,16 @@ int main(int argc, char **argv)
             [menu sendAction:menu.action to:menu.target];
             check_value(params, plugin, menus[i].id, 1);
         }
+        NSPopUpButton *varispeed = (NSPopUpButton *)labelled(editor, @"Varispeed Rate");
+        assert(varispeed.numberOfItems == 4 && varispeed.selectedItem.tag == 0);
+        [varispeed selectItemWithTag:2];
+        [varispeed sendAction:varispeed.action to:varispeed.target];
+        check_value(params, plugin, 7026, 2);
+        NSPopUpButton *resync = (NSPopUpButton *)labelled(editor, @"Varispeed Resync");
+        assert(resync.numberOfItems == 6 && resync.selectedItem.tag == 3);
+        [resync selectItemWithTag:0];
+        [resync sendAction:resync.action to:resync.target];
+        check_value(params, plugin, 7027, 0);
         assert(!frequency.hidden && !midQ.hidden);
         [frequency setAccessibilityValue:@(1350)];
         [midQ setAccessibilityValue:@(2.5)];
@@ -173,7 +184,7 @@ int main(int argc, char **argv)
         clap_output_events_t output = {.ctx = &state, .try_push = receive};
         params->flush(plugin, NULL, &output);
         const unsigned editor_events = state.events;
-        assert(editor_events == 81 && state.requests == editor_events);
+        assert(editor_events == 90 && state.requests == editor_events);
         for (unsigned i = 0; i < state.events; i += 3) {
             assert(state.types[i] == CLAP_EVENT_PARAM_GESTURE_BEGIN);
             assert(state.types[i + 1] == CLAP_EVENT_PARAM_VALUE);

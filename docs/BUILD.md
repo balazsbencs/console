@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.9.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.10.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -313,6 +313,9 @@ The Master row adds input and output gain and width, Cut, Tone, EQ and Clip.
 The native editor and host parameter editor offer separate Soft/Hard cut
 slopes, Tilt/Mid mode and the Mid band's frequency and Q. In the native editor,
 select Mid to reveal its frequency and Q. Clip defaults on in new instances.
+Varispeed offers Off, half, quarter and eighth speed with a mix and a note
+division for beat-grid resync. It slows the input before Distort and reads the
+DAW transport for resync during playback.
 
 Oversampling defaults to Off. When On, it runs at 4× at 44.1/48 kHz and
 2× at 88.2/96 kHz. Distort and Clip each contribute six and four host samples
@@ -322,7 +325,8 @@ effect when the host reactivates the plugin. Dry mix and Focus remainder
 include the Distort delay. Clip bypass includes the Clip delay, and global
 Bypass includes both delays. Both bypass switches preserve reported latency.
 
-State format `RSV2` v5 saves parameter IDs 7000–7025. Sessions saved
+State format `RSV2` v6 saves parameter IDs 7000–7028. Versions 1–5 load
+with Varispeed off. Sessions saved
 with 0.1.0 load with Tube Pair and Flux at zero. Sessions from either
 earlier release load with Overload at zero. Versions 1–3 load with oversampling
 off. Versions 1–4 load with neutral master settings and Clip off. Enabling

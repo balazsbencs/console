@@ -4,7 +4,7 @@ The original has a master signal path before and after the movable FX rack.
 The map comes from the shipped Lua routing and parameter declarations and the
 macOS x86-64 binary. Distort is the only rack section wired into Color Rack
 today. The CLAP also implements master input and output gain and width, Cut,
-Tilt, Mid and Clip, alongside Magnitude, bypass and oversampling.
+Tilt, Mid, Clip and Varispeed, alongside Magnitude, bypass and oversampling.
 
 ## Master signal path
 
@@ -133,6 +133,17 @@ state during bypass remains open.
 - Shipped resources `RC20v2_BlockSystemConfig.lua` define signal routing,
   `RC20v2_Config.lua` defines control mappings, `RC20v2_LatencyConfig.lua`
   defines latency accounting, and `RC20v2_GUIBoot.lua` defines loudness match.
-- Varispeed, Compress and its brickwall stages, Tone's convolution modes,
-  Match Loudness, and Echo routing remain pending. The Varispeed, compressor,
-  and maximizer process entries are `0x5af6d0`, `0x4ecce0`, and `0x533d20`.
+- Varispeed runs before Distort. The recovered preparation at `0x5af130`
+  sizes a stereo history for eight seconds. Processing at `0x5af6d0`
+  chooses whole-octave targets under Magnitude, slews the tape speed, and
+  reads the delay with linear interpolation below one sample and four-point
+  cubic interpolation farther back. Its beat-grid and return-to-Off fades
+  blend the delayed head into the live signal. REA evidence is
+  `ev_d980a6384a0a955f4ead7987760186c79db5fd231792f60f3eff26d8bc34d7f2`.
+  The isolated native comparison passed bit-exact for all three active
+  speeds across seven rates, including speed and mix changes (1,236,480
+  samples) and a straight 120 BPM sixteenth-note grid (1,935,360 samples).
+  Full-original host seek and tempo-ramp behavior still needs comparison.
+- Compress and its brickwall stages, Tone's convolution modes, Match
+  Loudness, and Echo routing remain pending. The compressor and maximizer
+  process entries are `0x4ecce0` and `0x533d20`.

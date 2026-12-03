@@ -415,6 +415,13 @@ static NSImage *load_rack_art(void)
     _midQ = [self dial:MASTER_MID_Q title:@"Mid Q"
         rect:NSMakeRect(157 + 6 * masterWidth, 764, masterWidth - 8, 41)
         accent:masterAccent ivory:NO horizontal:YES];
+    [self menuFor:VARISPEED_RATE title:@"Varispeed Rate"
+        rect:NSMakeRect(157 + 2 * masterWidth, 721, masterWidth - 8, 21)];
+    [self menuFor:VARISPEED_RESYNC title:@"Varispeed Resync"
+        rect:NSMakeRect(157 + 2 * masterWidth, 743, masterWidth - 8, 21)];
+    [self dial:VARISPEED_MIX title:@"Varispeed Mix"
+        rect:NSMakeRect(157 + 2 * masterWidth, 767, masterWidth - 8, 41)
+        accent:masterAccent ivory:NO horizontal:YES];
     [self menuFor:MASTER_LOW_HARD title:@"Low Cut Slope"
         rect:NSMakeRect(157 + 4 * masterWidth, 743, masterWidth - 8, 20)];
     [self menuFor:MASTER_HIGH_HARD title:@"High Cut Slope"
@@ -517,7 +524,7 @@ static NSImage *load_rack_art(void)
     const CGFloat width = (rack_width - 167) / labels.count;
     const BOOL master = [title isEqualToString:@"MASTER"];
     for (NSUInteger i = 0; i < labels.count; ++i) {
-        if (master && i != 2 && i != 7)
+        if (master && i != 7)
             continue;
         const CGFloat center = 153 + (i + 0.5) * width;
         dial_face(NSMakePoint(center, y + 38), 16, 0, color(0x956366), NO, YES);

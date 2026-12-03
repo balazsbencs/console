@@ -43,7 +43,7 @@ static const clap_event_header_t *CLAP_ABI event_at(const clap_input_events_t *e
 }
 
 typedef struct {
-    uint8_t bytes[220];
+    uint8_t bytes[244];
     size_t size, offset;
 } state_buffer;
 
@@ -101,8 +101,14 @@ static void check_host_partitions(const clap_plugin_t *plugin, const clap_plugin
             float *out[] = {output[0] + offset, output[1] + offset};
             clap_audio_buffer_t input = {.data32 = in, .channel_count = 2};
             clap_audio_buffer_t sink = {.data32 = out, .channel_count = 2};
+            const clap_event_transport_t transport = {
+                .flags = CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE | CLAP_TRANSPORT_IS_PLAYING,
+                .song_pos_beats = (clap_beattime)llround((.25 + (offset - 126.75) * 2 / rate) * CLAP_BEATTIME_FACTOR),
+                .tempo = 120,
+            };
             const clap_process_t process = {
                 .steady_time = offset, .frames_count = n, .audio_inputs = &input, .audio_outputs = &sink,
+                .transport = &transport,
                 .audio_inputs_count = 1, .audio_outputs_count = 1, .in_events = automation_due ? &events : NULL,
             };
             assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
@@ -134,7 +140,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.9.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.10.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",
@@ -267,6 +273,15 @@ int main(int argc, char **argv) {
     assert(params->get_value(plugin, 7008, &value) && value == 8);
     assert(params->get_value(plugin, 7009, &value) && fabs(value - .55) < 1e-7);
     assert(params->get_value(plugin, 7010, &value) && fabs(value - .8) < 1e-7);
+
+    saved.bytes[4] = 5;
+    saved.bytes[8] = 26;
+    saved.size = 12 + 26 * 8;
+    saved.offset = 0;
+    assert(state->load(plugin, &reader));
+    assert(params->get_value(plugin, 7026, &value) && value == 0);
+    assert(params->get_value(plugin, 7027, &value) && value == 3);
+    assert(params->get_value(plugin, 7028, &value) && value == 1);
 
     saved.bytes[4] = 4;
     saved.bytes[8] = 12;
@@ -404,6 +419,19 @@ int main(int argc, char **argv) {
     changes[2].value = .7;
     params->flush(plugin, &events, NULL);
 
+    changes[0].param_id = 7026;
+    changes[0].value = 2;
+    changes[1].param_id = 7027;
+    changes[1].value = 0;
+    changes[2].param_id = 7028;
+    changes[2].value = .75;
+    params->flush(plugin, &events, NULL);
+    saved = (state_buffer){0};
+    assert(state->save(plugin, &writer) && state->load(plugin, &reader));
+    assert(params->get_value(plugin, 7026, &value) && value == 2);
+    assert(params->get_value(plugin, 7027, &value) && value == 0);
+    assert(params->get_value(plugin, 7028, &value) && value == .75);
+
     changes[0].param_id = 7003;
     changes[0].value = 0;
     changes[1].param_id = 7008;
@@ -431,6 +459,8 @@ int main(int argc, char **argv) {
 
     changes[0].param_id = 7016;
     changes[0].value = 0;
+    changes[1].param_id = 7026;
+    changes[1].value = 0;
     params->flush(plugin, &events, NULL);
     changes[0].param_id = 7002;
     changes[0].value = 0;

@@ -6,6 +6,7 @@
 #include "master_clip.h"
 #include "master_eq.h"
 #include "stereo_width.h"
+#include "varispeed.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -34,6 +35,7 @@ static const parameter parameters[PARAM_COUNT] = {
     {"Tone", -1, 1, 0}, {"Tone Mode", 0, 1, 0},
     {"Mid Frequency", 20, 20000, 809.3381f}, {"Mid Q", .1f, 10, .25118864f},
     {"Clip", 0, 1, 1},
+    {"Varispeed Rate", 0, 3, 0}, {"Varispeed Resync", 0, 5, 3}, {"Varispeed Mix", 0, 1, 1},
 };
 static const char *const character_names[] = {
     "Tube Pair", "Iron", "Crunch", "Heavy", "Zap", "Air Pressure", "Classic Pre", "Porta", "Tape",
@@ -43,17 +45,19 @@ static const rs_dist_v2_type character_ids[] = {
     RS_DIST_V2_HEAVY, RS_DIST_V2_ZAP, RS_DIST_V2_AIR_PRESSURE,
     RS_DIST_V2_CLASSIC_PRE, RS_DIST_V2_PORTA, RS_DIST_V2_TAPE,
 };
-enum { V1_PARAM_COUNT = 8, V2_PARAM_COUNT = 10, V3_PARAM_COUNT = 11, V4_PARAM_COUNT = 12 };
+enum { V1_PARAM_COUNT = 8, V2_PARAM_COUNT = 10, V3_PARAM_COUNT = 11, V4_PARAM_COUNT = 12, V5_PARAM_COUNT = 26 };
 static const char *const filter_names[] = {"Focus", "Cut"};
 static const char *const on_off_names[] = {"Off", "On"};
 static const char *const slope_names[] = {"Soft", "Hard"};
+static const char *const speed_names[] = {"Off", "1/2x", "1/4x", "1/8x"};
+static const char *const resync_names[] = {"1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars"};
 static const char *const tone_modes[] = {"Tilt", "Mid"};
 static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
     CLAP_PLUGIN_FEATURE_DISTORTION, CLAP_PLUGIN_FEATURE_STEREO, NULL};
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.9.0",
+    .manual_url = "", .support_url = "", .version = "0.10.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
@@ -70,6 +74,7 @@ typedef struct {
     rs_stereo_width input_width, output_width;
     rs_master_eq master_eq;
     rs_master_clip master_clip;
+    rs_varispeed varispeed;
     rs_dist_delay bypass_delay;
     bool active, processing;
     bool oversampling;
@@ -96,7 +101,7 @@ static float value_at(const instance *s, unsigned index) {
 static bool stepped(unsigned i) {
     return i == ENABLE || i == BYPASS || i == CUT || i == CHARACTER || i == OVERSAMPLING ||
         i == MASTER_EQ || i == MASTER_LOW_HARD || i == MASTER_HIGH_HARD || i == MASTER_TONE_MODE ||
-        i == MASTER_CLIP;
+        i == MASTER_CLIP || i == VARISPEED_RATE || i == VARISPEED_RESYNC;
 }
 static bool valid_value(unsigned i, double value) {
     return i < PARAM_COUNT && isfinite(value) && value >= parameters[i].low && value <= parameters[i].high
@@ -232,6 +237,7 @@ static void CLAP_ABI destroy(const clap_plugin_t *plugin) {
     rs_distort_gui.destroy(plugin);
 #endif
     rs_dist_v2_tube_destroy(s->dsp);
+    free(s->varispeed.history);
     free(s);
 }
 static unsigned total_latency(const instance *s) {
@@ -241,6 +247,8 @@ static bool CLAP_ABI activate(const clap_plugin_t *plugin, double rate, uint32_t
     instance *s = self(plugin);
     if (s->active || !isfinite(rate) || rate < 1000 || rate > 1536000 ||
         min_frames < 1 || min_frames > max_frames || max_frames > INT32_MAX) return false;
+    if (!rs_varispeed_prepare(&s->varispeed, (float)rate))
+        return false;
     apply_values(s); apply_dsp_values(s);
     const unsigned previous_latency = total_latency(s);
     s->oversampling = s->applied[OVERSAMPLING] != 0;
@@ -275,6 +283,7 @@ static void CLAP_ABI reset(const clap_plugin_t *plugin) {
     rs_stereo_width_reset(&s->output_width);
     rs_master_eq_reset(&s->master_eq);
     rs_master_clip_reset(&s->master_clip);
+    rs_varispeed_reset(&s->varispeed);
     s->bypass_delay = (rs_dist_delay){0};
 }
 static void accept_event(instance *s, const clap_event_header_t *header) {
@@ -297,6 +306,9 @@ static void accept_event(instance *s, const clap_event_header_t *header) {
 static void process_wet(instance *s, float *left, float *right, size_t count) {
     rs_gain_process(&s->input_gain, left, right, count);
     rs_stereo_width_process(&s->input_width, left, right, count);
+    const float *v = s->applied;
+    rs_varispeed_process(&s->varispeed, (unsigned)v[VARISPEED_RATE], v[MAGNITUDE],
+                         v[VARISPEED_MIX], ldexp(.25, (int)v[VARISPEED_RESYNC]), left, right, count);
     rs_dist_v2_tube_process(s->dsp, left, right, count);
     rs_master_eq_process(&s->master_eq, left, right, count);
     rs_stereo_width_process(&s->output_width, left, right, count);
@@ -331,6 +343,24 @@ static void process_range(instance *s, const clap_process_t *p, uint32_t first, 
         offset += count;
     }
 }
+static void update_transport(rs_varispeed *state, const clap_event_transport_t *transport) {
+    const uint32_t required = CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE |
+                              CLAP_TRANSPORT_IS_PLAYING;
+    const bool playing = transport && (transport->flags & required) == required &&
+                         isfinite(transport->tempo) && transport->tempo > 0;
+    if (!playing) {
+        state->playing = false;
+        return;
+    }
+    const double beat = (double)transport->song_pos_beats / CLAP_BEATTIME_FACTOR;
+    if (!state->playing || fabs(beat - state->beat) > .001)
+        state->last_grid = -INFINITY;
+    state->beat = beat;
+    state->tempo = transport->tempo;
+    state->tempo_inc = isfinite(transport->tempo_inc) ? transport->tempo_inc : 0;
+    state->playing = true;
+}
+
 static clap_process_status CLAP_ABI process(const clap_plugin_t *plugin, const clap_process_t *p) {
     instance *s = self(plugin);
     if (!s->processing || !p || p->frames_count > s->max_frames || p->audio_inputs_count != 1 ||
@@ -349,6 +379,7 @@ static clap_process_status CLAP_ABI process(const clap_plugin_t *plugin, const c
     emit_editor_events(s, p->out_events);
 #endif
     apply_values(s);
+    update_transport(&s->varispeed, p->transport);
     uint32_t cursor = 0, count = p->in_events ? p->in_events->size(p->in_events) : 0;
     for (uint32_t i = 0; i < count; ++i) {
         const clap_event_header_t *e = p->in_events->get(p->in_events, i);
@@ -356,7 +387,11 @@ static clap_process_status CLAP_ABI process(const clap_plugin_t *plugin, const c
         if (e->time > cursor) {
             apply_values(s); process_range(s, p, cursor, e->time); cursor = e->time;
         }
-        accept_event(s, e);
+        if (e->space_id == CLAP_CORE_EVENT_SPACE_ID && e->type == CLAP_EVENT_TRANSPORT &&
+            e->size >= sizeof(clap_event_transport_t))
+            update_transport(&s->varispeed, (const clap_event_transport_t *)e);
+        else
+            accept_event(s, e);
     }
     apply_values(s);
     process_range(s, p, cursor, p->frames_count);
@@ -384,7 +419,8 @@ static bool CLAP_ABI param_info(const clap_plugin_t *p, uint32_t index, clap_par
     info->flags = index == OVERSAMPLING ? 0 : CLAP_PARAM_IS_AUTOMATABLE;
     if (stepped(index)) info->flags |= CLAP_PARAM_IS_STEPPED;
     if (index == CUT || index == CHARACTER || index == OVERSAMPLING ||
-        index == MASTER_LOW_HARD || index == MASTER_HIGH_HARD || index == MASTER_TONE_MODE)
+        index == MASTER_LOW_HARD || index == MASTER_HIGH_HARD || index == MASTER_TONE_MODE ||
+        index == VARISPEED_RATE || index == VARISPEED_RESYNC)
         info->flags |= CLAP_PARAM_IS_ENUM;
     if (index == BYPASS) info->flags |= CLAP_PARAM_IS_BYPASS;
     info->min_value = parameters[index].low; info->max_value = parameters[index].high;
@@ -404,6 +440,8 @@ static const char *const *param_options(unsigned index) {
     if (index == OVERSAMPLING || index == MASTER_EQ || index == MASTER_CLIP) return on_off_names;
     if (index == MASTER_LOW_HARD || index == MASTER_HIGH_HARD) return slope_names;
     if (index == MASTER_TONE_MODE) return tone_modes;
+    if (index == VARISPEED_RATE) return speed_names;
+    if (index == VARISPEED_RESYNC) return resync_names;
     return NULL;
 }
 static bool CLAP_ABI param_text(const clap_plugin_t *p, clap_id id, double value, char *text, uint32_t capacity) {
@@ -454,7 +492,7 @@ static uint32_t decode32(const unsigned char *in) {
 enum { STATE_SIZE = 12 + PARAM_COUNT * 8 };
 static bool CLAP_ABI save_state(const clap_plugin_t *p, const clap_ostream_t *stream) {
     unsigned char data[STATE_SIZE]; memcpy(data, "RSV2", 4);
-    encode32(data + 4, 5); encode32(data + 8, PARAM_COUNT);
+    encode32(data + 4, 6); encode32(data + 8, PARAM_COUNT);
     for (unsigned i = 0; i < PARAM_COUNT; ++i) {
         encode32(data + 12 + i * 8, 7000 + i);
         encode32(data + 16 + i * 8, float_bits(value_at(self(p), i)));
@@ -480,7 +518,8 @@ static bool CLAP_ABI load_state(const clap_plugin_t *p, const clap_istream_t *st
           (version == 2 && count == V2_PARAM_COUNT) ||
           (version == 3 && count == V3_PARAM_COUNT) ||
           (version == 4 && count == V4_PARAM_COUNT) ||
-          (version == 5 && count == PARAM_COUNT))) return false;
+          (version == 5 && count == V5_PARAM_COUNT) ||
+          (version == 6 && count == PARAM_COUNT))) return false;
     size_t size = 12 + count * 8;
     while (offset < size) {
         int64_t n = stream->read(stream, data + offset, size - offset);
