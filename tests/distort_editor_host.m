@@ -256,6 +256,16 @@ int main(int argc, char **argv)
         params->flush(plugin, NULL, &output);
         check_value(params, plugin, 7053, 1);
         check_value(params, plugin, 7054, 1);
+        NSView *spaceAmount = labelled(editor, @"Space Amount");
+        NSView *echoSpace = labelled(editor, @"Echo Space");
+        assert(spaceAmount && echoSpace && labelled(editor, @"Space Low Cut"));
+        [spaceAmount setAccessibilityValue:@.35];
+        [echoSpace setAccessibilityValue:@.25];
+        [(NSButton *)labelled(editor, @"Space On") performClick:nil];
+        check_value(params, plugin, 7055, 1);
+        check_value(params, plugin, 7056, .35);
+        check_value(params, plugin, 7062, .25);
+
         plugin->stop_processing(plugin);
         plugin->deactivate(plugin);
 
