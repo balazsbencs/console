@@ -20,6 +20,8 @@ typedef struct {
 } rs_echo_grain;
 
 typedef struct {
+    void (*process_return)(void *context, float *left, float *right);
+    void *return_context;
     float *line;
     size_t capacity, head, filled;
     float rate, cut[2][2], smooth_peak[2], delay[2];

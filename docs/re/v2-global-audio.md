@@ -166,8 +166,7 @@ state during bypass remains open.
   independent loop Distort shares the character controls and compensates
   its latency in the delay read. The recovered feedback block is identified
   by RTTI at `0x1803d00`. Exact native delay interpolation and dynamics still
-  need parity tests. Copies of the other rack effects remain outside this
-  routing implementation.
+  need parity tests. The Space copy is integrated after the feedback loop.
 
 ## Echo Throw and Clear
 

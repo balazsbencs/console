@@ -47,7 +47,7 @@ static const clap_event_header_t *CLAP_ABI event_at(const clap_input_events_t *e
 }
 
 typedef struct {
-    uint8_t bytes[428];
+    uint8_t bytes[492];
     size_t size, offset;
 } state_buffer;
 
@@ -383,6 +383,50 @@ static void check_echo_partitions(const clap_plugin_t *plugin) {
     }
 }
 
+static void check_rack_space(const clap_plugin_t *plugin) {
+    set_parameter(plugin, 7025, 0);
+    set_parameter(plugin, 7031, 1);
+    set_parameter(plugin, 7032, 0);
+    set_parameter(plugin, 7033, .004);
+    set_parameter(plugin, 7035, 0);
+    set_parameter(plugin, 7036, 1);
+    set_parameter(plugin, 7050, 0);
+    set_parameter(plugin, 7051, 0);
+    set_parameter(plugin, 7056, 1);
+    assert(plugin->activate(plugin, 48000, 1, FRAMES));
+    assert(plugin->start_processing(plugin));
+    for (unsigned mode = 0; mode < 3; ++mode) {
+        set_parameter(plugin, 7030, mode == 1 ? 0 : 1);
+        set_parameter(plugin, 7055, mode == 1 ? 1 : 0);
+        set_parameter(plugin, 7062, mode == 2 ? 1 : 0);
+        plugin->reset(plugin);
+        double tail = 0;
+        for (unsigned block = 0; block < 64; ++block) {
+            float left[FRAMES] = {0}, right[FRAMES] = {0};
+            if (!block)
+                left[0] = .5f;
+            float *channels[] = {left, right};
+            clap_audio_buffer_t stereo = {.data32 = channels, .channel_count = 2};
+            const clap_process_t process = {
+                .frames_count = FRAMES, .audio_inputs = &stereo, .audio_outputs = &stereo,
+                .audio_inputs_count = 1, .audio_outputs_count = 1,
+            };
+            assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+            if (mode == 0 && !block)
+                assert(fabsf(left[192] - .5f) < 1e-5f);
+            if (mode == 2 && !block)
+                for (unsigned i = 0; i < 192; ++i)
+                    assert(left[i] == 0 && right[i] == 0);
+            if (block > 1)
+                for (unsigned i = 0; i < FRAMES; ++i)
+                    tail += fabsf(left[i]) + fabsf(right[i]);
+        }
+        assert(mode == 0 ? tail == 0 : tail > .001);
+    }
+    plugin->stop_processing(plugin);
+    plugin->deactivate(plugin);
+}
+
 static void check_host_match(const clap_plugin_t *plugin) {
     const clap_plugin_params_t *params = plugin->get_extension(plugin, CLAP_EXT_PARAMS);
     set_parameter(plugin, 7030, 0);
@@ -417,7 +461,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.14.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.15.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",
@@ -547,6 +591,7 @@ int main(int argc, char **argv) {
     clap_istream_t reader = {.ctx = &saved, .read = read_state};
     set_parameter(plugin, 7052, -12);
     set_parameter(plugin, 7054, 1);
+    set_parameter(plugin, 7056, .75);
     assert(state->save(plugin, &writer) && saved.size == sizeof(saved.bytes));
     set_parameter(plugin, 7052, 0);
     set_parameter(plugin, 7054, 0);
@@ -557,6 +602,14 @@ int main(int argc, char **argv) {
 
     assert(params->get_value(plugin, 7052, &value) && value == -12);
     assert(params->get_value(plugin, 7054, &value) && value == 1);
+    assert(params->get_value(plugin, 7056, &value) && value == .75);
+    saved.bytes[4] = 8;
+    saved.bytes[8] = 52;
+    saved.size = 12 + 52 * 8;
+    saved.offset = 0;
+    assert(state->load(plugin, &reader));
+    assert(params->get_value(plugin, 7056, &value) && value == 0);
+    assert(params->get_value(plugin, 7052, &value) && value == -12);
     saved.bytes[4] = 7;
     saved.bytes[8] = 47;
     saved.size = 12 + 47 * 8;
@@ -801,6 +854,7 @@ int main(int argc, char **argv) {
     check_native_grain_fixture();
     check_echo(echo);
     check_echo_partitions(echo);
+    check_rack_space(echo);
     check_host_match(echo);
     echo->destroy(echo);
     entry->deinit();

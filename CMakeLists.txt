@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(retro_study VERSION 0.14.0 LANGUAGES C)
+project(retro_study VERSION 0.15.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -53,6 +53,7 @@ retro_configure_clap(retro_drive RetroStudyDriveCores local.retro-study.drive-co
 
 add_library(retro_distort MODULE
   src/clap/distort_plugin.c src/dsp/dist_v2.c src/dsp/dist_v2_tube.c
+  src/dsp/space.c src/dsp/space_prepare.c src/dsp/space_macro.c
   ${retro_distort_dsp_sources}
   src/dsp/curves.c src/dsp/relations.c src/dsp/noise_follow_filter.c src/dsp/noise_tone_coeff.c src/dsp/noise_comp.c
   src/dsp/classic_chain.c src/dsp/dist_chain.c src/dsp/noisegen.c src/dsp/gain.c
@@ -72,7 +73,7 @@ if(RETRO_REFERENCE_SOUNDS)
     target_compile_definitions(${target} PRIVATE RS_REFERENCE_TONE)
   endforeach()
 endif()
-set_target_properties(retro_distort PROPERTIES RETRO_CLAP_VERSION 0.14.0)
+set_target_properties(retro_distort PROPERTIES RETRO_CLAP_VERSION 0.15.0)
 retro_configure_clap(retro_distort RetroStudyDistort local.retro-study.distort)
 if(APPLE)
   enable_language(OBJC)

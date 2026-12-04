@@ -319,6 +319,8 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
             else
                 echo_r += (1 - state->grain_mix) * (wide - delayed(state, 1, tap[1] + 1));
         }
+        if (state->process_return)
+            state->process_return(state->return_context, &echo_l, &echo_r);
         rs_noise_comp_process(&state->duck, &echo_l, &echo_r, &input_l, &input_r, 1);
         const float level = wet_gain * (active_throw && !state->throw_only ? 1.6f : 1) +
                             .5011872f * state->throw_return;

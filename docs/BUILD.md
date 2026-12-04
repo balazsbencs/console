@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.14.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.15.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -342,7 +342,15 @@ effect when the host reactivates the plugin. Dry mix and Focus remainder
 include the Distort delay. Clip bypass includes the Clip delay, and global
 Bypass includes both delays. Both bypass switches preserve reported latency.
 
-State format `RSV2` v8 saves parameter IDs 7000–7046 and 7050–7054.
+Space runs the recovered classic resonator after Distort. The editor and
+automation expose Enable, Amount, Decay, Predelay, filters and Flux. Echo
+Space uses an independent resonator after the delay feedback loop and
+shares the main Space settings with its own Amount. Predelay ranges from
+0 to 100 ms in the classic kernel. The v2 convolution types, Stretch, Pan,
+Width and Duck remain open.
+
+State format `RSV2` v9 saves parameter IDs 7000–7046 and 7050–7062.
+Versions 1–8 load with both Space amounts at zero.
 Versions 1–7 load with Echo Flux and Grains neutral. Versions 1–6 load
 with neutral Compress and Echo off. Versions 1–5 load
 with Varispeed off. Sessions saved

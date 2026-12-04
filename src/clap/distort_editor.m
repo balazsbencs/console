@@ -59,7 +59,7 @@ static BOOL frequency_parameter(unsigned parameter)
 {
     return parameter == LOW_HZ || parameter == HIGH_HZ || parameter == MASTER_LOW ||
            parameter == MASTER_HIGH || parameter == MASTER_MID_HZ ||
-           parameter == ECHO_LOW || parameter == ECHO_HIGH;
+           parameter == ECHO_LOW || parameter == ECHO_HIGH || parameter == SPACE_LOW || parameter == SPACE_HIGH;
 }
 
 static NSString *format_parameter(unsigned parameter, double value)
@@ -72,6 +72,8 @@ static NSString *format_parameter(unsigned parameter, double value)
         return [NSString stringWithFormat:@"%.3g", value];
     if (parameter == ECHO_PITCH)
         return [NSString stringWithFormat:@"%+.1f st", value];
+    if (parameter == SPACE_PREDELAY)
+        return [NSString stringWithFormat:@"%.0f ms", value];
     if (parameter == ECHO_SCRUB)
         return [NSString stringWithFormat:@"%+.0f ms", value * 1000];
     if (parameter == MASTER_MID_Q)
@@ -467,6 +469,14 @@ static NSImage *load_rack_art(void)
     [self dial:FLUX title:@"Flux" rect:NSMakeRect(x + 48, 434, 84, 92) accent:gold ivory:NO horizontal:NO];
     [self dial:LOW_HZ title:@"Low" rect:NSMakeRect(x + 13, 535, 70, 42) accent:gold ivory:NO horizontal:YES];
     [self dial:HIGH_HZ title:@"High" rect:NSMakeRect(x + 97, 535, 70, 42) accent:gold ivory:NO horizontal:YES];
+    const CGFloat spaceX = first_column + column_pitch * 4;
+    NSColor *green = color(paint[4]);
+    [self dial:SPACE_AMOUNT title:@"Space Amount" rect:NSMakeRect(spaceX + 43, 61, 94, 112) accent:green ivory:YES horizontal:NO];
+    [self dial:SPACE_DECAY title:@"Decay" rect:NSMakeRect(spaceX + 5, 347, 83, 92) accent:green ivory:NO horizontal:NO];
+    [self dial:SPACE_PREDELAY title:@"Predelay" rect:NSMakeRect(spaceX + 92, 347, 83, 92) accent:green ivory:NO horizontal:NO];
+    [self dial:SPACE_FLUX title:@"Space Flux" rect:NSMakeRect(spaceX + 48, 434, 84, 92) accent:green ivory:NO horizontal:NO];
+    [self dial:SPACE_LOW title:@"Low Cut" rect:NSMakeRect(spaceX + 13, 535, 70, 42) accent:green ivory:NO horizontal:YES];
+    [self dial:SPACE_HIGH title:@"High Cut" rect:NSMakeRect(spaceX + 97, 535, 70, 42) accent:green ivory:NO horizontal:YES];
     [self dial:MAGNITUDE title:@"MAGNITUDE" rect:NSMakeRect(816, 8, 267, 41)
           accent:color(0xb76255) ivory:YES horizontal:YES];
     const CGFloat masterWidth = (rack_width - 167) / master_labels().count;
@@ -514,10 +524,10 @@ static NSImage *load_rack_art(void)
     [self addSubview:_match];
     const unsigned echoControls[] = {
         ECHO_AMOUNT, ECHO_FEEDBACK, ECHO_TIME_L, ECHO_TIME_R, ECHO_WIDTH, ECHO_PING, ECHO_FLUX, ECHO_GRAINS,
-        ECHO_DUCK, ECHO_SMOOTH, ECHO_LOW, ECHO_HIGH, ECHO_DISTORT, ECHO_SCRUB, ECHO_PITCH,
+        ECHO_DUCK, ECHO_SMOOTH, ECHO_LOW, ECHO_HIGH, ECHO_DISTORT, ECHO_SCRUB, ECHO_PITCH, ECHO_SPACE,
     };
     NSArray<NSString *> *echoLabels = @[@"Echo Amount", @"Feedback", @"Time L", @"Time R", @"Echo Width", @"Ping Pong", @"Echo Flux", @"Grains",
-        @"Duck", @"Smooth", @"Echo Low Cut", @"Echo High Cut", @"Loop Distort", @"Scrub", @"Pitch"];
+        @"Duck", @"Smooth", @"Echo Low Cut", @"Echo High Cut", @"Loop Distort", @"Scrub", @"Pitch", @"Echo Space"];
     const CGFloat echoSwitchWidth = 136;
     const CGFloat echoWidth = (rack_width - 167 - echoSwitchWidth) / 8.0;
     for (unsigned i = 0; i < sizeof(echoControls) / sizeof(*echoControls); ++i) {
@@ -544,6 +554,7 @@ static NSImage *load_rack_art(void)
         [self switchFor:ECHO_SYNC_R title:@"Sync R" rect:NSMakeRect(echoButtonX + echoButtonW, 620, echoButtonW, 22)],
         [self switchFor:ECHO_LINK title:@"Link" rect:NSMakeRect(echoButtonX, 649, echoButtonW, 22)],
         [self switchFor:ECHO_SOLO title:@"Solo" rect:NSMakeRect(echoButtonX + echoButtonW, 649, echoButtonW, 22)],
+        [self switchFor:SPACE_ENABLE title:@"Space On" rect:NSMakeRect(spaceX + 100, 184, 75, 23)],
         [self switchFor:ECHO_REVERSE title:@"Rev" rect:NSMakeRect(echoButtonX, 678, echoButtonW, 22)],
         [self switchFor:ECHO_INVERT title:@"Inv" rect:NSMakeRect(echoButtonX + echoButtonW, 678, echoButtonW, 22)],
         [self switchFor:MASTER_CLIP title:@"Clip" rect:NSMakeRect(164 + 8 * masterWidth, 742, masterWidth - 22, 23)],
@@ -666,7 +677,7 @@ static NSImage *load_rack_art(void)
         const CGFloat x = first_column + column * column_pitch;
         plate(NSMakeRect(x, 179, column_width, 430), 6, color(column == 2 ? 0x32281b : 0x292620));
         plate(NSMakeRect(x, 179, column_width, 38), 5, color(shelf[column]));
-        if (column == 2) {
+        if (column == 2 || column == 4) {
             caption(sections[column], NSMakeRect(x + 9, 186, 98, 25), 16,
                     NSFontWeightHeavy, color(0x271e10), NSTextAlignmentLeft);
         } else {
@@ -678,7 +689,10 @@ static NSImage *load_rack_art(void)
         }
         plate(NSMakeRect(x + 1, 219, column_width - 2, 82), 0, color(shelf[column]));
         [self drawArtwork:column into:NSMakeRect(x + 1, 219, column_width - 2, 82)];
-        if (column != 2)
+        if (column == 4)
+            caption(@"Classic Resonator", NSMakeRect(x + 8, 318, column_width - 16, 20), 11,
+                    NSFontWeightSemibold, color(0xddcfac), NSTextAlignmentCenter);
+        else if (column != 2)
             [self drawDormantColumn:column at:x];
         else
             plate(NSMakeRect(x + 10, 528, column_width - 20, 1), 0, color(0x77633f));
