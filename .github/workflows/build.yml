@@ -53,7 +53,7 @@ jobs:
               RetroStudyNoiseDucking) bundle_id=local.retro-study.noise-duck; version=0.4.0 ;;
               RetroStudySpace) bundle_id=local.retro-study.space; version=0.2.0 ;;
               RetroStudyDistort)
-                bundle_id=local.retro-study.distort; version=0.26.1
+                bundle_id=local.retro-study.distort; version=0.26.2
                 test -s "${bundle}/Contents/Resources/color-rack-art.png"
                 ;;
               RetroStudyDriveCores) bundle_id=local.retro-study.drive-cores; version=0.5.0 ;;

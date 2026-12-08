@@ -1,0 +1,8 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "frames": 36864,
+  "max_absolute_error": 0,
+  "history_state": "Phase, write position and all 32 ring values identical after every sample",
+  "scope": "Rate-history write plus quantization and interpolation, with changing advance and controls",
+  "limits": "Excludes rate target calculation, focus and output filters, preamp and full plugin lifecycle"
+}

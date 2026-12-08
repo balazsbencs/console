@@ -196,6 +196,21 @@ float retro_digital_preamp_sample(retro_digital_preamp *s, unsigned channel, flo
     return s->previous[channel];
 }
 
+static void rate_history(retro_digital_channel *c, float input, float advance,
+                          float feedback_gain, float feedback) {
+    c->phase = c->phase + advance;
+    unsigned count = (unsigned)c->phase;
+    if (count) {
+        float target = feedback_gain * input + 1.0f;
+        for (unsigned i = 0; i < count; ++i) {
+            unsigned index = (c->position + i + 1) & 31;
+            c->ring[index] = (c->ring[index] - target) * feedback + target;
+        }
+        c->position = (c->position + count) & 31;
+        c->phase = c->phase - (float)count;
+    }
+}
+
 static float process_channel(retro_digital *dsp, retro_digital_channel *c, float input, float mix,
                              retro_digital_preamp *preamp, unsigned channel) {
     float boosted = input * dsp->gain_state;
@@ -212,17 +227,7 @@ static float process_channel(retro_digital *dsp, retro_digital_channel *c, float
         c->lp2_output = band;
     }
     const float driven = preamp ? retro_digital_preamp_sample(preamp, channel, band) : band;
-    c->phase = c->phase + dsp->advance;
-    unsigned count = (unsigned)c->phase;
-    if (count) {
-        float target = dsp->feedback_gain * driven + 1.0f;
-        for (unsigned i = 0; i < count; ++i) {
-            unsigned index = (c->position + i + 1) & 31;
-            c->ring[index] = (c->ring[index] - target) * dsp->params.feedback + target;
-        }
-        c->position = (c->position + count) & 31;
-        c->phase = c->phase - (float)count;
-    }
+    rate_history(c, driven, dsp->advance, dsp->feedback_gain, dsp->params.feedback);
     float value = quantize_pair(c->ring[c->position], c->ring[(c->position + 31) & 31],
         dsp->levels, dsp->step, dsp->quant_gain, dsp->rounding,
         clamp(c->phase * dsp->blend_scale, 0.0f, 1.0f));

@@ -286,3 +286,26 @@ Sputter's signed rounding range. It does not validate the surrounding rate
 history, filter state, parameter propagation or complete plugin lifecycle.
 The refactor into a shared private helper preserves the standalone kernel's
 arithmetic and parameter contract.
+
+## Digital rate history
+
+`tools/compare_native_digital_history.py` extends the isolated v2 comparison
+from the rate-history update at `0x4d7366` through quantization/interpolation
+at `0x4d76ef`, using the same hash-pinned binary and REA process evidence.
+The local shim supplies input, rate advance, feedback and quantizer controls;
+the native slice retains its own phase, position and 32-sample history.
+The C wrapper includes the actual private `rate_history` and `quantize_pair`
+helpers used by `bitcolor.c` processing. Neither helper changes the kernel's
+arithmetic or public parameter contract.
+
+Across three feedback settings and three starting phases, 36,864 frames
+match bit for bit in output and every history value, position and phase after
+each frame. Advance changes between zero, sub-sample values and the kernel's
+maximum of eight writes per sample; cases exercise both native scalar and
+SIMD loops and ring wraparound. Bit depth, Sputter rounding and interpolation
+scale also change during each trajectory. The checked-in report is
+`digital-history-validation.json`.
+
+The comparison supplies advance directly. It does not establish parity for
+its upstream target calculation, the focus or output filters, preamp coupling,
+model notifications or complete-plugin lifecycle behavior.
