@@ -309,3 +309,26 @@ scale also change during each trajectory. The checked-in report is
 The comparison supplies advance directly. It does not establish parity for
 its upstream target calculation, the focus or output filters, preamp coupling,
 model notifications or complete-plugin lifecycle behavior.
+
+## Digital Focus/Cut and output filter recurrences
+
+`tools/compare_native_digital_filters.py` uses the same hash-pinned v2 binary
+and REA process evidence to compare the Focus/Cut sequence at
+`0x4d70d0`–`0x4d7209` and post-quantizer sequence at
+`0x4d76ec`–`0x4d77a2`. Private shims supply input and coefficients, and
+local return patches isolate the numeric slices. The output-filter slice
+skips the interleaved dry-path arithmetic while retaining its slew/history
+writes and low-pass recurrence. It executes no plugin entry points.
+
+The C wrappers include the actual private `focus_band` and `smooth_output`
+helpers used by processing. Across both modes, four coefficient combinations,
+changing input gain, random input and silence, all six Focus/Cut histories and
+output match bit for bit over 32,768 frames. Across three slew limits and three
+output-filter coefficients, another 36,864 frames match in output and both
+histories, including near-zero thresholds. No arithmetic correction was needed.
+The report is `digital-filter-validation.json`.
+
+Coefficients are supplied to both implementations. These checks do not prove
+coefficient mapping/preparation, rate-target calculation, full graph composition
+or plugin lifecycle parity. The C helper extraction preserves operation order
+and the existing public DSP parameter contract.

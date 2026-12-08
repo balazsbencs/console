@@ -211,8 +211,7 @@ static void rate_history(retro_digital_channel *c, float input, float advance,
     }
 }
 
-static float process_channel(retro_digital *dsp, retro_digital_channel *c, float input, float mix,
-                             retro_digital_preamp *preamp, unsigned channel) {
+static float focus_band(retro_digital *dsp, retro_digital_channel *c, float input) {
     float boosted = input * dsp->gain_state;
     float high = denormal_round(c->hp_output * dsp->hp_pole + (boosted - c->hp_input) * dsp->hp_feed);
     c->hp_input = boosted; c->hp_output = high;
@@ -226,11 +225,10 @@ static float process_channel(retro_digital *dsp, retro_digital_channel *c, float
         band = denormal_round(dsp->lp_pole * c->lp2_output + dsp->lp_feed * band);
         c->lp2_output = band;
     }
-    const float driven = preamp ? retro_digital_preamp_sample(preamp, channel, band) : band;
-    rate_history(c, driven, dsp->advance, dsp->feedback_gain, dsp->params.feedback);
-    float value = quantize_pair(c->ring[c->position], c->ring[(c->position + 31) & 31],
-        dsp->levels, dsp->step, dsp->quant_gain, dsp->rounding,
-        clamp(c->phase * dsp->blend_scale, 0.0f, 1.0f));
+    return band;
+}
+
+static float smooth_output(retro_digital *dsp, retro_digital_channel *c, float value) {
     if (fabsf(value) < 1e-9f) value = 0.0f;
     float delta = value - c->slew;
     float sign = delta < 0 ? -1.0f : 1.0f;
@@ -238,6 +236,18 @@ static float process_channel(retro_digital *dsp, retro_digital_channel *c, float
     if (distance >= 1e-6f) value = c->slew + fminf(distance, dsp->slew_limit) * sign;
     c->slew = value;
     c->filtered = (value - c->filtered) * dsp->output_feed + c->filtered;
+    return c->filtered;
+}
+
+static float process_channel(retro_digital *dsp, retro_digital_channel *c, float input, float mix,
+                             retro_digital_preamp *preamp, unsigned channel) {
+    float band = focus_band(dsp, c, input);
+    const float driven = preamp ? retro_digital_preamp_sample(preamp, channel, band) : band;
+    rate_history(c, driven, dsp->advance, dsp->feedback_gain, dsp->params.feedback);
+    float value = quantize_pair(c->ring[c->position], c->ring[(c->position + 31) & 31],
+        dsp->levels, dsp->step, dsp->quant_gain, dsp->rounding,
+        clamp(c->phase * dsp->blend_scale, 0.0f, 1.0f));
+    (void)smooth_output(dsp, c, value);
     const float makeup = preamp ? preamp->compensation * preamp->out_gain : 1;
     return (((input - band) * dsp->params.focus + c->filtered * makeup) - input) * mix + input;
 }

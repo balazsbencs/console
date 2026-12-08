@@ -1,0 +1,8 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "focus_cut_frames": 32768,
+  "post_filter_frames": 36864,
+  "max_absolute_error": 0,
+  "history_state": "All six focus histories and both post-filter histories identical",
+  "limits": "Supplied coefficients; excludes coefficient mapping, full graph and plugin lifecycle"
+}

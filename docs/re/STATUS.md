@@ -4,7 +4,7 @@ The [RC-20 2.0.1 global audio map](v2-global-audio.md) covers the original
 master routing, sample rate and buffer handling evidence, and Distort CLAP
 host regression coverage.
 
-## Color Rack 0.26.2: Digital Drive and transitions
+## Color Rack 0.26.3: Digital Drive and transitions
 
 The rack now exposes Digital Drive in its editor and automation (ID 7079),
 with independent preamp histories in main Digital and Echo feedback.
@@ -28,8 +28,10 @@ pairs bit for bit, including signed Sputter offsets and int32 overflow.
 See [quantizer validation](digital-quantizer-validation.json). The combined rate-history write, quantization and interpolation also match
 36,864 frames, including phase, write position and all 32 history samples after
 every frame. See [history validation](digital-history-validation.json).
-V2 rate-target calculation, surrounding filters, macro propagation and plugin
-lifecycle parity remain open. The standalone
+Focus/Cut recurrences match 32,768 frames and post-quantizer filtering matches
+36,864 frames, including all histories, with supplied coefficients. See
+[filter validation](digital-filter-validation.json). V2 coefficient and
+rate-target calculation, macro propagation and plugin lifecycle parity remain open. The standalone
 Digital module retains the earlier kernel behavior described below.
 
 ## Digital 0.3.0, Wobble 0.2.0 and Magnetic 0.2.0
