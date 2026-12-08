@@ -8,6 +8,7 @@
 #include "master_echo.h"
 #include "space_macro.h"
 #include "bitcolor.h"
+#include "curves.h"
 #include "digital_flux.h"
 #include "relations.h"
 #include "stereo_width.h"
@@ -79,7 +80,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.23.0",
+    .manual_url = "", .support_url = "", .version = "0.24.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
@@ -95,6 +96,7 @@ typedef struct {
     retro_digital dsp;
     rs_digital_flux flux;
     unsigned remaining;
+    bool initialized;
 } digital_slot;
 
 typedef struct {
@@ -376,6 +378,7 @@ static void process_space(instance *s, space_slot *slot, float amount, bool enab
 static void reset_digital(digital_slot *slot) {
     rs_digital_flux_reset(&slot->flux, 0, 1);
     retro_digital_reset(&slot->dsp);
+    slot->initialized = false;
     slot->remaining = 0;
 }
 
@@ -396,11 +399,19 @@ static void process_digital(instance *s, digital_slot *slot, float amount, bool 
                                     &params.bits, &params.rate);
             params.smooth = v[DIGITAL_SMOOTH];
             params.mix = v[DIGITAL_MIX];
-            params.round_error = -1 + v[DIGITAL_SPUTTER];
+            params.round_error = retro_scale_fit3(v[DIGITAL_SPUTTER], -1, 0, -.75f);
+            if (slot == &s->echo_digital) {
+                const float floor = rs_relation_from_to(v[ECHO_FEEDBACK], .75f, .9f, .2f, 1, .5f);
+                params.round_error = fminf(0, params.round_error + floor);
+            }
             params.low = v[DIGITAL_LOW];
             params.high = v[DIGITAL_HIGH];
             params.focus = 1 - v[DIGITAL_CUT];
             (void)retro_digital_set(&slot->dsp, &params);
+            if (!slot->initialized) {
+                retro_digital_reset(&slot->dsp);
+                slot->initialized = true;
+            }
             slot->remaining = 64;
         }
         const size_t n = count < slot->remaining ? count : slot->remaining;

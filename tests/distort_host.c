@@ -582,14 +582,15 @@ static void check_rack_digital(const clap_plugin_t *plugin) {
     set_parameter(plugin, 7074, .4);
     assert(plugin->activate(plugin, 48000, 1, FRAMES));
     assert(plugin->start_processing(plugin));
-    float reference[2][4096], render[2][4096];
-    for (unsigned pass = 0; pass < 5; ++pass) {
-        set_parameter(plugin, 7068, pass < 2);
-        set_parameter(plugin, 7030, pass >= 3);
+    float reference[2][4096], main_reference[2][4096], render[2][4096];
+    for (unsigned pass = 0; pass < 6; ++pass) {
+        set_parameter(plugin, 7068, pass < 2 || pass == 5);
+        set_parameter(plugin, 7030, pass == 3 || pass == 4);
         set_parameter(plugin, 7031, 1);
         set_parameter(plugin, 7035, 0);
         set_parameter(plugin, 7033, .004);
         set_parameter(plugin, 7078, pass == 4 ? .8 : 0);
+        set_parameter(plugin, 7072, pass == 5 ? 1 : 0);
         plugin->reset(plugin);
         for (unsigned n = 0; n < 4096; ++n) {
             render[0][n] = .3f * sinf(n * .137f);
@@ -607,6 +608,10 @@ static void check_rack_digital(const clap_plugin_t *plugin) {
             assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
             offset += count;
         }
+        if (!pass)
+            memcpy(main_reference, render, sizeof(main_reference));
+        if (pass == 5)
+            assert(memcmp(main_reference, render, sizeof(main_reference)) != 0);
         if (!pass || pass == 3) memcpy(reference, render, sizeof(reference));
         else if (pass == 1) assert(memcmp(reference, render, sizeof(reference)) == 0);
         else assert(memcmp(reference, render, sizeof(reference)) != 0);
@@ -621,6 +626,7 @@ static void check_host_match(const clap_plugin_t *plugin) {
     const clap_plugin_params_t *params = plugin->get_extension(plugin, CLAP_EXT_PARAMS);
     set_parameter(plugin, 7030, 0);
     set_parameter(plugin, 7055, 0);
+    set_parameter(plugin, 7068, 0);
     set_parameter(plugin, 7014, -6);
     assert(plugin->activate(plugin, 48000, 1, FRAMES));
     assert(plugin->start_processing(plugin));
@@ -652,7 +658,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.23.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.24.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",

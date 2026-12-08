@@ -38,7 +38,7 @@ int retro_digital_set(retro_digital *dsp, const retro_digital_params *p) {
         (p->bits < 1 || p->bits > 24 || p->rate < 10 || p->rate > 44100)) ||
         p->low < 20 || p->low > 20000 || p->high < 20 || p->high > 20000 ||
         p->smooth < 0 || p->smooth > 1 || p->mix < 0 || p->mix > 1 ||
-        p->feedback < 0 || p->feedback > 1 || p->round_error < 0 || p->round_error > 1 ||
+        p->feedback < 0 || p->feedback > 1 || p->round_error < (p->normalized ? -1 : 0) || p->round_error > 1 ||
         p->stereo < 0 || p->stereo > 1 || p->aa2 < 0 || p->aa2 > 1 || p->aa3 < 0 || p->aa3 > 1 ||
         (p->focus != 0 && p->focus != 1) || p->mod_rate < 0 || p->mod_rate > 1 || p->mod_depth < 0 || p->mod_depth > 1)
         return 0;

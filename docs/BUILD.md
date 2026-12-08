@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.23.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.24.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -391,7 +391,11 @@ Focus/Cut are available in the rack editor and host automation. Echo Digital
 uses an independent BitColor instance inside the feedback path. The adapter
 ticks the existing Flux composition every 64 frames with explicit study seeds
 0 and 1. Its controls follow the earlier recovered Digital composition.
-The v2 preamp Drive stage and v2 Sputter curves remain open.
+Sputter uses the shipped −1/−0.75/0 curve. The Echo copy adds the
+feedback-dependent floor from 0.2 at 75% feedback to 1 at 90%. Normalized
+BitColor accepts the signed rounding offset. The quantizer remains the
+earlier recovered implementation, and exact v2 quantizer and preamp Drive
+parity remain open.
 
 State format `RSV2` v13 adds IDs 7068–7078. Versions 1–12 load with Digital
 disabled and Echo Digital at zero.

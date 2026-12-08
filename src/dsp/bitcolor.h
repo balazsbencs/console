@@ -4,6 +4,7 @@
 
 /* Recovered cBitColor stereo kernel. Flux generation lives outside this block.
  * normalized=1 interprets bits/rate as the original decreasing control curves.
+ * Normalized mode also accepts signed rounding offsets down to -1.
  * No allocation, locks or plugin-host dependencies in this DSP API. */
 typedef struct {
     float bits, rate, smooth, mix, feedback;
