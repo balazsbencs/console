@@ -51,6 +51,7 @@ static const parameter parameters[PARAM_COUNT] = {
     {"Enable", 0, 1, 0}, {"Amount", 0, 1, 0}, {"Decay", 0, 1, 1},
     {"Predelay", 0, 100, 0}, {"Low Cut", 20, 20000, 20}, {"High Cut", 20, 20000, 20000},
     {"Flux", 0, 1, 0}, {"Space", 0, 1, 0},
+    {"Pan", -1, 1, 0}, {"Width", -1, 1, 1}, {"Duck", 0, 1, 0},
 };
 static const char *const character_names[] = {
     "Tube Pair", "Iron", "Crunch", "Heavy", "Zap", "Air Pressure", "Classic Pre", "Porta", "Tape",
@@ -72,13 +73,15 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.15.0",
+    .manual_url = "", .support_url = "", .version = "0.16.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
 typedef struct {
     retro_space *dsp;
     rs_space_macro macro;
+    rs_noise_comp duck;
+    float pan, width;
     unsigned remaining;
 } space_slot;
 
@@ -303,7 +306,22 @@ static void apply_values(instance *s) {
 static void reset_space(space_slot *slot, int32_t seed) {
     rs_space_macro_reset(&slot->macro, seed);
     retro_space_reset(slot->dsp);
+    rs_noise_comp_reset(&slot->duck);
     slot->remaining = 0;
+}
+
+static void space_wet_stage(void *context, float *left, float *right, float side_l, float side_r) {
+    space_slot *slot = context;
+    const float l = *left, r = *right;
+    if (slot->width != 1) {
+        const float mid = (l + r) * .5f;
+        const float side = (l - r) * .5f * slot->width;
+        *left = mid + side;
+        *right = mid - side;
+    }
+    *left *= 1 - fmaxf(0, slot->pan);
+    *right *= 1 + fminf(0, slot->pan);
+    rs_noise_comp_process(&slot->duck, left, right, &side_l, &side_r, 1);
 }
 
 static void process_space(instance *s, space_slot *slot, float amount, bool enabled,
@@ -316,6 +334,14 @@ static void process_space(instance *s, space_slot *slot, float amount, bool enab
             params.decay = v[SPACE_DECAY];
             params.pre_delay_ms = v[SPACE_PREDELAY];
             params.stereo_mode = 1;
+            params.dual_mono = 1;
+            slot->pan = v[SPACE_PAN];
+            slot->width = v[SPACE_WIDTH];
+            rs_noise_comp_params duck = rs_noise_comp_defaults();
+            duck.enable = v[SPACE_DUCK] > 0;
+            duck.threshold = v[SPACE_DUCK];
+            duck.gain_comp = 1;
+            (void)rs_noise_comp_set(&slot->duck, &duck);
             params.dampen_hz = v[SPACE_LOW] > 20 ? v[SPACE_LOW] : 0;
             params.soften_hz = v[SPACE_HIGH] < 20000 ? v[SPACE_HIGH] : 22050;
             rs_space_macro_tick(&slot->macro, s->rate);
@@ -324,7 +350,7 @@ static void process_space(instance *s, space_slot *slot, float amount, bool enab
             slot->remaining = 64;
         }
         const size_t n = count < slot->remaining ? count : slot->remaining;
-        retro_space_process(slot->dsp, left, right, n);
+        retro_space_process_wet_stage(slot->dsp, left, right, n, space_wet_stage, slot);
         slot->remaining -= (unsigned)n;
         left += n;
         right += n;
@@ -377,6 +403,8 @@ static bool CLAP_ABI activate(const clap_plugin_t *plugin, double rate, uint32_t
         !rs_master_eq_prepare(&s->master_eq, s->rate) ||
         !retro_space_prepare(s->space.dsp, s->rate) ||
         !retro_space_prepare(s->echo_space.dsp, s->rate)) return false;
+    (void)rs_noise_comp_prepare(&s->space.duck, s->rate);
+    (void)rs_noise_comp_prepare(&s->echo_space.duck, s->rate);
     reset_space(&s->space, 0);
     reset_space(&s->echo_space, 1);
     rs_master_compressor_prepare(&s->input_compressor, s->rate);
@@ -701,6 +729,7 @@ static uint32_t decode32(const unsigned char *in) {
 enum {
     V7_PARAM_COUNT = MASTER_MATCH,
     V8_PARAM_COUNT = V7_PARAM_COUNT + SPACE_ENABLE - ECHO_FLUX,
+    V9_PARAM_COUNT = V7_PARAM_COUNT + SPACE_PAN - ECHO_FLUX,
     SAVED_PARAM_COUNT = V7_PARAM_COUNT + PARAM_COUNT - ECHO_FLUX,
     STATE_SIZE = 12 + SAVED_PARAM_COUNT * 8
 };
@@ -709,7 +738,7 @@ static unsigned saved_parameter(unsigned record) {
 }
 static bool CLAP_ABI save_state(const clap_plugin_t *p, const clap_ostream_t *stream) {
     unsigned char data[STATE_SIZE]; memcpy(data, "RSV2", 4);
-    encode32(data + 4, 9); encode32(data + 8, SAVED_PARAM_COUNT);
+    encode32(data + 4, 10); encode32(data + 8, SAVED_PARAM_COUNT);
     for (unsigned i = 0; i < SAVED_PARAM_COUNT; ++i) {
         unsigned parameter = saved_parameter(i);
         encode32(data + 12 + i * 8, 7000 + parameter);
@@ -740,7 +769,8 @@ static bool CLAP_ABI load_state(const clap_plugin_t *p, const clap_istream_t *st
           (version == 6 && count == V6_PARAM_COUNT) ||
           (version == 7 && count == V7_PARAM_COUNT) ||
           (version == 8 && count == V8_PARAM_COUNT) ||
-          (version == 9 && count == SAVED_PARAM_COUNT))) return false;
+          (version == 9 && count == V9_PARAM_COUNT) ||
+          (version == 10 && count == SAVED_PARAM_COUNT))) return false;
     size_t size = 12 + count * 8;
     while (offset < size) {
         int64_t n = stream->read(stream, data + offset, size - offset);

@@ -236,7 +236,7 @@ static float advance(retro_space *s, size_t b, float input, int allpass) {
     rs_space_store_pointer(s, b + 32, p);
     return v;
 }
-static void sample(retro_space *s, float *l, float *r) {
+static void sample(retro_space *s, float *l, float *r, retro_space_wet_stage stage, void *context) {
     unsigned i = 64 - s->remaining;
     float left = *l, right = *r;
     unsigned dual = s->batch_int[2];
@@ -298,18 +298,26 @@ static void sample(retro_space *s, float *l, float *r) {
     }
     float f = (float)(i + 1) * .015625f, dry = f * s->batch[3] + s->batch[1],
           wet = f * s->batch[4] + s->batch[2];
-    *l = wet * out[0] + dry * left;
-    *r = wet * out[s->batch_int[1] ? 1 : 0] + dry * right;
+    float wet_l = out[0], wet_r = out[s->batch_int[1] ? 1 : 0];
+    if (stage)
+        stage(context, &wet_l, &wet_r, left, right);
+    *l = wet * wet_l + dry * left;
+    *r = wet * wet_r + dry * right;
 }
-void retro_space_process(retro_space *s, float *l, float *r, size_t n) {
+void retro_space_process_wet_stage(retro_space *s, float *l, float *r, size_t n,
+                                   retro_space_wet_stage stage, void *context) {
     if (!s || !s->rate || !l || !r)
         return;
     for (size_t i = 0; i < n; i++) {
         if (!s->remaining)
             begin(s);
         if (!s->batch_int[0])
-            sample(s, l + i, r + i);
+            sample(s, l + i, r + i, stage, context);
         if (!--s->remaining && !s->batch_int[0])
             SPACE_F(s, 0x1130) = s->batch[11];
     }
+}
+
+void retro_space_process(retro_space *s, float *l, float *r, size_t n) {
+    retro_space_process_wet_stage(s, l, r, n, NULL, NULL);
 }

@@ -17,4 +17,8 @@ void retro_space_reset(retro_space *s);
 void retro_space_reset_smoothing(retro_space *s);
 /* Stereo in-place processing; controls latch on a64frame study cadence. */
 void retro_space_process(retro_space *s,float *left,float *right,size_t frames);
+/* Optional wet stage runs before the dry/wet sum, with the original input as sidechain. */
+typedef void (*retro_space_wet_stage)(void *, float *, float *, float, float);
+void retro_space_process_wet_stage(retro_space *s, float *left, float *right, size_t frames,
+                                   retro_space_wet_stage stage, void *context);
 #endif

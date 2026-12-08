@@ -474,9 +474,12 @@ static NSImage *load_rack_art(void)
     [self dial:SPACE_AMOUNT title:@"Space Amount" rect:NSMakeRect(spaceX + 43, 61, 94, 112) accent:green ivory:YES horizontal:NO];
     [self dial:SPACE_DECAY title:@"Decay" rect:NSMakeRect(spaceX + 5, 347, 83, 92) accent:green ivory:NO horizontal:NO];
     [self dial:SPACE_PREDELAY title:@"Predelay" rect:NSMakeRect(spaceX + 92, 347, 83, 92) accent:green ivory:NO horizontal:NO];
-    [self dial:SPACE_FLUX title:@"Space Flux" rect:NSMakeRect(spaceX + 48, 434, 84, 92) accent:green ivory:NO horizontal:NO];
-    [[self dial:SPACE_LOW title:@"Low Cut" rect:NSMakeRect(spaceX + 13, 535, 70, 42) accent:green ivory:NO horizontal:YES] setAccessibilityLabel:@"Space Low Cut"];
-    [[self dial:SPACE_HIGH title:@"High Cut" rect:NSMakeRect(spaceX + 97, 535, 70, 42) accent:green ivory:NO horizontal:YES] setAccessibilityLabel:@"Space High Cut"];
+    [self dial:SPACE_FLUX title:@"Space Flux" rect:NSMakeRect(spaceX + 5, 433, 83, 92) accent:green ivory:NO horizontal:NO];
+    [[self dial:SPACE_LOW title:@"Low Cut" rect:NSMakeRect(spaceX + 13, 525, 70, 42) accent:green ivory:NO horizontal:YES] setAccessibilityLabel:@"Space Low Cut"];
+    [[self dial:SPACE_HIGH title:@"High Cut" rect:NSMakeRect(spaceX + 97, 525, 70, 42) accent:green ivory:NO horizontal:YES] setAccessibilityLabel:@"Space High Cut"];
+    [self dial:SPACE_DUCK title:@"Space Duck" rect:NSMakeRect(spaceX + 92, 433, 83, 92) accent:green ivory:NO horizontal:NO];
+    [self dial:SPACE_PAN title:@"Pan" rect:NSMakeRect(spaceX + 13, 566, 70, 40) accent:green ivory:NO horizontal:YES];
+    [self dial:SPACE_WIDTH title:@"Width" rect:NSMakeRect(spaceX + 97, 566, 70, 40) accent:green ivory:NO horizontal:YES];
     [self dial:MAGNITUDE title:@"MAGNITUDE" rect:NSMakeRect(816, 8, 267, 41)
           accent:color(0xb76255) ivory:YES horizontal:YES];
     const CGFloat masterWidth = (rack_width - 167) / master_labels().count;
