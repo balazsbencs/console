@@ -1,0 +1,9 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "shapes": 12,
+  "wave_cases": 172704,
+  "warp_cases": 18504,
+  "max_absolute_error": 0,
+  "bitwise_equal": true,
+  "limits": "Isolated waveform and warp functions; excludes v2 delay, modulation, smoothing, transport and model lifecycle"
+}

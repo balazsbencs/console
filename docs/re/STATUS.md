@@ -4,6 +4,15 @@ The [RC-20 2.0.1 global audio map](v2-global-audio.md) covers the original
 master routing, sample rate and buffer handling evidence, and Distort CLAP
 host regression coverage.
 
+## Wobble v2 waveform foundation
+
+All twelve v2 waveform shapes, SineSquare morph and phase warp are ported to
+C and connected through an optional Wobble engine API. Native comparisons
+match 172,704 waveform and 18,504 warp cases exactly. Mixed-buffer and control
+transition CTests pass. See [waveform evidence and limits](wobble-wave-v2.md).
+These new controls are not yet exposed in CLAP or wired into the rack editor;
+full v2 Wobble smoothing, depth mapping, sync, Flux and Focus remain open.
+
 ## Color Rack 0.27.0: Digital Drive and transitions
 
 The rack now exposes Digital Drive in its editor and automation (ID 7079),
@@ -44,7 +53,10 @@ freezing. Digital now uses the declared v2 Flux seeds 8/9 and Echo 108/109,
 and v2 float-power NoiseGen parameters. Another 576 native NoiseGen cases /
 36,864 output values match with all state bytes identical. See
 [seed and generator validation](digital-seed-validation.json). Full macro
-propagation and host-wrapper lifecycle parity remain open. The standalone
+propagation and host-wrapper lifecycle parity remain open. A native v2 Drive
+composition additionally matches 7,168 ticks, both generator states and all
+14,336 noise outputs/targets with explicitly settled resource inputs. See
+[Flux composition validation](digital-flux-v2-validation.json). The standalone
 Digital module retains the earlier kernel behavior described below.
 
 ## Digital 0.3.0, Wobble 0.2.0 and Magnetic 0.2.0

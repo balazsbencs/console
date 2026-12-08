@@ -420,3 +420,11 @@ The preamp is active at zero Drive, with the original fixed knee and
 compensation mapping, so Digital's enabled output can differ from 0.24.0.
 See `tools/compare_native_digital_preamp.py` and
 `docs/re/digital-preamp-validation.json` for the isolated comparison.
+
+The C Wobble engine also has an optional v2 waveform path through
+`retro_wobble_set_waveform`. Shape IDs 0–11 follow the native table;
+`retro_wobble_wave_params` supplies per-layer shapes and per-channel/layer Warp
+and Morph. Initialize Warp to 0.5 and Morph to zero for neutral SineSquare,
+or pass NULL to restore the legacy path. The native-verified waveform core
+is not yet exposed as new CLAP controls or integrated into the rack editor.
+See `docs/re/wobble-wave-v2.md` for evidence and remaining v2 work.

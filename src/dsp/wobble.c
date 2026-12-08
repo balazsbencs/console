@@ -8,6 +8,8 @@
 typedef struct { float value; bool initial; } smoother;
 struct retro_wobble {
     retro_wobble_params p;
+    retro_wobble_wave_params wave;
+    bool wave_enabled;
     float sample_rate, inverse_rate, pole, feed, max_step, smooth_feed;
     unsigned length, capacity, mask, position[2], remaining;
     float *ring[2], phase[2][2], filtered_delay[2];
@@ -75,6 +77,25 @@ int retro_wobble_set(retro_wobble *s, const retro_wobble_params *p) {
     }
     return 1;
 }
+int retro_wobble_set_waveform(retro_wobble *s, const retro_wobble_wave_params *p) {
+    if (!s) return 0;
+    if (!p) { s->wave_enabled = false; return 1; }
+    for (unsigned layer = 0; layer < 2; ++layer) {
+        if (p->shape[layer] > 11) return 0;
+        for (unsigned c = 0; c < 2; ++c)
+            if (!isfinite(p->warp[c][layer]) || p->warp[c][layer] < .01f || p->warp[c][layer] > .99f ||
+                !isfinite(p->morph[c][layer]) || p->morph[c][layer] < 0 || p->morph[c][layer] > 1) return 0;
+    }
+    s->wave = *p; s->wave_enabled = true;
+    return 1;
+}
+static float wave_sample(retro_wobble *s, unsigned channel, unsigned layer) {
+    float phase = s->phase[channel][layer];
+    if (!s->wave_enabled) return sine(phase);
+    phase = retro_wobble_wave_warp(phase, s->wave.warp[channel][layer]);
+    return retro_wobble_wave_sample(s->wave.shape[layer], phase, s->wave.morph[channel][layer]);
+}
+
 void retro_wobble_reset_phase(retro_wobble *s) {
     if (!s) return;
     for (unsigned c = 0; c < 2; ++c) {
@@ -205,9 +226,9 @@ void retro_wobble_process(retro_wobble *s, const float *left, const float *right
             float mix = reverse * s->mix_delta + s->mix;
             float gain = reverse * s->gain_delta + s->gain;
             for (unsigned c = 0; c < 2; ++c) {
-                float wow = sine(s->phase[c][0]);
+                float wow = wave_sample(s, c, 0);
                 s->phase[c][0] = wrap(s->rate[0] + s->phase[c][0]);
-                float flutter = sine(s->phase[c][1]);
+                float flutter = wave_sample(s, c, 1);
                 s->phase[c][1] = wrap(s->rate[1] + s->phase[c][1]);
                 float unipolar = clamp((wow + 1.0f) * 0.5f * s->depth + bias, 0, 0.8f);
                 unipolar = clamp((flutter + 1.0f) * 0.5f * s->depth2 + unipolar, 0, 1);

@@ -1,6 +1,7 @@
 #ifndef RETRO_WOBBLE_H
 #define RETRO_WOBBLE_H
 #include <stddef.h>
+#include "wobble_wave.h"
 
 typedef struct retro_wobble retro_wobble;
 /* Original normalized metadata inputs. stereo_phase is a phase offset [0,.4];
@@ -19,6 +20,8 @@ int retro_wobble_set(retro_wobble *dsp, const retro_wobble_params *params);
 int retro_wobble_prepare(retro_wobble *dsp, float sample_rate);
 /* Study full reset clears delay history as well as native phase/smoothing. */
 void retro_wobble_reset(retro_wobble *dsp);
+/* Optional v2 waveform controls. NULL restores the unchanged legacy Sine path. */
+int retro_wobble_set_waveform(retro_wobble *dsp, const retro_wobble_wave_params *params);
 void retro_wobble_reset_phase(retro_wobble *dsp);
 void retro_wobble_reset_smoothing(retro_wobble *dsp);
 void retro_wobble_process(retro_wobble *dsp, const float *left, const float *right,

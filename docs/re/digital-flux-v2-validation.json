@@ -1,0 +1,11 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "scenarios": 14,
+  "ticks": 7168,
+  "noise_outputs": 14336,
+  "targets": 14336,
+  "soft_resets": 42,
+  "max_absolute_error": 0,
+  "all_noise_state_bytes_equal": true,
+  "limits": "Synthetic two-record handler; explicit notifications and independent resource-formula inputs; excludes full ModelStore scheduler and host"
+}
