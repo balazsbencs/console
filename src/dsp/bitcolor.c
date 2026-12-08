@@ -145,6 +145,13 @@ static float quantize(float input, float levels, float step, float gain, float r
     return (float)integer * step * gain;
 }
 
+static float quantize_pair(float current, float previous, float levels, float step,
+                           float gain, float rounding, float blend) {
+    previous = quantize(previous, levels, step, gain, rounding);
+    current = quantize(current, levels, step, gain, rounding);
+    return (current - previous) * blend + previous;
+}
+
 void retro_digital_preamp_map(retro_digital_preamp *s, float drive, float amount, float rate) {
     const float scaled = drive * rs_relation_from_to(amount, 0, .1f, 0, 1, .75f);
     const float max_db = 48 * (3.0f / 7);
@@ -216,9 +223,9 @@ static float process_channel(retro_digital *dsp, retro_digital_channel *c, float
         c->position = (c->position + count) & 31;
         c->phase = c->phase - (float)count;
     }
-    float previous = quantize(c->ring[(c->position + 31) & 31], dsp->levels, dsp->step, dsp->quant_gain, dsp->rounding);
-    float current = quantize(c->ring[c->position], dsp->levels, dsp->step, dsp->quant_gain, dsp->rounding);
-    float value = (current - previous) * clamp(c->phase * dsp->blend_scale, 0.0f, 1.0f) + previous;
+    float value = quantize_pair(c->ring[c->position], c->ring[(c->position + 31) & 31],
+        dsp->levels, dsp->step, dsp->quant_gain, dsp->rounding,
+        clamp(c->phase * dsp->blend_scale, 0.0f, 1.0f));
     if (fabsf(value) < 1e-9f) value = 0.0f;
     float delta = value - c->slew;
     float sign = delta < 0 ? -1.0f : 1.0f;

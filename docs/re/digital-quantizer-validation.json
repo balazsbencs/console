@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "pairs": 40960,
+  "max_absolute_error": 0,
+  "scope": "SIMD centering, signed rounding, int32 conversion, rescaling and interpolation",
+  "limits": "Excludes rate history, parameter smoothing, filters and full plugin lifecycle"
+}

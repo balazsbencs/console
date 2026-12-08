@@ -262,3 +262,27 @@ state during bypass remains open.
   applies Drive events at sample offsets with main and Echo Digital
   enabled, comparing fixed callbacks with mixed sizes from 1 to 1024
   frames at 44.1, 48, 96 and 192 kHz.
+
+## Digital quantizer and interpolation
+
+The same REA process evidence cited above identifies the SIMD sequence at
+`0x4d76a2`–`0x4d76ef`. It centers the two rate-history values around −1,
+applies sign-dependent rounding, truncates to int32, rescales and interpolates
+the pair. The v2 Sputter coefficient at `0x1513d44` is −0.499, matching the
+existing C arithmetic; this investigation found no numerical correction
+necessary in that sequence.
+
+`tools/compare_native_digital_quantizer.py` maps the hash-pinned binary and
+replaces the numeric slice's exit with a return. A local register shim supplies
+the two values, levels, step, gain, rounding and interpolation weight. Its C
+wrapper includes the actual `bitcolor.c` quantizer helper used by processing,
+compiled without floating-point contraction. Across five bit depths, four
+rounding offsets and four interpolation weights, 40,960 pairs match bit for
+bit. Cases include sign and quantization-grid boundaries and out-of-range
+int32 conversion. The report is `digital-quantizer-validation.json`.
+
+This establishes the isolated quantizer/interpolation arithmetic, including
+Sputter's signed rounding range. It does not validate the surrounding rate
+history, filter state, parameter propagation or complete plugin lifecycle.
+The refactor into a shared private helper preserves the standalone kernel's
+arithmetic and parameter contract.
