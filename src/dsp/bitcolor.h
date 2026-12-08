@@ -33,8 +33,12 @@ typedef struct {
 
 typedef struct {
     float gain, compensation, out_gain, knee, slew, phase_reversal, previous[2];
+    float gain_target, compensation_target, smooth_pole, smooth_feed;
 } retro_digital_preamp;
+/* Zero-initialize before first map; map retains history on subsequent updates.
+ * Tick shared gain smoothers once per stereo frame before processing samples. */
 void retro_digital_preamp_map(retro_digital_preamp *state, float drive, float amount, float rate);
+void retro_digital_preamp_tick(retro_digital_preamp *state);
 float retro_digital_preamp_sample(retro_digital_preamp *state, unsigned channel, float input);
 void retro_digital_process_preamp(retro_digital *dsp, retro_digital_preamp *preamp,
                                   const float *left, const float *right,

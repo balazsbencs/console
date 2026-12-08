@@ -2,6 +2,17 @@
   "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
   "samples": 13500,
   "max_absolute_error": 5.960464477539063e-08,
+  "smoothing_frames": 28672,
+  "smoothing_rates": [
+    32000,
+    44100,
+    48000,
+    88200,
+    96000,
+    176400,
+    192000
+  ],
+  "smoothing_max_absolute_error": 0,
   "scope": "Amplified band through saturation, phase reversal and slew limiting",
-  "limits": "Excludes parameter smoothing, quantizer and complete plugin lifecycle"
+  "limits": "Excludes full macro propagation, quantizer and complete plugin lifecycle"
 }

@@ -148,13 +148,25 @@ static float quantize(float input, float levels, float step, float gain, float r
 void retro_digital_preamp_map(retro_digital_preamp *s, float drive, float amount, float rate) {
     const float scaled = drive * rs_relation_from_to(amount, 0, .1f, 0, 1, .75f);
     const float max_db = 48 * (3.0f / 7);
-    s->gain = powf(10, retro_scale_fit3(scaled, 0, max_db, max_db * .75f) * .05f);
-    s->compensation = powf(10, retro_scale_fit3(scaled, -1, -8, -6) * .05f);
+    s->gain_target = powf(10, retro_scale_fit3(scaled, 0, max_db, max_db * .75f) * .05f);
+    s->compensation_target = powf(10, retro_scale_fit3(scaled, -1, -8, -6) * .05f);
+    if (s->smooth_feed == 0) {
+        s->gain = s->gain_target;
+        s->compensation = s->compensation_target;
+    }
+    s->smooth_pole = pole(10, rate);
+    s->smooth_feed = 1 - s->smooth_pole;
     const float depth = rs_relation_from_to(amount, 0, 1, 0, 1, .6f);
     s->out_gain = retro_scale_fit3(depth, 1, .55f, .85f);
     s->knee = .35f;
     s->slew = retro_scale_fit3(drive * .2f, 200000, 200, 5000) / rate;
     s->phase_reversal = rs_relation_from_to(drive, .75f, 1, 0, .7f, .5f);
+}
+
+void retro_digital_preamp_tick(retro_digital_preamp *s) {
+    s->gain = denormal_round(s->smooth_pole * s->gain + s->smooth_feed * s->gain_target);
+    s->compensation = denormal_round(s->smooth_pole * s->compensation +
+                                   s->smooth_feed * s->compensation_target);
 }
 
 float retro_digital_preamp_sample(retro_digital_preamp *s, unsigned channel, float input) {
@@ -223,6 +235,7 @@ void retro_digital_process_preamp(retro_digital *dsp, retro_digital_preamp *prea
                            float *out_left, float *out_right, size_t frames) {
     for (size_t i = 0; i < frames; ++i) {
         if (!dsp->control_remaining) update_controls(dsp);
+        if (preamp) retro_digital_preamp_tick(preamp);
         dsp->mix_state = denormal_round(dsp->mix_pole * dsp->mix_state + dsp->mix_feed * dsp->wet_target);
         dsp->gain_state = denormal_round(dsp->mix_pole * dsp->gain_state + dsp->mix_feed * dsp->gain_target);
         float l = isfinite(left[i]) ? left[i] : 0.0f;

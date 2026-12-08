@@ -80,7 +80,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.25.0",
+    .manual_url = "", .support_url = "", .version = "0.26.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };

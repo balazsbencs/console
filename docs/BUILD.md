@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.25.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.26.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -396,8 +396,11 @@ feedback-dependent floor from 0.2 at 75% feedback to 1 at 90%. Normalized
 BitColor accepts the signed rounding offset. Drive is now applied to the filtered band before quantization, including
 the recovered knee, negative-rail phase reversal, slew limiting, compensation
 and degradation output gain. The isolated preamp comparison covers 13,500
-samples with maximum absolute error below 0.000001. Parameter smoothing,
-complete v2 quantizer parity and full-plugin lifecycle remain open.
+samples with maximum absolute error below 0.000001. Drive gain and its
+compensation use shared 10 Hz smoothers, matching 28,672 isolated native
+transition frames and coefficient preparation at seven rates from 32 to
+192 kHz exactly. Complete v2 quantizer parity, macro propagation and
+full-plugin lifecycle remain open.
 
 State format `RSV2` v13 adds IDs 7068–7078. Versions 1–12 load with Digital
 disabled and Echo Digital at zero.

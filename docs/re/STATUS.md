@@ -4,7 +4,7 @@ The [RC-20 2.0.1 global audio map](v2-global-audio.md) covers the original
 master routing, sample rate and buffer handling evidence, and Distort CLAP
 host regression coverage.
 
-## Color Rack 0.25.0: Digital Drive
+## Color Rack 0.26.0: Digital Drive and transitions
 
 The rack now exposes Digital Drive in its editor and automation (ID 7079),
 with independent preamp histories in main Digital and Echo feedback.
@@ -18,8 +18,12 @@ Host regressions cover regular versus 17-frame buffers in both routes at
 32, 44.1, 48, 88.2, 96, 176.4 and 192 kHz,
 Drive audibility and older-state migration to zero Drive. The v2 preamp
 also applies its fixed knee and compensation at zero Drive, so enabled
-Digital sounds different from 0.24.0. Parameter smoothing and complete
-v2 quantizer and plugin lifecycle parity remain open. The standalone
+Digital sounds different from 0.24.0. Drive gain and compensation now
+use the recovered shared 10 Hz ramps. Their coefficients and 28,672
+transition frames match the isolated native routines exactly at the same
+seven rates. Sample-offset Drive automation also renders identically
+across mixed host partitions with main and Echo Digital enabled.
+Complete v2 quantizer, macro propagation and plugin lifecycle parity remain open. The standalone
 Digital module retains the earlier kernel behavior described below.
 
 ## Digital 0.3.0, Wobble 0.2.0 and Magnetic 0.2.0

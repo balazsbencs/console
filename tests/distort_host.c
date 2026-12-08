@@ -318,6 +318,7 @@ static void check_echo_partitions(const clap_plugin_t *plugin) {
     const struct { unsigned frame; clap_id id; double value; } changes[] = {
         {1703, 7048, 1}, {1911, 7048, 0}, {5219, 7049, 1},
         {5401, 7049, 0}, {7201, 7031, .7}, {12013, 7053, 1},
+        {13337, 7079, .95}, {15607, 7079, .1},
     };
     float reference[2][length], render[2][length];
     set_parameter(plugin, 7030, 1);
@@ -330,12 +331,17 @@ static void check_echo_partitions(const clap_plugin_t *plugin) {
     set_parameter(plugin, 7051, .7);
     set_parameter(plugin, 7052, 7);
     set_parameter(plugin, 7054, 1);
+    set_parameter(plugin, 7068, 1);
+    set_parameter(plugin, 7069, .7);
+    set_parameter(plugin, 7074, .4);
+    set_parameter(plugin, 7078, .5);
     for (unsigned r = 0; r < sizeof(rates) / sizeof(*rates); ++r) {
         assert(plugin->activate(plugin, rates[r], 1, max_block));
         assert(plugin->start_processing(plugin));
         for (unsigned pass = 0; pass < 2; ++pass) {
             set_parameter(plugin, 7031, 0);
             set_parameter(plugin, 7053, 0);
+            set_parameter(plugin, 7079, 0);
             plugin->reset(plugin);
             for (unsigned i = 0; i < length; ++i) {
                 render[0][i] = .25f * sinf(i * .107f);
@@ -382,6 +388,8 @@ static void check_echo_partitions(const clap_plugin_t *plugin) {
         plugin->stop_processing(plugin);
         plugin->deactivate(plugin);
     }
+    set_parameter(plugin, 7068, 0);
+    set_parameter(plugin, 7078, 0);
 }
 
 static void check_space_stretch(void) {
@@ -675,7 +683,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.25.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.26.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",

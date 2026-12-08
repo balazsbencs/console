@@ -244,8 +244,21 @@ state during bypass remains open.
   original plugin. The checked-in `digital-preamp-validation.json` records
   13,500 samples across three knee, phase-reversal and slew settings each;
   maximum absolute error is 5.960464477539063e-08.
-- That comparison starts with an already amplified band sample. It does
-  not establish native parity for macro mapping, parameter smoothing,
+- Drive gain and its compensation use shared 10 Hz one-pole smoothers,
+  updated once per stereo frame. Preparation at `0x4d5c90` establishes
+  their feed/pole values at `+0x116c` and `+0x1174`. The sequence at
+  `0x4d7050`–`0x4d70c8` applies those values, including the native
+  `+0.0001/-0.0001` rounding. Reset at `0x4d8906`–`0x4d8941` snaps
+  both histories to the current physical targets. The probe additionally
+  calls the isolated preparation routine with a bound system `expf` import
+  and compares the smoothing sequence over four target changes at seven
+  rates from 32 to 192 kHz. Coefficients and 28,672 transition frames are
+  identical. Neither routine calls plugin entry points.
+- The saturation comparison starts with an already amplified band sample.
+  These checks do not establish native parity for full macro propagation,
   quantization, or the complete plugin. Host regressions separately check
   Drive's effect, state migration and identical rendering across regular
-  and 17-frame callbacks.
+  and 17-frame callbacks at seven rates. A separate automation render
+  applies Drive events at sample offsets with main and Echo Digital
+  enabled, comparing fixed callbacks with mixed sizes from 1 to 1024
+  frames at 44.1, 48, 96 and 192 kHz.
