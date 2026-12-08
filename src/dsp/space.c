@@ -62,7 +62,11 @@ int retro_space_set_stretch(retro_space *s, float stretch) {
 int retro_space_prepare_convolution(retro_space *s) {
     if (!s || !s->rate)
         return 0;
+#ifdef RS_REFERENCE_SPACE
+    unsigned capacity = (unsigned)ceil(2.0 * RS_SPACE_REF_LAST_FRAME * s->rate / 48000) + 2;
+#else
     unsigned capacity = (unsigned)ceilf(2.4f * s->rate) + 2;
+#endif
     float *history = realloc(s->ir_history, 2 * capacity * sizeof(float));
     if (!history)
         return 0;
@@ -85,13 +89,30 @@ static void reset_ir(retro_space *s) {
     memset(s->ir_high, 0, sizeof(s->ir_high));
 }
 
+#ifndef RS_REFERENCE_SPACE
 static float ir_random(uint32_t *state) {
     *state = *state * 1664525u + 1013904223u;
     return (float)(*state >> 8) * 0x1p-24f;
 }
 
+#endif
+
 static void set_ir_taps(retro_space *s) {
     const unsigned mode = s->active_type - 1;
+#ifdef RS_REFERENCE_SPACE
+    const rs_space_ir_tap *source = reference_space_ir[mode];
+    const float end = .04f + .96f * s->p.decay;
+    const unsigned last = source[RS_SPACE_IR_TAPS - 1].delay;
+    for (unsigned i = 0; i < RS_SPACE_IR_TAPS; ++i) {
+        rs_space_ir_tap *tap = &s->ir_taps[i];
+        tap->delay = (unsigned)((double)source[i].delay * s->stretch * s->rate / 48000 + .5);
+        const float position = (float)source[i].delay / last;
+        const float fade = s->p.decay >= 1 ? 1 :
+            (position > end ? 0 : expf(-4 * position * (1 / end - 1)));
+        for (unsigned c = 0; c < 2; ++c)
+            tap->gain[c] = source[i].gain[c] * fade;
+    }
+#else
     const float onset[] = {.003f, .009f, .023f};
     const float duration[] = {.76f, .94f, 1.2f};
     const float damping[] = {4.8f, 4.0f, 3.8f};
@@ -109,6 +130,7 @@ static void set_ir_taps(retro_space *s) {
             tap->gain[c] = .42f * fade * random * spring;
         }
     }
+#endif
 }
 
 static void process_ir(retro_space *s, const float input[2], float output[2]) {

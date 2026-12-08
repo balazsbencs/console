@@ -9,11 +9,17 @@ typedef union {
     uint32_t words[0x1160/4];
     float values[0x1160/4];
 } rs_space_native;
-enum { RS_SPACE_IR_TAPS = 192 };
 typedef struct {
     unsigned delay;
     float gain[2];
 } rs_space_ir_tap;
+
+#ifdef RS_REFERENCE_SPACE
+#include "reference_space_ir.h"
+enum { RS_SPACE_IR_TAPS = RS_SPACE_REF_TAPS };
+#else
+enum { RS_SPACE_IR_TAPS = 192 };
+#endif
 
 struct retro_space {
     rs_space_native native;

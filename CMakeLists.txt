@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(retro_study VERSION 0.18.0 LANGUAGES C)
+project(retro_study VERSION 0.19.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -60,20 +60,23 @@ add_library(retro_distort MODULE
   src/dsp/classic.c src/dsp/classic_split.c src/dsp/peak_eq.c src/dsp/magic.c src/dsp/tube_pair.c src/dsp/air_pressure.c src/dsp/iron_transformer.c)
 target_include_directories(retro_distort PRIVATE src/dsp third_party/clap/include)
 target_link_libraries(retro_distort PRIVATE m)
-set(RETRO_REFERENCE_SOUNDS "" CACHE FILEPATH "Optional local RC-20 2.0.1 Sounds.xpak for the Tone captures")
+set(RETRO_REFERENCE_SOUNDS "" CACHE FILEPATH "Optional local RC-20 2.0.1 Sounds.xpak for the Tone and Space captures")
 if(RETRO_REFERENCE_SOUNDS)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${RETRO_REFERENCE_SOUNDS}" tools/prepare_tone_ir.py tools/unpack_xpak.py)
+    "${RETRO_REFERENCE_SOUNDS}" tools/prepare_tone_ir.py tools/prepare_space_ir.py tools/unpack_xpak.py)
   execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/prepare_tone_ir.py"
     "${RETRO_REFERENCE_SOUNDS}" "${CMAKE_CURRENT_BINARY_DIR}/reference_tone_ir.h"
     COMMAND_ERROR_IS_FATAL ANY)
+  execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/prepare_space_ir.py"
+    "${RETRO_REFERENCE_SOUNDS}" "${CMAKE_CURRENT_BINARY_DIR}/reference_space_ir.h"
+    COMMAND_ERROR_IS_FATAL ANY)
   foreach(target retro_distort retro_dsp_objects)
     target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-    target_compile_definitions(${target} PRIVATE RS_REFERENCE_TONE)
+    target_compile_definitions(${target} PRIVATE RS_REFERENCE_TONE RS_REFERENCE_SPACE)
   endforeach()
 endif()
-set_target_properties(retro_distort PROPERTIES RETRO_CLAP_VERSION 0.18.0)
+set_target_properties(retro_distort PROPERTIES RETRO_CLAP_VERSION 0.19.0)
 retro_configure_clap(retro_distort RetroStudyDistort local.retro-study.distort)
 if(APPLE)
   enable_language(OBJC)
