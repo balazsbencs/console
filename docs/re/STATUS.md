@@ -4,7 +4,7 @@ The [RC-20 2.0.1 global audio map](v2-global-audio.md) covers the original
 master routing, sample rate and buffer handling evidence, and Distort CLAP
 host regression coverage.
 
-## Color Rack 0.26.5: Digital Drive and transitions
+## Color Rack 0.27.0: Digital Drive and transitions
 
 The rack now exposes Digital Drive in its editor and automation (ID 7079),
 with independent preamp histories in main Digital and Echo feedback.
@@ -36,10 +36,15 @@ coefficients, rate/bit smoothing, LFO phase, feedback gain and final rate advanc
 multiplication order is corrected in the rack path; standalone legacy
 arithmetic is preserved. See [control validation](digital-control-validation.json).
 Repeated controls now match another 896 transition ticks, and assembled
-stereo DSP output matches 229,376 sample values across changing controls,
+stereo DSP output matches 344,064 sample values across changing controls,
 unity/driven preamp targets and seven rates. The v2 wet path applies
 compensation before output gain, correcting a second operation-order
-difference. Full macro propagation and plugin lifecycle parity remain open. The standalone
+difference. The native DSP gate and 112 warm resets are covered, along with zero-batch
+freezing. Digital now uses the declared v2 Flux seeds 8/9 and Echo 108/109,
+and v2 float-power NoiseGen parameters. Another 576 native NoiseGen cases /
+36,864 output values match with all state bytes identical. See
+[seed and generator validation](digital-seed-validation.json). Full macro
+propagation and host-wrapper lifecycle parity remain open. The standalone
 Digital module retains the earlier kernel behavior described below.
 
 ## Digital 0.3.0, Wobble 0.2.0 and Magnetic 0.2.0

@@ -317,8 +317,10 @@ static void check_echo_partitions(const clap_plugin_t *plugin) {
     const double rates[] = {44100, 48000, 96000, 192000};
     const struct { unsigned frame; clap_id id; double value; } changes[] = {
         {1703, 7048, 1}, {1911, 7048, 0}, {5219, 7049, 1},
-        {5401, 7049, 0}, {7201, 7031, .7}, {12013, 7053, 1},
+        {5401, 7049, 0}, {7201, 7031, .7},
+        {9101, 7068, 0}, {10003, 7068, 1}, {12013, 7053, 1},
         {13337, 7079, .95}, {15607, 7079, .1},
+        {16401, 7069, 0}, {17403, 7069, .7}, {18301, 7003, 1}, {19003, 7003, 0},
     };
     float reference[2][length], render[2][length];
     set_parameter(plugin, 7030, 1);
@@ -683,7 +685,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.26.5"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.27.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",

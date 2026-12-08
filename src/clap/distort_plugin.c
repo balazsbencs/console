@@ -80,7 +80,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.26.5",
+    .manual_url = "", .support_url = "", .version = "0.27.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
@@ -376,8 +376,9 @@ static void process_space(instance *s, space_slot *slot, float amount, bool enab
     }
 }
 
-static void reset_digital(digital_slot *slot) {
-    rs_digital_flux_reset(&slot->flux, 0, 1);
+static void reset_digital(digital_slot *slot, int32_t seed_offset) {
+    /* v2 FxModules: BitDepth seed 8, DegradeSR seed 9; Echo adds 100. */
+    rs_digital_flux_reset(&slot->flux, 8 + seed_offset, 9 + seed_offset);
     retro_digital_reset(&slot->dsp);
     memset(&slot->preamp, 0, sizeof(slot->preamp));
     slot->initialized = false;
@@ -386,7 +387,7 @@ static void reset_digital(digital_slot *slot) {
 
 static void reset_echo_digital(void *context) {
     instance *s = context;
-    reset_digital(&s->echo_digital);
+    reset_digital(&s->echo_digital, 100);
 }
 
 static void process_digital(instance *s, digital_slot *slot, float amount, bool enabled,
@@ -394,7 +395,7 @@ static void process_digital(instance *s, digital_slot *slot, float amount, bool 
     const float *v = s->applied;
     while (count) {
         if (!slot->remaining) {
-            rs_digital_flux_tick(&slot->flux, s->rate, v[MAGNITUDE], v[DIGITAL_FLUX], amount);
+            rs_digital_flux_tick_v2(&slot->flux, s->rate, v[MAGNITUDE], v[DIGITAL_FLUX], amount);
             retro_digital_params params = retro_digital_defaults();
             params.normalized = 1;
             rs_digital_flux_targets(&slot->flux, v[MAGNITUDE], amount, v[DIGITAL_BALANCE],
@@ -484,8 +485,8 @@ static bool CLAP_ABI activate(const clap_plugin_t *plugin, double rate, uint32_t
         !retro_digital_prepare(&s->echo_digital.dsp, s->rate)) return false;
     (void)rs_noise_comp_prepare(&s->space.duck, s->rate);
     (void)rs_noise_comp_prepare(&s->echo_space.duck, s->rate);
-    reset_digital(&s->digital);
-    reset_digital(&s->echo_digital);
+    reset_digital(&s->digital, 0);
+    reset_digital(&s->echo_digital, 100);
     reset_space(&s->space, 0);
     reset_space(&s->echo_space, 1);
     rs_master_compressor_prepare(&s->input_compressor, s->rate);
@@ -524,8 +525,8 @@ static void CLAP_ABI reset(const clap_plugin_t *plugin) {
     rs_master_clip_reset(&s->master_clip);
     rs_varispeed_reset(&s->varispeed);
     rs_master_echo_reset(&s->echo);
-    reset_digital(&s->digital);
-    reset_digital(&s->echo_digital);
+    reset_digital(&s->digital, 0);
+    reset_digital(&s->echo_digital, 100);
     reset_space(&s->space, 0);
     reset_space(&s->echo_space, 1);
     rs_dist_v2_tube_reset(s->loop_distort);

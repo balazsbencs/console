@@ -20,22 +20,24 @@ void rs_noisegen_reset(rs_noisegen *s, int32_t seed) {
     s->rng_x = UINT32_C(0x67452301);
     s->rng_y = (uint32_t)seed * UINT32_C(0x401) ^ UINT32_C(0x90325477);
 }
-void rs_noisegen_set_params(rs_noisegen *s, float gain, float chaos,
-                            float smooth, float decay, bool bipolar, float rate) {
+static void set_params(rs_noisegen *s, float gain, float chaos,
+                       float smooth, float decay, bool bipolar, float rate, bool v2) {
     s->bipolar = (uint8_t)bipolar;
     float sc = coefficient(smooth, rate);
     s->smooth_coefficient = sc;
     s->decay_coefficient = coefficient(decay, rate);
     double inv_chaos = (double)(1.0f - chaos);
-    float shape_scale = (float)(pow(inv_chaos, 8.0) * 0.5);
+    float shape_scale = v2 ? powf(1.0f - chaos, 8.0f) * .5f : (float)(pow(inv_chaos, 8.0) * 0.5);
     float chaos6 = chaos * 6.0f;
     float shaped = powf(chaos6 < 0.0f ? 1.0f : 1.0f - upper_one(chaos6), 3.0f);
     s->shape = ((689.0625f / rate + -1.0f) * (1.0f - shaped) + 1.0f) * shape_scale;
-    float gain_scale = clamp01((float)(pow(inv_chaos, -1.7000000476837158) * 0.0625));
-    float correction = (float)(pow((double)(1.0f - decay), 3.0) * (double)(chaos * smooth));
+    float gain_scale = clamp01(v2 ? powf(1.0f - chaos, -1.7f) * .0625f :
+                              (float)(pow(inv_chaos, -1.7000000476837158) * 0.0625));
+    float correction = v2 ? powf(1.0f - decay, 3.0f) * (chaos * smooth) :
+                       (float)(pow((double)(1.0f - decay), 3.0) * (double)(chaos * smooth));
     if (bipolar) {
         float numerator = correction * 11.0f + 1.0f;
-        float p = (float)pow((double)smooth, 0.05000000074505806);
+        float p = v2 ? powf(smooth, .05f) : (float)pow((double)smooth, 0.05000000074505806);
         float cube = (smooth * smooth) * smooth;
         float denominator = (0.02f - sc) * cube;
         denominator = denominator + sc;
@@ -46,6 +48,14 @@ void rs_noisegen_set_params(rs_noisegen *s, float gain, float chaos,
         correction = correction * 21.0f + 1.0f;
     }
     s->gain = (gain_scale * correction) * gain;
+}
+void rs_noisegen_set_params(rs_noisegen *s, float gain, float chaos,
+                            float smooth, float decay, bool bipolar, float rate) {
+    set_params(s, gain, chaos, smooth, decay, bipolar, rate, false);
+}
+void rs_noisegen_set_params_v2(rs_noisegen *s, float gain, float chaos,
+                               float smooth, float decay, bool bipolar, float rate) {
+    set_params(s, gain, chaos, smooth, decay, bipolar, rate, true);
 }
 float rs_noisegen_get_value(rs_noisegen *s) {
     s->rng_x ^= s->rng_y;

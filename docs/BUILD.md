@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.26.5 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.27.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -389,8 +389,9 @@ Digital runs the existing recovered BitColor kernel after Distort and before
 Space. Enable, Amount, Rate / Bits, Smooth, Sputter, Mix, Flux, cutoffs and
 Focus/Cut are available in the rack editor and host automation. Echo Digital
 uses an independent BitColor instance inside the feedback path. The adapter
-ticks the existing Flux composition every 64 frames with explicit study seeds
-0 and 1. Its controls follow the earlier recovered Digital composition.
+ticks the Flux composition every 64 frames with the shipped v2 seeds
+8/9 in the rack and 108/109 in Echo. It uses v2 float-power NoiseGen
+coefficients; the standalone legacy Digital keeps its earlier behavior.
 Sputter uses the shipped −1/−0.75/0 curve. The Echo copy adds the
 feedback-dependent floor from 0.2 at 75% feedback to 1 at 90%. Normalized
 BitColor accepts the signed rounding offset. Drive is now applied to the filtered band before quantization, including
@@ -404,7 +405,7 @@ The combined rate-history/quantizer path matches 36,864 frames and complete
 ring state exactly. Focus/Cut and post-filter recurrences also match 32,768 and 36,864 frames
 respectively with supplied coefficients. Eleven control-derived fields match the native process in 896 synthetic-model
 cases at seven rates. The rack uses v2 output-filter multiplication order;
-standalone legacy arithmetic is preserved. Another 896 transition ticks and 229,376 assembled stereo output samples
+standalone legacy arithmetic is preserved. Another 896 transition ticks and 344,064 assembled stereo output samples
 match exactly with supplied model values. The wet path now applies compensation
 before output gain to preserve v2 ordering. Full macro-propagation and
 plugin-lifecycle parity remain open.

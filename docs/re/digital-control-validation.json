@@ -1,9 +1,12 @@
 {
   "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
-  "cases": 3584,
+  "cases": 4480,
   "settled_cases": 896,
   "transition_ticks": 896,
-  "stereo_audio_samples": 229376,
+  "stereo_audio_samples": 344064,
+  "warm_resets": 112,
+  "disabled_blocks": 112,
+  "zero_batch_blocks": 112,
   "fields": [
     "hp_feed",
     "hp_pole",
@@ -28,5 +31,5 @@
   ],
   "max_absolute_error": 0,
   "bitwise_equal": true,
-  "limits": "Synthetic getters and supplied Fit3/log conversions; excludes model propagation and lifecycle; audio includes unity and driven preamp targets"
+  "limits": "Synthetic getters and supplied Fit3/log conversions; covers DSP gates and warm reset; excludes model propagation and host-wrapper lifecycle"
 }

@@ -1,0 +1,20 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "seeds": [
+    8,
+    9,
+    108,
+    109
+  ],
+  "state_bytes_equal": true,
+  "output_bits_equal": true,
+  "parameter_cases": 576,
+  "output_samples": 36864,
+  "states": {
+    "8": "000000000000000000000000012345677f7432905a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "9": "000000000000000000000000012345677e7032905a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "108": "000000000000000000000000012345671be433905a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "109": "000000000000000000000000012345671ae033905a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+  },
+  "limits": "Isolated reset, params and values; seed selection established separately by Lua and parser inspection"
+}

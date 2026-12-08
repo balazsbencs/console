@@ -13,5 +13,8 @@ void rs_noisegen_reset(rs_noisegen *state, int32_t seed);
 void rs_noisegen_set_params(rs_noisegen *state, float gain, float chaos,
                             float smooth, float decay, bool bipolar,
                             float sample_rate);
+/* v2 uses float powf at the shaping/compensation conversion points. */
+void rs_noisegen_set_params_v2(rs_noisegen *state, float gain, float chaos,
+                               float smooth, float decay, bool bipolar, float sample_rate);
 float rs_noisegen_get_value(rs_noisegen *state);
 #endif

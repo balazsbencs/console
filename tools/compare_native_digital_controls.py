@@ -17,7 +17,7 @@ WRAPPER='''#include "bitcolor.c"
 void port_controls(const float *p,float *out,int reset,float *left,float *right) {
  static retro_digital_preamp preamp;
  static retro_digital d;
- if (reset) { memset(&d,0,sizeof(d)); retro_digital_prepare(&d,p[0]); }
+ if (reset==1) { memset(&d,0,sizeof(d)); retro_digital_prepare(&d,p[0]); }
  retro_digital_params v=retro_digital_defaults();
  v.normalized=1; v.bits=p[1]; v.rate=p[2]; v.smooth=p[3];
  v.low=p[4]; v.high=p[5]; v.focus=p[6]; v.aa2=p[7]; v.aa3=p[8];
@@ -32,8 +32,8 @@ void port_controls(const float *p,float *out,int reset,float *left,float *right)
  }
  preamp.gain_target=p[13];preamp.compensation_target=p[14];preamp.out_gain=p[15];
  preamp.slew=p[16]/p[0];preamp.phase_reversal=p[17];
- if (left) retro_digital_process_preamp(&d,&preamp,left,right,left,right,64);
- else update_controls_mode(&d,1);
+ if (left && p[18]) retro_digital_process_preamp(&d,&preamp,left,right,left,right,64);
+ else if (!left) update_controls_mode(&d,1);
  float values[]={d.hp_feed,d.hp_pole,d.lp_feed,d.lp_pole,d.slew_limit,
                  d.output_feed,d.bits_state,d.rate_state,d.mod_phase,d.feedback_gain,d.advance};
  memcpy(out,values,sizeof(values));
@@ -59,6 +59,15 @@ def compare(binary,library):
         assert b[addr:addr+2]==b'\xff\x25'
         slot=addr+6+struct.unpack_from('<i',b,addr+2)[0]
         struct.pack_into('<Q',im,slot,C.cast(getattr(libm,name),C.c_void_p).value)
+    # Native reset fills both rings with a 16-byte pattern.
+    def pattern_fill(destination,pattern,size):
+        C.memmove(destination,C.string_at(pattern,16)*(size//16),size)
+    pattern_callback=C.CFUNCTYPE(None,C.c_void_p,C.c_void_p,C.c_size_t)(pattern_fill)
+    stub=0x14e4402
+    assert b[stub:stub+2]==b'\xff\x25'
+    slot=stub+6+struct.unpack_from('<i',b,stub+2)[0]
+    struct.pack_into('<Q',im,slot,C.cast(pattern_callback,C.c_void_p).value)
+    native_reset=C.CFUNCTYPE(None,C.c_void_p)(base+0x4d8820)
     lib=C.CDLL(str(library.resolve()))
     fit=lib.retro_scale_fit3;fit.argtypes=[C.c_float]*4;fit.restype=C.c_float
     log=lib.retro_scale_log;log.argtypes=[C.c_float]*3;log.restype=C.c_float
@@ -78,26 +87,26 @@ def compare(binary,library):
                         '-lm','-o',str(work/'probe.so')],check=True)
         port=C.CDLL(str(work/'probe.so')).port_controls
         port.argtypes=[C.POINTER(C.c_float),C.POINTER(C.c_float),C.c_int,C.POINTER(C.c_float),C.POINTER(C.c_float)];port.restype=None
-        audio_samples=0
-        for mode in ("settled","transitions","unity_audio","driven_audio"):
+        audio_samples=0;warm_resets=0;disabled_blocks=0;zero_batch_blocks=0
+        for mode in ("settled","transitions","unity_audio","driven_audio","lifecycle_audio"):
             trajectory=mode!="settled"
             audio=mode.endswith("audio")
             im[0x4d6e90:0x4d6e98]=b[0x4d6e90:0x4d6e98] if audio else bytes.fromhex("f3 0f 11 83 f0 11 00 00")
             for rate in rates:
                 for focus in (0,1):
                     for n in range(64):
-                        p=(C.c_float*18)(rate,rng.random(),rng.random(),rng.random(),
+                        p=(C.c_float*19)(rate,rng.random(),rng.random(),rng.random(),
                             20*1000**rng.random(),20*1000**rng.random(),focus,.5,.65,
-                            rng.random(),rng.random(),rng.random(),rng.random()*.95,1,1,1,200000,0)
+                            rng.random(),rng.random(),rng.random(),rng.random()*.95,1,1,1,200000,0,1)
                         if n < 6:
                             p[1]=(0,.5,1,1,0,.5)[n];p[2]=(0,.5,1,0,1,.5)[n]
                             p[3]=(0,.5,1,1,.5,0)[n]
                             p[4]=20 if n%2 else 20000;p[5]=20000 if n%2 else 20
                             p[9]=n%2;p[10]=0 if n<3 else 1
-                        if mode=="driven_audio":
+                        if mode in ("driven_audio","lifecycle_audio"):
                             p[13]=(1,2,8,10)[(n//3)%4];p[14]=(1,.75,.5,.4)[(n//3)%4]
                             p[15]=.85;p[16]=(200000,5000,200)[(n//7)%3];p[17]=.7 if n%5==0 else 0
-                        reset = not trajectory or n%8 == 0
+                        reset = int(not trajectory or n%8 == 0)
                         if reset:
                             state=C.create_string_buffer(0x1200);callbacks=[]
                         def f(off,val): struct.pack_into('<f',state,off,val)
@@ -142,7 +151,16 @@ def compare(binary,library):
                             struct.pack_into('<I',batch,0x10,2)
                         else:
                             port_left=port_right=None
+                        if mode=="lifecycle_audio":
+                            if n%8==2:
+                                param(0x158,0);p[18]=0;disabled_blocks+=1
+                            elif n%8==3:
+                                struct.pack_into('<f',batch,0x18,0);p[18]=0;zero_batch_blocks+=1
+                            elif n%8==4:
+                                native_reset(state);reset=2;warm_resets+=1
+                        frozen=bytes(state) if audio and not p[18] else None
                         process(state,batch)
+                        if frozen is not None:assert bytes(state)==frozen
                         out=(C.c_float*11)();port(p,out,reset,port_left,port_right)
                         if audio:
                             assert bytes(left)==bytes(port_left),(mode,'left',rate,focus,n,[(i,a,v) for i,(a,v) in enumerate(zip(left,port_left)) if a!=v][:5])
@@ -157,8 +175,8 @@ def compare(binary,library):
                                 raise AssertionError((rate,focus,n,field,expected,actual))
                         cases+=1
     im.close()
-    return dict(binary_sha256=SHA256,cases=cases,settled_cases=896,transition_ticks=896,stereo_audio_samples=audio_samples,fields=list(fields),sample_rates=list(rates),
-                max_absolute_error=maximum, bitwise_equal=True, limits='Synthetic getters and supplied Fit3/log conversions; excludes model propagation and lifecycle; audio includes unity and driven preamp targets')
+    return dict(binary_sha256=SHA256,cases=cases,settled_cases=896,transition_ticks=896,stereo_audio_samples=audio_samples,warm_resets=warm_resets,disabled_blocks=disabled_blocks,zero_batch_blocks=zero_batch_blocks,fields=list(fields),sample_rates=list(rates),
+                max_absolute_error=maximum, bitwise_equal=True, limits='Synthetic getters and supplied Fit3/log conversions; covers DSP gates and warm reset; excludes model propagation and host-wrapper lifecycle')
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)

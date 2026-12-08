@@ -395,3 +395,44 @@ The getters and metadata conversions remain supplied model substitutes.
 Physical preamp targets in the audio fixture are supplied independently of the
 Lua macro graph; matching their DSP processing does not prove complete macro
 propagation, the original scheduler or host-wrapper lifecycle parity.
+
+## Digital kernel gates and warm reset
+
+The assembled probe now calls native reset at `0x4d8820` after warming the
+same instance, supplying its pattern-fill import. It checks 112 warm resets,
+112 disabled blocks and 112 zero-batch blocks. The entry at `0x4d5f80`
+returns before control/audio processing when Enable is below 0.5 or batch
+multiplier is zero; the probe verifies every byte of native synthetic state
+stays unchanged in those blocks. C buffers match the native dry return and
+subsequent resumed output. Total assembled coverage is now 344,064 channel
+samples. This checks DSP gates/reset, not global host bypass or model startup.
+The CLAP partition regression additionally exercises module Enable, zero
+Amount and global Bypass at sample offsets; host bypass continues processing
+the hidden wet graph, an adapter behavior still lacking native wrapper parity.
+
+## v2 Digital Flux seeds and NoiseGen
+
+The shipped `RC20v2_FxModules.lua` declares BitDepth seed `8 + seedOffset`
+and DegradeSR seed `9 + seedOffset` (lines 671 and 688). Main parameters use
+offset zero; loop copies use `Config.FB_LOOP_SEED_OFFSET`, set to 100 in
+`RC20v2_Config.lua:82`. `LuaSystem/ModelSync.lua:81` forwards the seed into
+the noise relation, and `syncCommit` serializes numeric values times 65536.
+
+Direct static inspection of the v2 parser shows the final hexadecimal token
+accumulated into R12D at `0x3ce113`–`0x3ce14c`, shifted right 16 at
+`0x3ce176`, stored as the relation seed at `0x3ce240`, and passed to native
+NoiseGen reset at `0x3ce24d`–`0x3ce250`. These observations are separate from
+the earlier retained REA process evidence. This explicit v2 seed path replaces
+the v1 relation-index inference for Digital. The rack now uses 8/9 and Echo
+108/109 at activation, reset and Echo clear. Existing Flux-enabled sessions
+therefore follow a different trajectory than 0.26.5; parameter IDs/state format
+are unchanged. Standalone legacy Digital still retains its study seed controls.
+
+`tools/compare_native_digital_seeds.py` compares native reset at `0x513100`,
+parameter setup at `0x513130` and value generation at `0x513370` with C.
+All 40 state bytes match after reset, parameter updates and every generated
+value in 576 cases / 36,864 values. The native v2 setup calls `powf` at its
+shaping/compensation conversion points, while the v1 port used double `pow`
+there. `rs_noisegen_set_params_v2` and `rs_digital_flux_tick_v2` preserve the
+v2 float conversions for the rack without altering legacy callers. These
+primitive comparisons do not reconstruct the original full model scheduler.
