@@ -418,6 +418,49 @@ static void check_space_stretch(void) {
     retro_space_destroy(space);
 }
 
+static void check_space_convolution_partitions(void) {
+    enum { length = 4099 };
+    const float rates[] = {44100, 96000};
+    const unsigned blocks[] = {1, 17, 63, 64, 65, 127, 512};
+    float reference[2][length], render[2][length];
+    retro_space *space = retro_space_create();
+    retro_space_params params = retro_space_defaults();
+    params.level = 1;
+    params.dual_mono = params.stereo_mode = 1;
+    params.pre_delay_ms = 1.7f;
+    assert(space && retro_space_set(space, &params));
+    for (unsigned r = 0; r < sizeof(rates) / sizeof(*rates); ++r) {
+        assert(retro_space_prepare(space, rates[r]));
+        assert(retro_space_prepare_convolution(space));
+        for (unsigned type = 1; type < RETRO_SPACE_TYPE_COUNT; ++type) {
+            assert(retro_space_set_type(space, type));
+            assert(retro_space_set_stretch(space, .713f));
+            for (unsigned pass = 0; pass < 2; ++pass) {
+                retro_space_reset(space);
+                for (unsigned n = 0; n < length; ++n) {
+                    render[0][n] = .25f * sinf(n * .137f);
+                    render[1][n] = .19f * cosf(n * .101f);
+                }
+                for (unsigned offset = 0, block = 0; offset < length; ++block) {
+                    unsigned count = pass ? blocks[block % (sizeof(blocks) / sizeof(*blocks))] : length;
+                    if (count > length - offset)
+                        count = length - offset;
+                    retro_space_process(space, render[0] + offset, render[1] + offset, count);
+                    offset += count;
+                }
+                if (!pass) {
+                    memcpy(reference, render, sizeof(reference));
+                    for (unsigned n = 0; n < length; ++n)
+                        assert(isfinite(render[0][n]) && isfinite(render[1][n]));
+                } else {
+                    assert(memcmp(reference, render, sizeof(reference)) == 0);
+                }
+            }
+        }
+    }
+    retro_space_destroy(space);
+}
+
 static void check_rack_space(const clap_plugin_t *plugin) {
     set_parameter(plugin, 7025, 0);
     set_parameter(plugin, 7031, 1);
@@ -525,7 +568,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.20.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.21.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",
@@ -944,6 +987,7 @@ int main(int argc, char **argv) {
     check_echo(echo);
     check_echo_partitions(echo);
     check_space_stretch();
+    check_space_convolution_partitions();
     check_rack_space(echo);
     check_host_match(echo);
     echo->destroy(echo);

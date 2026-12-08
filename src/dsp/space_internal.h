@@ -10,7 +10,7 @@ typedef union {
     float values[0x1160/4];
 } rs_space_native;
 typedef struct {
-    unsigned delay;
+    float delay;
     float gain[2];
 } rs_space_ir_tap;
 

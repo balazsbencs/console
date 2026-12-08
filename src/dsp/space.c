@@ -125,10 +125,10 @@ static void set_ir_taps(retro_space *s) {
     const float end = .04f + .96f * decay;
 #ifdef RS_REFERENCE_SPACE
     const rs_space_ir_tap *source = reference_space_ir[mode];
-    const unsigned last = source[RS_SPACE_IR_TAPS - 1].delay;
+    const float last = source[RS_SPACE_IR_TAPS - 1].delay;
     for (unsigned i = 0; i < RS_SPACE_IR_TAPS; ++i) {
         rs_space_ir_tap *tap = &s->ir_taps[i];
-        tap->delay = (unsigned)((double)source[i].delay * s->stretch * s->rate / 48000 + .5);
+        tap->delay = (float)((double)source[i].delay * s->stretch * s->rate / 48000);
         const float position = (float)source[i].delay / last;
         const float fade = decay >= 1 ? 1 :
             (position > end ? 0 : expf(-4 * position * (1 / end - 1)));
@@ -143,8 +143,8 @@ static void set_ir_taps(retro_space *s) {
         const float u = (i + .75f * ir_random(&seed)) / RS_SPACE_IR_TAPS;
         const float position = onset + (duration - onset) * u * u;
         rs_space_ir_tap *tap = &s->ir_taps[i];
-        tap->delay = (unsigned)(position * s->stretch * s->rate + .5f);
-            const float fade = u * u > end ? 0 : expf(-space_modes[mode].damping * u * u / end);
+        tap->delay = position * s->stretch * s->rate;
+        const float fade = u * u > end ? 0 : expf(-space_modes[mode].damping * u * u / end);
         for (unsigned c = 0; c < 2; ++c) {
             const float random = 2 * ir_random(&seed) - 1;
             const float spring = space_modes[mode].spring ? cosf(position * (c ? 421 : 477)) : 1;
@@ -162,10 +162,15 @@ static void process_ir(retro_space *s, const float input[2], float output[2]) {
         float sum = 0;
         for (unsigned i = 0; i < RS_SPACE_IR_TAPS; ++i) {
             const rs_space_ir_tap *tap = &s->ir_taps[i];
-            if (tap->delay > s->ir_valid)
+            const unsigned whole = (unsigned)tap->delay;
+            if (whole > s->ir_valid)
                 break;
-            unsigned read = head >= tap->delay ? head - tap->delay : head + capacity - tap->delay;
-            sum += tap->gain[c] * history[read];
+            const float fraction = tap->delay - whole;
+            const unsigned read = head >= whole ? head - whole : head + capacity - whole;
+            const unsigned previous = read ? read - 1 : capacity - 1;
+            const float a = history[read];
+            const float b = whole < s->ir_valid ? history[previous] : 0;
+            sum += tap->gain[c] * (a + fraction * (b - a));
         }
         s->ir_low[c] += s->ir_low_feed * (sum - s->ir_low[c]);
         sum -= s->ir_low[c];

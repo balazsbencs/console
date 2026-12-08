@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.20.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.21.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -355,7 +355,9 @@ The portable convolution modes use generated sparse impulse responses.
 Building locally with the same `RETRO_REFERENCE_SOUNDS` option used for Tone
 selects 768 stereo taps per mode from the corresponding 2.0.1 captures.
 The tap selection keeps the strongest stereo sample in each time bin and
-normalizes the retained energy. Stretch scales tap positions and Decay shapes
+normalizes the retained energy. Fractional tap positions use linear
+interpolation when sample rate or Stretch shifts them between samples.
+Stretch scales tap positions and Decay shapes
 the tail. Changing type clears the previous reverb history. Full-length
 convolution and native audio parity remain open. Types marked with fixed
 Decay in the shipped table ignore the Decay control.
