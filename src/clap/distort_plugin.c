@@ -7,6 +7,8 @@
 #include "master_eq.h"
 #include "master_echo.h"
 #include "space_macro.h"
+#include "bitcolor.h"
+#include "digital_flux.h"
 #include "relations.h"
 #include "stereo_width.h"
 #include "varispeed.h"
@@ -52,6 +54,10 @@ static const parameter parameters[PARAM_COUNT] = {
     {"Predelay", 0, 300, 0}, {"Low Cut", 20, 20000, 20}, {"High Cut", 20, 20000, 20000},
     {"Flux", 0, 1, 0}, {"Space", 0, 1, 0},
     {"Pan", -1, 1, 0}, {"Width", -1, 1, 1}, {"Duck", 0, 1, 0}, {"Stretch", .5f, 2, 1}, {"Type", 0, RETRO_SPACE_TYPE_COUNT - 1, 0},
+    {"Enable", 0, 1, 0}, {"Amount", 0, 1, 0}, {"Rate / Bits", 0, 1, .5f},
+    {"Smooth", 0, 1, 0}, {"Sputter", 0, 1, 0}, {"Mix", 0, 1, 1}, {"Flux", 0, 1, 0},
+    {"Low Cut", 20, 20000, 20}, {"High Cut", 20, 20000, 20000}, {"Filter Mode", 0, 1, 0},
+    {"Digital", 0, 1, 0},
 };
 static const char *const character_names[] = {
     "Tube Pair", "Iron", "Crunch", "Heavy", "Zap", "Air Pressure", "Classic Pre", "Porta", "Tape",
@@ -73,7 +79,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.22.0",
+    .manual_url = "", .support_url = "", .version = "0.23.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
@@ -86,6 +92,12 @@ typedef struct {
 } space_slot;
 
 typedef struct {
+    retro_digital dsp;
+    rs_digital_flux flux;
+    unsigned remaining;
+} digital_slot;
+
+typedef struct {
     clap_plugin_t plugin;
     const clap_host_t *host;
     const clap_host_params_t *host_params;
@@ -96,6 +108,7 @@ typedef struct {
     rs_dist_v2_tube *dsp, *loop_distort;
     rs_master_echo echo;
     space_slot space, echo_space;
+    digital_slot digital, echo_digital;
     rs_master_echo_params echo_params;
     rs_master_compressor input_compressor, output_compressor;
     rs_master_compressor_targets compress;
@@ -135,7 +148,7 @@ static bool stepped(unsigned i) {
         i == MASTER_EQ || i == MASTER_LOW_HARD || i == MASTER_HIGH_HARD || i == MASTER_TONE_MODE ||
         i == MASTER_CLIP || i == VARISPEED_RATE || i == VARISPEED_RESYNC ||
         i == ECHO_ENABLE || i == ECHO_SYNC || i == ECHO_LINK || i == ECHO_SOLO || i == ECHO_SYNC_R ||
-        i == MASTER_MATCH || i == ECHO_THROW || i == ECHO_CLEAR || i == ECHO_REVERSE || i == ECHO_INVERT || i == SPACE_ENABLE || i == SPACE_TYPE;
+        i == MASTER_MATCH || i == ECHO_THROW || i == ECHO_CLEAR || i == ECHO_REVERSE || i == ECHO_INVERT || i == SPACE_ENABLE || i == SPACE_TYPE || i == DIGITAL_ENABLE || i == DIGITAL_CUT;
 }
 static bool valid_value(unsigned i, double value) {
     return i < PARAM_COUNT && isfinite(value) && value >= parameters[i].low && value <= parameters[i].high
@@ -360,6 +373,52 @@ static void process_space(instance *s, space_slot *slot, float amount, bool enab
     }
 }
 
+static void reset_digital(digital_slot *slot) {
+    rs_digital_flux_reset(&slot->flux, 0, 1);
+    retro_digital_reset(&slot->dsp);
+    slot->remaining = 0;
+}
+
+static void reset_echo_digital(void *context) {
+    instance *s = context;
+    reset_digital(&s->echo_digital);
+}
+
+static void process_digital(instance *s, digital_slot *slot, float amount, bool enabled,
+                            float *left, float *right, size_t count) {
+    const float *v = s->applied;
+    while (count) {
+        if (!slot->remaining) {
+            rs_digital_flux_tick(&slot->flux, s->rate, v[MAGNITUDE], v[DIGITAL_FLUX], amount);
+            retro_digital_params params = retro_digital_defaults();
+            params.normalized = 1;
+            rs_digital_flux_targets(&slot->flux, v[MAGNITUDE], amount, v[DIGITAL_BALANCE],
+                                    &params.bits, &params.rate);
+            params.smooth = v[DIGITAL_SMOOTH];
+            params.mix = v[DIGITAL_MIX];
+            params.round_error = -1 + v[DIGITAL_SPUTTER];
+            params.low = v[DIGITAL_LOW];
+            params.high = v[DIGITAL_HIGH];
+            params.focus = 1 - v[DIGITAL_CUT];
+            (void)retro_digital_set(&slot->dsp, &params);
+            slot->remaining = 64;
+        }
+        const size_t n = count < slot->remaining ? count : slot->remaining;
+        if (enabled && amount > 0)
+            retro_digital_process(&slot->dsp, left, right, left, right, n);
+        slot->remaining -= (unsigned)n;
+        count -= n;
+        left += n;
+        right += n;
+    }
+}
+
+static void process_echo_digital(void *context, float *left, float *right) {
+    instance *s = context;
+    process_digital(s, &s->echo_digital, s->applied[ECHO_DIGITAL],
+                    s->applied[ECHO_DIGITAL] > 0, left, right, 1);
+}
+
 static void process_echo_space(void *context, float *left, float *right) {
     instance *s = context;
     const float amount = s->applied[ECHO_SPACE];
@@ -407,8 +466,12 @@ static bool CLAP_ABI activate(const clap_plugin_t *plugin, double rate, uint32_t
         !retro_space_prepare(s->echo_space.dsp, s->rate) ||
         !retro_space_prepare_convolution(s->space.dsp) ||
         !retro_space_prepare_convolution(s->echo_space.dsp)) return false;
+    if (!retro_digital_prepare(&s->digital.dsp, s->rate) ||
+        !retro_digital_prepare(&s->echo_digital.dsp, s->rate)) return false;
     (void)rs_noise_comp_prepare(&s->space.duck, s->rate);
     (void)rs_noise_comp_prepare(&s->echo_space.duck, s->rate);
+    reset_digital(&s->digital);
+    reset_digital(&s->echo_digital);
     reset_space(&s->space, 0);
     reset_space(&s->echo_space, 1);
     rs_master_compressor_prepare(&s->input_compressor, s->rate);
@@ -447,6 +510,8 @@ static void CLAP_ABI reset(const clap_plugin_t *plugin) {
     rs_master_clip_reset(&s->master_clip);
     rs_varispeed_reset(&s->varispeed);
     rs_master_echo_reset(&s->echo);
+    reset_digital(&s->digital);
+    reset_digital(&s->echo_digital);
     reset_space(&s->space, 0);
     reset_space(&s->echo_space, 1);
     rs_dist_v2_tube_reset(s->loop_distort);
@@ -510,6 +575,7 @@ static void process_wet(instance *s, float *left, float *right, size_t count) {
     rs_varispeed_process(&s->varispeed, (unsigned)v[VARISPEED_RATE], v[MAGNITUDE],
                          v[VARISPEED_MIX], ldexp(.25, (int)v[VARISPEED_RESYNC]), left, right, count);
     rs_dist_v2_tube_process(s->dsp, left, right, count);
+    process_digital(s, &s->digital, v[DIGITAL_AMOUNT], v[DIGITAL_ENABLE] != 0, left, right, count);
     process_space(s, &s->space, v[SPACE_AMOUNT], v[SPACE_ENABLE] != 0, left, right, count);
     const unsigned pulses = atomic_exchange_explicit(&s->echo_pulses, 0, memory_order_relaxed);
     rs_master_echo_params first = s->echo_params;
@@ -663,8 +729,8 @@ static bool CLAP_ABI param_info(const clap_plugin_t *p, uint32_t index, clap_par
     info->default_value = parameters[index].initial;
     snprintf(info->name, sizeof(info->name), "%s", parameters[index].name);
     const bool global = index == BYPASS || index == MAGNITUDE || index >= OVERSAMPLING;
-    snprintf(info->module, sizeof(info->module), "%s", ((index >= ECHO_ENABLE && index < MASTER_MATCH) || (index >= ECHO_THROW && index <= ECHO_INVERT) || index == ECHO_SPACE)
-                 ? "Echo" : index >= SPACE_ENABLE ? "Space" : global ? "Master" : "Distort");
+    snprintf(info->module, sizeof(info->module), "%s", ((index >= ECHO_ENABLE && index < MASTER_MATCH) || (index >= ECHO_THROW && index <= ECHO_INVERT) || index == ECHO_SPACE || index == ECHO_DIGITAL)
+                 ? "Echo" : index >= DIGITAL_ENABLE ? "Digital" : index >= SPACE_ENABLE ? "Space" : global ? "Master" : "Distort");
     return true;
 }
 static bool CLAP_ABI param_value(const clap_plugin_t *p, clap_id id, double *value) {
@@ -672,11 +738,11 @@ static bool CLAP_ABI param_value(const clap_plugin_t *p, clap_id id, double *val
     *value = value_at(self(p), (unsigned)i); return true;
 }
 static const char *const *param_options(unsigned index) {
-    if (index == CUT) return filter_names;
+    if (index == CUT || index == DIGITAL_CUT) return filter_names;
     if (index == CHARACTER) return character_names;
     if (index == OVERSAMPLING || index == MASTER_EQ || index == MASTER_CLIP || index == ECHO_ENABLE || index == ECHO_SYNC ||
         index == ECHO_LINK || index == ECHO_SOLO || index == ECHO_SYNC_R || index == ECHO_THROW ||
-        index == ECHO_CLEAR || index == ECHO_REVERSE || index == ECHO_INVERT || index == SPACE_ENABLE) return on_off_names;
+        index == ECHO_CLEAR || index == ECHO_REVERSE || index == ECHO_INVERT || index == SPACE_ENABLE || index == DIGITAL_ENABLE) return on_off_names;
     if (index == MASTER_LOW_HARD || index == MASTER_HIGH_HARD) return slope_names;
     if (index == MASTER_TONE_MODE) return tone_modes;
     if (index == VARISPEED_RATE) return speed_names;
@@ -740,6 +806,7 @@ enum {
     V9_PARAM_COUNT = V7_PARAM_COUNT + SPACE_PAN - ECHO_FLUX,
     V10_PARAM_COUNT = V7_PARAM_COUNT + SPACE_STRETCH - ECHO_FLUX,
     V11_PARAM_COUNT = V7_PARAM_COUNT + SPACE_TYPE - ECHO_FLUX,
+    V12_PARAM_COUNT = V7_PARAM_COUNT + DIGITAL_ENABLE - ECHO_FLUX,
     SAVED_PARAM_COUNT = V7_PARAM_COUNT + PARAM_COUNT - ECHO_FLUX,
     STATE_SIZE = 12 + SAVED_PARAM_COUNT * 8
 };
@@ -748,7 +815,7 @@ static unsigned saved_parameter(unsigned record) {
 }
 static bool CLAP_ABI save_state(const clap_plugin_t *p, const clap_ostream_t *stream) {
     unsigned char data[STATE_SIZE]; memcpy(data, "RSV2", 4);
-    encode32(data + 4, 12); encode32(data + 8, SAVED_PARAM_COUNT);
+    encode32(data + 4, 13); encode32(data + 8, SAVED_PARAM_COUNT);
     for (unsigned i = 0; i < SAVED_PARAM_COUNT; ++i) {
         unsigned parameter = saved_parameter(i);
         encode32(data + 12 + i * 8, 7000 + parameter);
@@ -782,7 +849,8 @@ static bool CLAP_ABI load_state(const clap_plugin_t *p, const clap_istream_t *st
           (version == 9 && count == V9_PARAM_COUNT) ||
           (version == 10 && count == V10_PARAM_COUNT) ||
           (version == 11 && count == V11_PARAM_COUNT) ||
-          (version == 12 && count == SAVED_PARAM_COUNT))) return false;
+          (version == 12 && count == V12_PARAM_COUNT) ||
+          (version == 13 && count == SAVED_PARAM_COUNT))) return false;
     size_t size = 12 + count * 8;
     while (offset < size) {
         int64_t n = stream->read(stream, data + offset, size - offset);
@@ -850,6 +918,11 @@ static const clap_plugin_t *CLAP_ABI factory_create(const clap_plugin_factory_t 
     s->echo_space.dsp = retro_space_create();
     s->echo.process_return = process_echo_space;
     s->echo.return_context = s;
+    s->echo.process_loop = process_echo_digital;
+    s->echo.reset_loop = reset_echo_digital;
+    s->echo.loop_context = s;
+    s->digital.dsp.params = retro_digital_defaults();
+    s->echo_digital.dsp.params = retro_digital_defaults();
     if (!s->dsp || !s->loop_distort || !s->space.dsp || !s->echo_space.dsp) {
         retro_space_destroy(s->space.dsp);
         retro_space_destroy(s->echo_space.dsp);

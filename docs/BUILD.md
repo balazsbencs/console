@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.22.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.23.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -383,3 +383,15 @@ Porta uses its two envelope-driven saturation stages at the host sample
 rate. Tape uses the Play solver, stereo companding and independent phase
 compensation on the dry and Focus remainder paths. Its hysteresis and
 head-bump stages run at the higher rate when oversampling is active.
+
+
+Digital runs the existing recovered BitColor kernel after Distort and before
+Space. Enable, Amount, Rate / Bits, Smooth, Sputter, Mix, Flux, cutoffs and
+Focus/Cut are available in the rack editor and host automation. Echo Digital
+uses an independent BitColor instance inside the feedback path. The adapter
+ticks the existing Flux composition every 64 frames with explicit study seeds
+0 and 1. Its controls follow the earlier recovered Digital composition.
+The v2 preamp Drive stage and v2 Sputter curves remain open.
+
+State format `RSV2` v13 adds IDs 7068–7078. Versions 1–12 load with Digital
+disabled and Echo Digital at zero.

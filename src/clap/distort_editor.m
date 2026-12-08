@@ -59,7 +59,8 @@ static BOOL frequency_parameter(unsigned parameter)
 {
     return parameter == LOW_HZ || parameter == HIGH_HZ || parameter == MASTER_LOW ||
            parameter == MASTER_HIGH || parameter == MASTER_MID_HZ ||
-           parameter == ECHO_LOW || parameter == ECHO_HIGH || parameter == SPACE_LOW || parameter == SPACE_HIGH;
+           parameter == ECHO_LOW || parameter == ECHO_HIGH || parameter == SPACE_LOW || parameter == SPACE_HIGH ||
+           parameter == DIGITAL_LOW || parameter == DIGITAL_HIGH;
 }
 
 static NSString *format_parameter(unsigned parameter, double value)
@@ -482,6 +483,18 @@ static NSImage *load_rack_art(void)
     [self dial:SPACE_DUCK title:@"Space Duck" rect:NSMakeRect(spaceX + 92, 433, 83, 92) accent:green ivory:NO horizontal:NO];
     [self dial:SPACE_PAN title:@"Pan" rect:NSMakeRect(spaceX + 13, 566, 70, 40) accent:green ivory:NO horizontal:YES];
     [self dial:SPACE_WIDTH title:@"Width" rect:NSMakeRect(spaceX + 97, 566, 70, 40) accent:green ivory:NO horizontal:YES];
+    const CGFloat digitalX = first_column + column_pitch * 3;
+    NSColor *digitalColor = color(paint[3]);
+    [self dial:DIGITAL_AMOUNT title:@"Digital Amount" rect:NSMakeRect(digitalX + 43, 61, 94, 112) accent:digitalColor ivory:YES horizontal:NO];
+    [self dial:DIGITAL_BALANCE title:@"Rate / Bits" rect:NSMakeRect(digitalX + 13, 309, 154, 38) accent:digitalColor ivory:NO horizontal:YES];
+    [self dial:DIGITAL_SMOOTH title:@"Smooth" rect:NSMakeRect(digitalX + 5, 347, 83, 92) accent:digitalColor ivory:NO horizontal:NO];
+    [self dial:DIGITAL_SPUTTER title:@"Sputter" rect:NSMakeRect(digitalX + 92, 347, 83, 92) accent:digitalColor ivory:NO horizontal:NO];
+    [self dial:DIGITAL_MIX title:@"Digital Mix" rect:NSMakeRect(digitalX + 5, 433, 83, 92) accent:digitalColor ivory:NO horizontal:NO];
+    [self dial:DIGITAL_FLUX title:@"Digital Flux" rect:NSMakeRect(digitalX + 92, 433, 83, 92) accent:digitalColor ivory:NO horizontal:NO];
+    [self dial:DIGITAL_LOW title:@"Digital Low Cut" rect:NSMakeRect(digitalX + 13, 515, 70, 34) accent:digitalColor ivory:NO horizontal:YES];
+    [self dial:DIGITAL_HIGH title:@"Digital High Cut" rect:NSMakeRect(digitalX + 97, 515, 70, 34) accent:digitalColor ivory:NO horizontal:YES];
+    [self dial:ECHO_DIGITAL title:@"Echo Digital" rect:NSMakeRect(digitalX + 13, 577, 154, 28) accent:digitalColor ivory:NO horizontal:YES];
+    [self menuFor:DIGITAL_CUT title:@"Digital Filter Mode" rect:NSMakeRect(digitalX + 13, 551, 154, 23)];
     [self dial:MAGNITUDE title:@"MAGNITUDE" rect:NSMakeRect(816, 8, 267, 41)
           accent:color(0xb76255) ivory:YES horizontal:YES];
     const CGFloat masterWidth = (rack_width - 167) / master_labels().count;
@@ -559,6 +572,7 @@ static NSImage *load_rack_art(void)
         [self switchFor:ECHO_SYNC_R title:@"Sync R" rect:NSMakeRect(echoButtonX + echoButtonW, 620, echoButtonW, 22)],
         [self switchFor:ECHO_LINK title:@"Link" rect:NSMakeRect(echoButtonX, 649, echoButtonW, 22)],
         [self switchFor:ECHO_SOLO title:@"Solo" rect:NSMakeRect(echoButtonX + echoButtonW, 649, echoButtonW, 22)],
+        [self switchFor:DIGITAL_ENABLE title:@"Digital On" rect:NSMakeRect(digitalX + 97, 184, 78, 23)],
         [self switchFor:SPACE_ENABLE title:@"Space On" rect:NSMakeRect(spaceX + 100, 184, 75, 23)],
         [self switchFor:ECHO_REVERSE title:@"Rev" rect:NSMakeRect(echoButtonX, 678, echoButtonW, 22)],
         [self switchFor:ECHO_INVERT title:@"Inv" rect:NSMakeRect(echoButtonX + echoButtonW, 678, echoButtonW, 22)],
@@ -682,7 +696,7 @@ static NSImage *load_rack_art(void)
         const CGFloat x = first_column + column * column_pitch;
         plate(NSMakeRect(x, 179, column_width, 430), 6, color(column == 2 ? 0x32281b : 0x292620));
         plate(NSMakeRect(x, 179, column_width, 38), 5, color(shelf[column]));
-        if (column == 2 || column == 4) {
+        if (column == 2 || column == 3 || column == 4) {
             caption(sections[column], NSMakeRect(x + 9, 186, 98, 25), 16,
                     NSFontWeightHeavy, color(0x271e10), NSTextAlignmentLeft);
         } else {
@@ -694,7 +708,7 @@ static NSImage *load_rack_art(void)
         }
         plate(NSMakeRect(x + 1, 219, column_width - 2, 82), 0, color(shelf[column]));
         [self drawArtwork:column into:NSMakeRect(x + 1, 219, column_width - 2, 82)];
-        if (column != 2 && column != 4)
+        if (column != 2 && column != 3 && column != 4)
             [self drawDormantColumn:column at:x];
         else
             plate(NSMakeRect(x + 10, 528, column_width - 20, 1), 0, color(0x77633f));

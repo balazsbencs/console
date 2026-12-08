@@ -22,6 +22,9 @@ typedef struct {
 typedef struct {
     void (*process_return)(void *context, float *left, float *right);
     void *return_context;
+    void (*process_loop)(void *context, float *left, float *right);
+    void (*reset_loop)(void *context);
+    void *loop_context;
     float *line;
     size_t capacity, head, filled;
     float rate, cut[2][2], smooth_peak[2], delay[2];

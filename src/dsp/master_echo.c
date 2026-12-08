@@ -13,6 +13,8 @@ static void clear_grains(rs_master_echo *state) {
 }
 
 void rs_master_echo_reset(rs_master_echo *state) {
+    if (state->reset_loop)
+        state->reset_loop(state->loop_context);
     state->head = state->filled = 0;
     clear_grains(state);
     state->grain_index = 0;
@@ -150,6 +152,8 @@ static void begin_throw(rs_master_echo *state, const rs_master_echo_params *para
             state->throw_mute = fmaxf(0, round_trip - .015f);
             if (state->throw_only) {
                 state->throw_send = 0;
+                if (state->reset_loop)
+                    state->reset_loop(state->loop_context);
                 state->filled = 0;
                 clear_grains(state);
                 memset(state->cut, 0, sizeof(state->cut));
@@ -285,6 +289,8 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
         };
         rs_master_compressor_process(&state->compressor, compress, send, send + 1, 1);
         rs_dist_v2_tube_process(loop_distort, send, send + 1, 1);
+        if (state->process_loop)
+            state->process_loop(state->loop_context, send, send + 1);
         for (unsigned c = 0; c < 2; ++c) {
             float x = send[c];
             if (params->low > 20) {
