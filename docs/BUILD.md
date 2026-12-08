@@ -426,5 +426,7 @@ The C Wobble engine also has an optional v2 waveform path through
 `retro_wobble_wave_params` supplies per-layer shapes and per-channel/layer Warp
 and Morph. Initialize Warp to 0.5 and Morph to zero for neutral SineSquare,
 or pass NULL to restore the legacy path. The native-verified waveform core
-is not yet exposed as new CLAP controls or integrated into the rack editor.
+is exposed in standalone Wobble 0.3.0 through Waveform Mode, Wow/Flutter
+Shape and left/right Warp/Morph controls (IDs 2018–2024). Older states retain
+Legacy Sine mode. These controls are not yet integrated into the rack editor.
 See `docs/re/wobble-wave-v2.md` for evidence and remaining v2 work.

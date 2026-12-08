@@ -36,7 +36,7 @@ retro_configure_clap(retro_digital RetroStudyDigital local.retro-study.digital)
 add_library(retro_wobble MODULE src/clap/wobble_plugin.c src/dsp/wobble.c src/dsp/wobble_wave.c src/dsp/curves.c src/dsp/wobble_macro.c src/dsp/noisegen.c src/dsp/relations.c)
 target_include_directories(retro_wobble PRIVATE src/dsp third_party/clap/include)
 target_link_libraries(retro_wobble PRIVATE m)
-set_target_properties(retro_wobble PROPERTIES RETRO_CLAP_VERSION 0.2.0)
+set_target_properties(retro_wobble PROPERTIES RETRO_CLAP_VERSION 0.3.0)
 retro_configure_clap(retro_wobble RetroStudyWobble local.retro-study.wobble)
 
 add_library(retro_magnetic MODULE src/clap/magnetic_plugin.c src/dsp/magnetic.c src/dsp/curves.c src/dsp/magnetic_macro.c src/dsp/relations.c src/dsp/noisegen.c)

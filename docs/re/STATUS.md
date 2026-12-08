@@ -4,14 +4,16 @@ The [RC-20 2.0.1 global audio map](v2-global-audio.md) covers the original
 master routing, sample rate and buffer handling evidence, and Distort CLAP
 host regression coverage.
 
-## Wobble v2 waveform foundation
+## Standalone Wobble 0.3.0 waveform controls
 
 All twelve v2 waveform shapes, SineSquare morph and phase warp are ported to
 C and connected through an optional Wobble engine API. Native comparisons
 match 172,704 waveform and 18,504 warp cases exactly. Mixed-buffer and control
 transition CTests pass. See [waveform evidence and limits](wobble-wave-v2.md).
-These new controls are not yet exposed in CLAP or wired into the rack editor;
-full v2 Wobble smoothing, depth mapping, sync, Flux and Focus remain open.
+Standalone CLAP controls now expose Waveform Mode, both shape selectors and
+left/right Warp/Morph. States v1/v2 retain Legacy Sine mode; state v3 saves
+the new controls. The rack editor still has no Wobble integration, and full
+v2 smoothing, depth mapping, sync, Warp/Morph Flux and Focus remain open.
 
 ## Color Rack 0.27.0: Digital Drive and transitions
 

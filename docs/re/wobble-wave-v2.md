@@ -34,6 +34,33 @@ partitions at 32/48/192 kHz for all shapes, Warp/Morph changes at precise sample
 offsets, restoring legacy mode, rejection of invalid controls, and neutral
 Sine compatibility. This optional C path does not yet implement the full v2
 Wobbler's parameter smoothing, depth remapping, tempo sync, independent Warp/
-Morph Flux or Focus container. It is not exposed as new CLAP controls or
-integrated into the rack editor yet. Those remaining stages must be recovered
+Morph Flux or Focus container. Standalone CLAP 0.3.0 exposes the waveform
+controls, but they are not integrated into the rack editor yet. The remaining
+stages must be recovered
 and composed before claiming a complete v2 Wobble section.
+
+## Standalone CLAP 0.3.0
+
+Parameter IDs 2000–2017 retain their earlier meanings. Appended controls are:
+
+| ID | Control | Default |
+| --- | --- | --- |
+| 2018 | Waveform Mode: Legacy Sine / Shapes | Legacy Sine |
+| 2019 | Wow Shape, native IDs 0–11 | Sine / Square |
+| 2020 | Flutter Shape, native IDs 0–11 | Sine / Square |
+| 2021 | Warp L, physical 0.01–0.99 | 0.5 |
+| 2022 | Morph L, 0–1 | 0 |
+| 2023 | Warp R, physical 0.01–0.99 | 0.5 |
+| 2024 | Morph R, 0–1 | 0 |
+
+Each channel's Warp/Morph is shared by its Wow and Flutter layers; the two
+shape selectors remain independent. Morph affects Sine / Square only, as in
+the native function table. Waveform Mode is independent of the existing
+Direct/Macro control mode and does not change its depth or Flux mapping.
+It is a waveform selector, not a complete v2-engine switch.
+
+State `RSWB` v3 stores 25 controls. Versions 1 (10) and 2 (18) load with the
+waveform additions at their defaults and Legacy Sine enabled. Named shape
+values round-trip through host text conversion. Host tests compare CLAP and C
+renders with waveform changes, bypass and disable events at sample offsets,
+with fixed/irregular partitions and in-place processing at five sample rates.

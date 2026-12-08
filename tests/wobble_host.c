@@ -10,9 +10,9 @@
 #include <xmmintrin.h>
 #endif
 
-enum { PARAM_COUNT = 18, FRAMES = 4096, MAX_BLOCK = 512 };
-static const float defaults[PARAM_COUNT] = {.5f, .5f, .2f, .294f, 0, 1, 0, 0, 1, 0, 0, 0, .5f, 1, 0, 0, 0, 1};
-static const float settings[PARAM_COUNT] = {.83f, .61f, .37f, .79f, .27f, .72f, -.31f, .48f, 1, 0, 0, .7f, .3f, .6f, .8f, 1, 123, 456};
+enum { PARAM_COUNT = 25, FRAMES = 4096, MAX_BLOCK = 512 };
+static const float defaults[PARAM_COUNT] = {.5f, .5f, .2f, .294f, 0, 1, 0, 0, 1, 0, 0, 0, .5f, 1, 0, 0, 0, 1, 0, 1, 1, .5f, 0, .5f, 0};
+static const float settings[PARAM_COUNT] = {.83f, .61f, .37f, .79f, .27f, .72f, -.31f, .48f, 1, 0, 0, .7f, .3f, .6f, .8f, 1, 123, 456, 1, 3, 5, .3f, .8f, .7f, .4f};
 static const void *CLAP_ABI host_extension(const clap_host_t *host, const char *id) {
     (void)host; (void)id; return NULL;
 }
@@ -75,12 +75,17 @@ static void check_state(const clap_plugin_t *p) {
     assert(!state->load(p, &in)); check_values(p, defaults);
     m.data[m.size - 8] ^= 1; m.cursor = 0;
     assert(state->load(p, &in)); check_values(p, settings);
+    /* Version 2 restores its eighteen controls and leaves wave mode legacy. */
+    m.data[4] = 2; m.data[8] = 18; m.size = 12 + 18 * 8; m.cursor = 0;
+    assert(state->load(p, &in));
+    float old_v2[PARAM_COUNT]; memcpy(old_v2, defaults, sizeof(old_v2));
+    memcpy(old_v2, settings, 18 * sizeof(float)); check_values(p, old_v2);
     /* Old states have ten controls. New controls reset to their defaults. */
     m.data[4] = 1; m.data[8] = 10; m.size = 12 + 10 * 8; m.cursor = 0;
     assert(state->load(p, &in));
     float migrated[PARAM_COUNT]; memcpy(migrated, defaults, sizeof(migrated));
     memcpy(migrated, settings, 10 * sizeof(float)); check_values(p, migrated);
-    m.data[4] = 2; m.data[8] = PARAM_COUNT; m.size = 12 + PARAM_COUNT * 8; m.cursor = 0;
+    m.data[4] = 3; m.data[8] = PARAM_COUNT; m.size = 12 + PARAM_COUNT * 8; m.cursor = 0;
     assert(state->load(p, &in)); check_values(p, settings);
 }
 static void core_range(retro_wobble *core, const float *values, float input[2][FRAMES],
@@ -93,18 +98,25 @@ static void core_range(retro_wobble *core, const float *values, float input[2][F
             output[0] + first, output[1] + first, last - first);
     }
 }
-static void check_render(const clap_plugin_t *p, float rate) {
+static void core_wave(retro_wobble *core, const float *v) {
+    retro_wobble_wave_params wave = {.shape={(unsigned)v[19],(unsigned)v[20]},
+        .warp={{v[21],v[21]},{v[23],v[23]}}, .morph={{v[22],v[22]},{v[24],v[24]}}};
+    assert(retro_wobble_set_waveform(core, v[18] ? &wave : NULL));
+}
+static void check_render(const clap_plugin_t *p, float rate, int waveform) {
+    float initial[PARAM_COUNT]; memcpy(initial, settings, sizeof(initial));
+    initial[18] = (float)waveform;
     float input[2][FRAMES], expected[2][FRAMES], output[2][FRAMES], previous[2][FRAMES];
     for (unsigned i = 0; i < FRAMES; ++i) {
         input[0][i] = .7f * (float)sin(i * .071); input[1][i] = .4f * (float)cos(i * .093);
     }
     /* Several controls change at one offset; enable and bypass exercise different histories. */
-    const unsigned time[] = {7, 7, 7, 129, 237, 333, 389, 511};
-    const unsigned index[] = {0, 2, 6, 8, 8, 9, 9, 5};
-    const float value[] = {.24f, .86f, .63f, 0, 1, 1, 0, .19f};
+    const unsigned time[] = {7, 7, 7, 129, 237, 333, 389, 511, 1021, 1021, 1021, 2053, 3071};
+    const unsigned index[] = {0, 2, 6, 8, 8, 9, 9, 5, 19, 21, 24, 18, 18};
+    const float value[] = {.24f, .86f, .63f, 0, 1, 1, 0, .19f, 1, .8f, .9f, 0, (float)waveform};
     enum { CHANGES = sizeof(time) / sizeof(time[0]) };
     for (unsigned pass = 0; pass < 2; ++pass) {
-        set_values(p, settings);
+        set_values(p, initial);
         assert(p->activate(p, rate, 1, MAX_BLOCK)); assert(p->start_processing(p));
         /* Populate delay and smoothing history so reset must clear real audio state. */
         float *warm_in[] = {input[0], input[1]}, *warm_out[] = {output[0], output[1]};
@@ -115,16 +127,17 @@ static void check_render(const clap_plugin_t *p, float rate) {
         assert(p->process(p, &warmup) != CLAP_PROCESS_ERROR);
         p->reset(p);
         retro_wobble *core = retro_wobble_create(); assert(core);
-        float current[PARAM_COUNT]; memcpy(current, settings, sizeof(current));
+        float current[PARAM_COUNT]; memcpy(current, initial, sizeof(current));
         retro_wobble_params cp = core_params(current);
         assert(retro_wobble_set(core, &cp) && retro_wobble_prepare(core, rate));
+        core_wave(core, current);
         retro_wobble_reset(core);
         unsigned first = 0, change = 0;
         while (change < CHANGES) {
             unsigned last = time[change]; core_range(core, current, input, expected, first, last);
             do { current[index[change]] = value[change]; ++change; }
             while (change < CHANGES && time[change] == last);
-            cp = core_params(current); assert(retro_wobble_set(core, &cp)); first = last;
+            cp = core_params(current); assert(retro_wobble_set(core, &cp)); core_wave(core, current); first = last;
         }
         core_range(core, current, input, expected, first, FRAMES);
         retro_wobble_destroy(core);
@@ -169,7 +182,7 @@ static void check_macro_render(const clap_plugin_t *plugin) {
     enum { N = 8192 };
     float input[2][N], output[2][N], expected[2][N], previous[2][N];
     float initial[PARAM_COUNT]; memcpy(initial, settings, sizeof(initial));
-    initial[10] = 1;
+    initial[10] = 1; initial[18] = 0;
     for (unsigned i = 0; i < N; ++i) {
         input[0][i] = .7f * (float)sin(i * .071);
         input[1][i] = .4f * (float)cos(i * .093);
@@ -251,6 +264,7 @@ int main(int argc, char **argv) {
     assert(factory && factory->get_plugin_count(factory) == 1);
     const clap_plugin_descriptor_t *descriptor = factory->get_plugin_descriptor(factory, 0);
     assert(descriptor && !strcmp(descriptor->id, "local.retro-study.wobble"));
+    assert(!strcmp(descriptor->version, "0.3.0"));
     assert(!factory->get_plugin_descriptor(factory, 1));
     assert(!factory->create_plugin(factory, &host, "invalid.id"));
     const clap_plugin_t *p = factory->create_plugin(factory, &host, descriptor->id);
@@ -274,11 +288,17 @@ int main(int argc, char **argv) {
         assert(params->text_to_value(p, info.id, text, &parsed));
         assert(fabs(parsed - info.default_value) < 1e-7);
     }
+    {
+        char text[64]; double value;
+        assert(params->value_to_text(p, 2019, 3, text, sizeof(text)) && !strcmp(text, "Square"));
+        assert(params->text_to_value(p, 2019, "Square", &value) && value == 3);
+        assert(!params->text_to_value(p, 2019, "1.5", &value));
+    }
     check_values(p, defaults); check_state(p);
     assert(!p->activate(p, 999, 1, MAX_BLOCK));
     assert(!p->activate(p, 1536001, 1, MAX_BLOCK));
     const float rates[] = {48000, 96000, 1000, 384000, 44100};
-    for (unsigned i = 0; i < sizeof(rates) / sizeof(rates[0]); ++i) check_render(p, rates[i]);
+    for (unsigned i = 0; i < sizeof(rates) / sizeof(rates[0]); ++i) for (int waveform = 0; waveform < 2; ++waveform) check_render(p, rates[i], waveform);
     check_macro_render(p);
     p->destroy(p); entry->deinit(); assert(dlclose(library) == 0);
     puts("Wobble CLAP ABI, state, reset, in-place partitions and sample-offset automation passed");

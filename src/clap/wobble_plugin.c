@@ -16,7 +16,7 @@ _Static_assert(sizeof(float) == 4, "State format requires 32-bit floats");
 
 enum { WOW_DEPTH, FLUTTER_DEPTH, WOW_RATE, FLUTTER_RATE, STEREO_PHASE, MIX,
        LFO_NOISE, NOISE_SCALE, ENABLE, BYPASS, CONTROL_MODE, AMOUNT, BALANCE,
-       MAGNITUDE, FLUX, STEREO, WOW_SEED, FLUTTER_SEED, PARAM_COUNT };
+       MAGNITUDE, FLUX, STEREO, WOW_SEED, FLUTTER_SEED, WAVE_MODE, WOW_SHAPE, FLUTTER_SHAPE, WARP, MORPH, RIGHT_WARP, RIGHT_MORPH, PARAM_COUNT };
 typedef struct { const char *name; float low, high, initial; } parameter;
 static const parameter parameters[PARAM_COUNT] = {
     {"Wow Depth", 0, 1, 0.5f}, {"Flutter Depth", 0, 1, 0.5f},
@@ -28,14 +28,21 @@ static const parameter parameters[PARAM_COUNT] = {
     {"Wow / Flutter Balance", 0, 1, 0.5f}, {"Magnitude", 0, 1, 1},
     {"Flux", 0, 1, 0}, {"Stereo", 0, 1, 0},
     {"Wow Flux Seed", 0, 65535, 0}, {"Flutter Flux Seed", 0, 65535, 1},
+    {"Waveform Mode", 0, 1, 0}, {"Wow Shape", 0, 11, 1}, {"Flutter Shape", 0, 11, 1},
+    {"Warp L", .01f, .99f, .5f}, {"Morph L", 0, 1, 0},
+    {"Warp R", .01f, .99f, .5f}, {"Morph R", 0, 1, 0},
 };
+static const char *const shape_names[] = {"Sine", "Sine / Square", "Triangle", "Square",
+    "Saw Up", "Saw Down", "3 Steps Up", "3 Steps Down", "4 Steps Up", "4 Steps Down",
+    "6 Steps Up", "6 Steps Down"};
+static const char *const wave_modes[] = {"Legacy Sine", "Shapes"};
 static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
     CLAP_PLUGIN_FEATURE_CHORUS, CLAP_PLUGIN_FEATURE_STEREO, NULL};
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.wobble",
     .name = "Retro Study Wobble", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.2.0",
-    .description = "Recovered Wobble kernel with Amount/Balance/Magnitude and two Flux paths. Explicit study seeds; original model timing pending.",
+    .manual_url = "", .support_url = "", .version = "0.3.0",
+    .description = "Recovered Wobble kernel with optional v2 waveform controls. Full v2 delay graph and model timing pending.",
     .features = features,
 };
 typedef struct {
@@ -59,7 +66,7 @@ static float value_at(const instance *s, unsigned index) {
     return bits_float(atomic_load_explicit(&s->values[index], memory_order_relaxed));
 }
 static bool stepped(unsigned i) { return i == BYPASS || i == ENABLE || i == CONTROL_MODE ||
-    i == STEREO || i == WOW_SEED || i == FLUTTER_SEED; }
+    i == STEREO || i == WOW_SEED || i == FLUTTER_SEED || i == WAVE_MODE || i == WOW_SHAPE || i == FLUTTER_SHAPE; }
 static bool valid_value(unsigned i, double value) {
     return i < PARAM_COUNT && isfinite(value) && value >= parameters[i].low && value <= parameters[i].high
         && (!stepped(i) || value == floor(value));
@@ -74,6 +81,14 @@ static void apply_dsp_values(instance *s) {
         rs_wobble_macro_apply(&s->macro, v[MAGNITUDE], v[FLUX], v[AMOUNT],
                               v[BALANCE], v[STEREO], &p);
     (void)retro_wobble_set(s->dsp, &p);
+    if (v[WAVE_MODE] != 0) {
+        retro_wobble_wave_params wave = {.shape={(unsigned)v[WOW_SHAPE], (unsigned)v[FLUTTER_SHAPE]},
+            .warp={{v[WARP],v[WARP]},{v[RIGHT_WARP],v[RIGHT_WARP]}},
+            .morph={{v[MORPH],v[MORPH]},{v[RIGHT_MORPH],v[RIGHT_MORPH]}}};
+        (void)retro_wobble_set_waveform(s->dsp, &wave);
+    } else {
+        (void)retro_wobble_set_waveform(s->dsp, NULL);
+    }
 }
 static void reset_macro(instance *s) {
     rs_wobble_macro_reset(&s->macro, (int32_t)s->applied[WOW_SEED], (int32_t)s->applied[FLUTTER_SEED]);
@@ -214,16 +229,29 @@ static bool CLAP_ABI param_text(const clap_plugin_t *p, clap_id id, double value
     (void)p; int i = index_for(id);
     if (i < 0 || !text || capacity == 0 || !isfinite(value) ||
         value < parameters[i].low || value > parameters[i].high) return false;
-    int n = snprintf(text, capacity, "%.9g", value);
+    int n;
+    if (i == WAVE_MODE || i == WOW_SHAPE || i == FLUTTER_SHAPE) {
+        if (!valid_value((unsigned)i, value)) return false;
+        const char *name = i == WAVE_MODE ? wave_modes[(unsigned)value] : shape_names[(unsigned)value];
+        n = snprintf(text, capacity, "%s", name);
+    } else n = snprintf(text, capacity, "%.9g", value);
     return n >= 0 && (uint32_t)n < capacity;
 }
 static bool CLAP_ABI param_parse(const clap_plugin_t *p, clap_id id, const char *text, double *value) {
     (void)p; int i = index_for(id);
     if (i < 0 || !text || !value) return false;
+    if (i == WAVE_MODE || i == WOW_SHAPE || i == FLUTTER_SHAPE) {
+        unsigned count = i == WAVE_MODE ? 2 : 12;
+        const char *const *names = i == WAVE_MODE ? wave_modes : shape_names;
+        for (unsigned j = 0; j < count; ++j)
+            if (!strcmp(text, names[j])) { *value = j; return true; }
+    }
     char *end; double parsed = strtod(text, &end);
     float rounded = (float)parsed;
     if (end == text || *end || !isfinite(parsed) || !isfinite(rounded) ||
         rounded < parameters[i].low || rounded > parameters[i].high) return false;
+    if ((i == WAVE_MODE || i == WOW_SHAPE || i == FLUTTER_SHAPE) &&
+        !valid_value((unsigned)i, parsed)) return false;
     *value = parsed < parameters[i].low ? parameters[i].low :
         parsed > parameters[i].high ? parameters[i].high : parsed;
     return true;
@@ -242,7 +270,7 @@ static uint32_t decode32(const unsigned char *in) {
 enum { STATE_SIZE = 12 + PARAM_COUNT * 8 };
 static bool CLAP_ABI save_state(const clap_plugin_t *p, const clap_ostream_t *stream) {
     unsigned char data[STATE_SIZE]; memcpy(data, "RSWB", 4);
-    encode32(data + 4, 2); encode32(data + 8, PARAM_COUNT);
+    encode32(data + 4, 3); encode32(data + 8, PARAM_COUNT);
     for (unsigned i = 0; i < PARAM_COUNT; ++i) {
         encode32(data + 12 + i * 8, 2000 + i);
         encode32(data + 16 + i * 8, float_bits(value_at(self(p), i)));
@@ -263,7 +291,7 @@ static bool CLAP_ABI load_state(const clap_plugin_t *p, const clap_istream_t *st
         offset += (size_t)n;
     }
     uint32_t version = decode32(data + 4), count = decode32(data + 8);
-    if (memcmp(data, "RSWB", 4) || !((version == 1 && count == 10) || (version == 2 && count == PARAM_COUNT))) return false;
+    if (memcmp(data, "RSWB", 4) || !((version == 1 && count == 10) || (version == 2 && count == 18) || (version == 3 && count == PARAM_COUNT))) return false;
     size_t size = 12 + count * 8;
     while (offset < size) {
         int64_t n = stream->read(stream, data + offset, size - offset);
