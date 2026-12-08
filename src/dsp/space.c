@@ -1,6 +1,7 @@
 #include "space_internal.h"
 #include <math.h>
 #include <stdlib.h>
+#include <stdbool.h>
 static const size_t offsets[14] = {0x108, 0x140, 0x178, 0x218, 0x2b8, 0x2f0, 0x328,
                                    0x360, 0x398, 0x3d0, 0x408, 0x440, 0x4e0, 0x518};
 static float clamp(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
@@ -77,7 +78,7 @@ int retro_space_prepare_convolution(retro_space *s) {
 }
 
 int retro_space_set_type(retro_space *s, unsigned type) {
-    if (!s || type > RETRO_SPACE_HALL || (type && !s->ir_capacity))
+    if (!s || type >= RETRO_SPACE_TYPE_COUNT || (type && !s->ir_capacity))
         return 0;
     s->type = type;
     return 1;
@@ -97,36 +98,56 @@ static float ir_random(uint32_t *state) {
 
 #endif
 
+static const struct {
+    const char *name;
+    bool fixed_decay, spring;
+    float onset, duration, damping;
+} space_modes[] = {
+#define SPACE_MODE(name, file, gain, fixed, onset, duration, damping, spring) \
+    {name, fixed, spring, onset, duration, damping},
+#include "space_modes.inc"
+#undef SPACE_MODE
+};
+#ifdef RS_REFERENCE_SPACE
+_Static_assert(sizeof(reference_space_ir) / sizeof(*reference_space_ir) == RETRO_SPACE_TYPE_COUNT - 1,
+               "Space reference table must cover every convolution type");
+#endif
+
+const char *retro_space_type_name(unsigned type) {
+    if (type >= RETRO_SPACE_TYPE_COUNT)
+        return NULL;
+    return type ? space_modes[type - 1].name : "Classic";
+}
+
 static void set_ir_taps(retro_space *s) {
     const unsigned mode = s->active_type - 1;
+    const float decay = space_modes[mode].fixed_decay ? 1 : s->p.decay;
+    const float end = .04f + .96f * decay;
 #ifdef RS_REFERENCE_SPACE
     const rs_space_ir_tap *source = reference_space_ir[mode];
-    const float end = .04f + .96f * s->p.decay;
     const unsigned last = source[RS_SPACE_IR_TAPS - 1].delay;
     for (unsigned i = 0; i < RS_SPACE_IR_TAPS; ++i) {
         rs_space_ir_tap *tap = &s->ir_taps[i];
         tap->delay = (unsigned)((double)source[i].delay * s->stretch * s->rate / 48000 + .5);
         const float position = (float)source[i].delay / last;
-        const float fade = s->p.decay >= 1 ? 1 :
+        const float fade = decay >= 1 ? 1 :
             (position > end ? 0 : expf(-4 * position * (1 / end - 1)));
         for (unsigned c = 0; c < 2; ++c)
             tap->gain[c] = source[i].gain[c] * fade;
     }
 #else
-    const float onset[] = {.003f, .009f, .023f};
-    const float duration[] = {.76f, .94f, 1.2f};
-    const float damping[] = {4.8f, 4.0f, 3.8f};
+    const float onset = space_modes[mode].onset;
+    const float duration = space_modes[mode].duration;
     uint32_t seed = 41u + mode * 261u;
     for (unsigned i = 0; i < RS_SPACE_IR_TAPS; ++i) {
         const float u = (i + .75f * ir_random(&seed)) / RS_SPACE_IR_TAPS;
-        const float position = onset[mode] + (duration[mode] - onset[mode]) * u * u;
+        const float position = onset + (duration - onset) * u * u;
         rs_space_ir_tap *tap = &s->ir_taps[i];
         tap->delay = (unsigned)(position * s->stretch * s->rate + .5f);
-        const float end = .04f + .96f * s->p.decay;
-        const float fade = u * u > end ? 0 : expf(-damping[mode] * u * u / end);
+            const float fade = u * u > end ? 0 : expf(-space_modes[mode].damping * u * u / end);
         for (unsigned c = 0; c < 2; ++c) {
             const float random = 2 * ir_random(&seed) - 1;
-            const float spring = mode == 0 ? cosf(position * (c ? 421 : 477)) : 1;
+            const float spring = space_modes[mode].spring ? cosf(position * (c ? 421 : 477)) : 1;
             tap->gain[c] = .42f * fade * random * spring;
         }
     }

@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.19.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.20.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -350,14 +350,15 @@ shares the main Space settings with its own Amount. Predelay ranges from
 0 to 100 ms in the classic kernel. Stretch scales the classic resonator and
 diffuser delays from 50% to 200% in both paths. Delay lengths latch every
 64 frames and changing Stretch resets the resonator and diffuser delay lines.
-Space Type offers Classic plus Dual Springs, Plate and Large Hall.
+Space Type offers Classic and all 32 convolution types from the 2.0.1 table.
 The portable convolution modes use generated sparse impulse responses.
 Building locally with the same `RETRO_REFERENCE_SOUNDS` option used for Tone
 selects 768 stereo taps per mode from the corresponding 2.0.1 captures.
 The tap selection keeps the strongest stereo sample in each time bin and
 normalizes the retained energy. Stretch scales tap positions and Decay shapes
 the tail. Changing type clears the previous reverb history. Full-length
-convolution, native audio parity and the other v2 modes remain open.
+convolution and native audio parity remain open. Types marked with fixed
+Decay in the shipped table ignore the Decay control.
 
 State format `RSV2` v12 saves parameter IDs 7000–7046 and 7050–7067.
 Versions 1–11 load with Classic Space.

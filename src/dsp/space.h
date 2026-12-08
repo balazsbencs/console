@@ -12,7 +12,14 @@ retro_space_params retro_space_defaults(void);
 retro_space *retro_space_create(void);
 void retro_space_destroy(retro_space *s);
 int retro_space_set(retro_space *s,const retro_space_params *p);
-enum { RETRO_SPACE_CLASSIC, RETRO_SPACE_SPRINGS, RETRO_SPACE_PLATE, RETRO_SPACE_HALL };
+enum {
+    RETRO_SPACE_CLASSIC = 0,
+    RETRO_SPACE_TYPE_COUNT = 1
+#define SPACE_MODE(...) + 1
+#include "space_modes.inc"
+#undef SPACE_MODE
+};
+const char *retro_space_type_name(unsigned type);
 int retro_space_prepare_convolution(retro_space *s);
 int retro_space_set_type(retro_space *s, unsigned type);
 int retro_space_set_stretch(retro_space *s, float stretch);

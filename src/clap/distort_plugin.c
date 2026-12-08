@@ -51,7 +51,7 @@ static const parameter parameters[PARAM_COUNT] = {
     {"Enable", 0, 1, 0}, {"Amount", 0, 1, 0}, {"Decay", 0, 1, 1},
     {"Predelay", 0, 100, 0}, {"Low Cut", 20, 20000, 20}, {"High Cut", 20, 20000, 20000},
     {"Flux", 0, 1, 0}, {"Space", 0, 1, 0},
-    {"Pan", -1, 1, 0}, {"Width", -1, 1, 1}, {"Duck", 0, 1, 0}, {"Stretch", .5f, 2, 1}, {"Type", 0, RETRO_SPACE_HALL, 0},
+    {"Pan", -1, 1, 0}, {"Width", -1, 1, 1}, {"Duck", 0, 1, 0}, {"Stretch", .5f, 2, 1}, {"Type", 0, RETRO_SPACE_TYPE_COUNT - 1, 0},
 };
 static const char *const character_names[] = {
     "Tube Pair", "Iron", "Crunch", "Heavy", "Zap", "Air Pressure", "Classic Pre", "Porta", "Tape",
@@ -73,7 +73,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.19.0",
+    .manual_url = "", .support_url = "", .version = "0.20.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
@@ -672,8 +672,6 @@ static bool CLAP_ABI param_value(const clap_plugin_t *p, clap_id id, double *val
     *value = value_at(self(p), (unsigned)i); return true;
 }
 static const char *const *param_options(unsigned index) {
-    static const char *const space_types[] = {"Classic", "Dual Springs", "Plate", "Large Hall"};
-    if (index == SPACE_TYPE) return space_types;
     if (index == CUT) return filter_names;
     if (index == CHARACTER) return character_names;
     if (index == OVERSAMPLING || index == MASTER_EQ || index == MASTER_CLIP || index == ECHO_ENABLE || index == ECHO_SYNC ||
@@ -690,7 +688,8 @@ static bool CLAP_ABI param_text(const clap_plugin_t *p, clap_id id, double value
     if (i < 0 || !text || capacity == 0 || !isfinite(value) ||
         value < parameters[i].low || value > parameters[i].high) return false;
     const char *const *options = param_options((unsigned)i);
-    const char *option = options ? options[(unsigned)value] : NULL;
+    const char *option = i == SPACE_TYPE ? retro_space_type_name((unsigned)value) :
+        options ? options[(unsigned)value] : NULL;
     const char *format = "%.9g";
     if (i == INPUT_GAIN || i == OUTPUT_GAIN) format = "%.9g dB";
     if (i == ECHO_PITCH) format = "%.9g st";
@@ -702,6 +701,9 @@ static bool CLAP_ABI param_parse(const clap_plugin_t *p, clap_id id, const char 
     (void)p; int i = index_for(id);
     if (i < 0 || !text || !value) return false;
     const char *const *options = param_options((unsigned)i);
+    if (i == SPACE_TYPE)
+        for (unsigned option = 0; option < RETRO_SPACE_TYPE_COUNT; ++option)
+            if (!strcmp(text, retro_space_type_name(option))) { *value = option; return true; }
     if (options)
         for (unsigned option = 0; option <= (unsigned)parameters[i].high; ++option)
             if (!strcmp(text, options[option])) { *value = option; return true; }

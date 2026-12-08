@@ -2,21 +2,18 @@
 """Build a sparse stereo tap table from a local 2.0.1 Sounds.xpak."""
 import argparse
 import math
+import re
 from pathlib import Path
 
-from prepare_tone_ir import capture
+from prepare_tone_ir import read_stereo_capture
 from unpack_xpak import catalog
 
 
-CAPTURES = (
-    ("Cab 3 Stereo Mixed Springs_2_MD421-409.wav", 9),
-    ("Plate.wav", 9),
-    ("LargeHall.wav", 10),
-)
+MODE_ROW = re.compile(r'^SPACE_MODE\("[^"]+", "([^"]+)", (\d+),', re.M)
 TAP_COUNT = 768
 
 
-def tap_table(channels):
+def tap_table(rate, channels):
     left, right = channels
     energy = [l*l + r*r for l, r in zip(left, right)]
     count = len(energy)
@@ -25,18 +22,22 @@ def tap_table(channels):
         for i in range(TAP_COUNT)
     ]
     gain = math.sqrt(sum(energy) / sum(energy[i] for i in selected))
-    return [(i, left[i] * gain, right[i] * gain) for i in selected]
+    return [(round(i * 48000 / rate), left[i] * gain, right[i] * gain) for i in selected]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("modes", type=Path)
     args = parser.parse_args()
     data = args.archive.read_bytes()
     entries = catalog(data)
-    tables = [tap_table(capture(data, entries, filename, makeup))
-              for filename, makeup in CAPTURES]
+    captures = MODE_ROW.findall(args.modes.read_text())
+    if not captures:
+        raise ValueError(f"No Space modes in {args.modes}")
+    tables = [tap_table(*read_stereo_capture(data, entries, filename, int(makeup)))
+              for filename, makeup in captures]
     max_frame = max(table[-1][0] for table in tables)
     lines = [
         f"enum {{ RS_SPACE_REF_TAPS = {TAP_COUNT}, RS_SPACE_REF_LAST_FRAME = {max_frame} }};",

@@ -432,7 +432,14 @@ static void check_rack_space(const clap_plugin_t *plugin) {
     assert(plugin->start_processing(plugin));
     double unducked = 0;
     double previous_ir = 0;
-    for (unsigned mode = 0; mode < 11; ++mode) {
+    const clap_plugin_params_t *space_params = plugin->get_extension(plugin, CLAP_EXT_PARAMS);
+    for (unsigned type = 0; type < RETRO_SPACE_TYPE_COUNT; ++type) {
+        char label[64];
+        double result;
+        assert(space_params->value_to_text(plugin, 7067, type, label, sizeof(label)));
+        assert(space_params->text_to_value(plugin, 7067, label, &result) && result == type);
+    }
+    for (unsigned mode = 0; mode < RETRO_SPACE_TYPE_COUNT + 7; ++mode) {
         const bool echo = mode == 2 || mode == 10;
         set_parameter(plugin, 7030, mode == 0 || echo ? 1 : 0);
         set_parameter(plugin, 7055, mode != 0 && !echo ? 1 : 0);
@@ -440,7 +447,7 @@ static void check_rack_space(const clap_plugin_t *plugin) {
         set_parameter(plugin, 7063, mode == 3 ? 1 : 0);
         set_parameter(plugin, 7064, mode == 4 ? 0 : 1);
         set_parameter(plugin, 7065, mode == 6 ? 1 : 0);
-        set_parameter(plugin, 7067, mode >= 7 ? (mode == 10 ? 3 : mode - 6) : 0);
+        set_parameter(plugin, 7067, mode >= 7 ? (mode == 10 ? 3 : mode - (mode > 10 ? 7 : 6)) : 0);
         plugin->reset(plugin);
         double tail = 0;
         for (unsigned block = 0; block < 64; ++block) {
@@ -518,7 +525,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.19.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.20.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",

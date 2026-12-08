@@ -9,19 +9,27 @@ from io import BytesIO
 from unpack_xpak import catalog, decode_stream
 
 
-def capture(data, entries, filename, makeup):
+def read_stereo_capture(data, entries, filename, makeup):
     entry = next(item for item in entries if Path(item['name']).name == filename)
     offset = entry['offset']
     payload = decode_stream(data[offset:offset + entry['size']])
     with wave.open(BytesIO(payload)) as wav:
-        if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) != (48000, 2, 3):
+        rate = wav.getframerate()
+        if (wav.getnchannels(), wav.getsampwidth()) != (2, 3):
             raise ValueError(f'Unexpected format for {filename}')
         pcm = wav.readframes(wav.getnframes())
     channels = [[int.from_bytes(pcm[i:i + 3], 'little', signed=True)
                  for i in range(c * 3, len(pcm), 6)] for c in range(2)]
     energy = sum(x * x for channel in channels for x in channel) / 2
     gain = .125 * 10 ** (makeup / 20) / math.sqrt(energy)
-    return [[x * gain for x in channel] for channel in channels]
+    return rate, [[x * gain for x in channel] for channel in channels]
+
+
+def capture(data, entries, filename, makeup):
+    rate, channels = read_stereo_capture(data, entries, filename, makeup)
+    if rate != 48000:
+        raise ValueError(f'Unexpected sample rate for {filename}')
+    return channels
 
 
 def main():
