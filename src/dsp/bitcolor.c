@@ -74,7 +74,7 @@ int retro_digital_prepare(retro_digital *dsp, float sample_rate) {
 
 /* REA 0x345df0, with explicit physical and original normalized control modes.
  * Circular history, quantizer and post-smoothing follow original operation order. */
-static void update_controls(retro_digital *dsp) {
+static void update_controls_mode(retro_digital *dsp, int v2) {
     const retro_digital_params *p = &dsp->params;
     dsp->feedback_gain = 1.0f / (p->feedback * -0.77f + 1.0f);
     dsp->rate_state = denormal_round(dsp->bits_pole * dsp->rate_state +
@@ -108,7 +108,14 @@ static void update_controls(retro_digital *dsp) {
     float bit_ramp = ramp(dsp->bits_state, 1.0f, 4.0f);
     float aa = p->aa2 * (1.0f - bit_ramp) * aa_scale;
     dsp->slew_limit = aa >= 0.00001f ? 1.0f / (aa * aa * 0.008f * dsp->sample_rate) : 10000.0f;
-    aa = 1.0f - p->aa3 * aa_scale * bit_ramp * (1.0f - ramp(dsp->bits_state, 4.0f, 10.0f));
+    if (v2) {
+        /* v2 0x4d6692: group the two bit ramps before Smooth and AA3. */
+        float shape = bit_ramp * (1.0f - ramp(dsp->bits_state, 4.0f, 10.0f));
+        shape = aa_scale * shape;
+        aa = 1.0f - p->aa3 * shape;
+    } else {
+        aa = 1.0f - p->aa3 * aa_scale * bit_ramp * (1.0f - ramp(dsp->bits_state, 4.0f, 10.0f));
+    }
     float cutoff = ((aa * 0.04f) / (aa * -0.92f + 1.0f + -0.04f)) * 19800.0f + 200.0f;
     /* This output filter is not Nyquist-clamped in the observed code. */
     dsp->output_feed = 1.0f - expf((cutoff / dsp->sample_rate) * -6.2831855f);
@@ -135,6 +142,8 @@ static void update_controls(retro_digital *dsp) {
         dsp->channels[1].phase = p->stereo * 0.5f + dsp->channels[0].phase;
     dsp->control_remaining = 64;
 }
+
+static void update_controls(retro_digital *dsp) { update_controls_mode(dsp, 0); }
 
 static float quantize(float input, float levels, float step, float gain, float rounding) {
     float centered = input + -1.0f;
@@ -256,7 +265,10 @@ void retro_digital_process_preamp(retro_digital *dsp, retro_digital_preamp *prea
                            const float *left, const float *right,
                            float *out_left, float *out_right, size_t frames) {
     for (size_t i = 0; i < frames; ++i) {
-        if (!dsp->control_remaining) update_controls(dsp);
+        if (!dsp->control_remaining) {
+            if (preamp) update_controls_mode(dsp, 1);
+            else update_controls(dsp);
+        }
         if (preamp) retro_digital_preamp_tick(preamp);
         dsp->mix_state = denormal_round(dsp->mix_pole * dsp->mix_state + dsp->mix_feed * dsp->wet_target);
         dsp->gain_state = denormal_round(dsp->mix_pole * dsp->gain_state + dsp->mix_feed * dsp->gain_target);

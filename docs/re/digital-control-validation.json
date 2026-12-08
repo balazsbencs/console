@@ -1,0 +1,29 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 896,
+  "fields": [
+    "hp_feed",
+    "hp_pole",
+    "lp_feed",
+    "lp_pole",
+    "slew_limit",
+    "output_feed",
+    "bits_state",
+    "rate_state",
+    "mod_phase",
+    "feedback_gain",
+    "advance"
+  ],
+  "sample_rates": [
+    32000,
+    44100,
+    48000,
+    88200,
+    96000,
+    176400,
+    192000
+  ],
+  "max_absolute_error": 0,
+  "bitwise_equal": true,
+  "limits": "Synthetic getters and supplied Fit3/log conversions; excludes model propagation, audio and lifecycle"
+}

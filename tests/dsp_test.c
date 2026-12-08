@@ -159,7 +159,26 @@ static void check_dist_v2(void) {
     assert(fabsf(cut[0][0]) < fabsf(band[0][0]));
 }
 
+static void check_v2_digital_coefficients(void) {
+    retro_digital_params p = retro_digital_defaults();
+    p.normalized = 1; p.bits = .3216089904308319f; p.rate = .4297219216823578f;
+    p.smooth = .2986818552017212f;
+    retro_digital legacy = {0}, v2 = {0};
+    assert(retro_digital_set(&legacy, &p) && retro_digital_set(&v2, &p));
+    assert(retro_digital_prepare(&legacy, 32000) && retro_digital_prepare(&v2, 32000));
+    retro_digital_preamp preamp = {0};
+    retro_digital_preamp_map(&preamp, 0, 1, 32000);
+    float sample = 0, out_l, out_r;
+    retro_digital_process(&legacy, &sample, &sample, &out_l, &out_r, 1);
+    retro_digital_process_preamp(&v2, &preamp, &sample, &sample, &out_l, &out_r, 1);
+    /* Native v2 fixture; tolerate a final libm rounding bit across platforms. */
+    assert(fabsf(v2.output_feed - .9405633807182312f) < 1e-7f);
+    assert(fabsf(legacy.output_feed - .9405632019042969f) < 1e-7f);
+    assert(v2.output_feed != legacy.output_feed);
+}
+
 int main(void) {
+    check_v2_digital_coefficients();
     check_dist_v2();
     retro_digital_params p = retro_digital_defaults();
     p.smooth = 0.67f; p.feedback = 0.81f; p.rate = 127.0f;

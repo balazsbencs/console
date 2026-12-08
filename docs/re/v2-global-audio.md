@@ -332,3 +332,38 @@ Coefficients are supplied to both implementations. These checks do not prove
 coefficient mapping/preparation, rate-target calculation, full graph composition
 or plugin lifecycle parity. The C helper extraction preserves operation order
 and the existing public DSP parameter contract.
+
+## Digital control-derived coefficients
+
+`tools/compare_native_digital_controls.py` calls v2 preparation at `0x4d5c90`
+and the complete process routine at `0x4d5f80` with zero audio channels, so
+its control calculations run without the sample loop. The probe replaces
+four model getter helpers with synthetic raw/physical/metadata access and
+binds the process's exp2f, expf and powf imports to system libm. Fit3 and log
+metadata conversion callbacks are supplied by the already recovered C helpers;
+this fixture does not independently establish those native conversions or
+observer notification behavior. No plugin constructor or installer runs.
+
+Across 896 normalized-mode cases (seven rates, Focus and Cut, randomized
+controls, explicit endpoints, modulation extremes and crossed cutoffs), all eleven observed fields match exactly:
+Focus/Cut feed/pole values, output slew limit and filter feed, smoothed bit
+and rate state, LFO phase, feedback gain and final rate advance. The preparation routine also
+supplies the native 320 Hz and 10 Hz smoother coefficients. Each case starts
+from settled targets; ongoing model propagation and reset sequencing remain
+outside the comparison. The report is `digital-control-validation.json`.
+
+The comparison exposed one operation-order difference. At `0x4d6692`–
+`0x4d66c4`, v2 multiplies the two bit ramps together, multiplies that result
+by Smooth's scale, then by AA3 before subtracting from unity. The older C
+kernel multiplied AA3 first. Before correction, output-feed differences
+reached 1.7881393432617188e-07 in this fixture; other compared fields agreed.
+The rack/Echo path now selects v2 grouping when processing with its preamp.
+The standalone legacy path keeps its earlier ordering. A portable DSP fixture
+checks the distinguishing control setting through both processing APIs.
+
+The probe captures the final rate-advance register at `0x4d6e90` by redirecting
+its stack store into unused synthetic-state space. This patch is used only
+with zero channels; the replaced stack value is not read by an audio loop.
+The comparison does not validate dynamic transitions, macro dependency
+propagation or full plugin lifecycle. Matching the supplied metadata conversions is not a claim
+of executing the original complete model.
