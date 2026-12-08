@@ -47,9 +47,17 @@ static void invalidate_controls(retro_space *s) {
 }
 retro_space *retro_space_create(void) {
     retro_space *s = calloc(1, sizeof(*s));
-    if (s)
+    if (s) {
         s->p = retro_space_defaults();
+        s->stretch = 1;
+    }
     return s;
+}
+int retro_space_set_stretch(retro_space *s, float stretch) {
+    if (!s || !isfinite(stretch) || stretch < .5f || stretch > 2)
+        return 0;
+    s->stretch = stretch;
+    return 1;
 }
 void retro_space_destroy(retro_space *s) {
     if (s) {
@@ -141,7 +149,9 @@ static void begin(retro_space *s) {
         s->batch_int[0] = 1;
         return;
     }
-    if (!SPACE_B(s, 0x31c) || !SPACE_B(s, 0x354) || !SPACE_B(s, 0x434) || SPACE_B(s, 0x651)) {
+    if (!SPACE_B(s, 0x31c) || !SPACE_B(s, 0x354) || !SPACE_B(s, 0x434) || SPACE_B(s, 0x651) ||
+        s->stretch != s->active_stretch) {
+        s->active_stretch = s->stretch;
         SPACE_B(s, 0x651) = 0;
         float spread = (get(s, 0x328) == 1 && get(s, 0x408) == 1) ? 1.f : 0.f;
         float det = get(s, 0x2f0) * spread;
@@ -150,7 +160,7 @@ static void begin(retro_space *s) {
                 size_t b = 0x8e0 + c * 0x428 + n * 0x48;
                 float note = c ? (float)(23 + n) - det : det + (float)(23 + n);
                 float f = (float)((exp2(((double)note + -69.0) / 12.0) * 440.0) / (double)s->rate);
-                float len = 1.f / f;
+                float len = (1.f / f) * s->active_stretch;
                 SPACE_F(s, b + 0x38) = len;
                 length(s, b, (int)(len + .5f));
             }
@@ -159,7 +169,7 @@ static void begin(retro_space *s) {
             for (unsigned n = 0; n < 4; n++)
                 length(
                     s, 0xc48 + c * 0x428 + n * 0x30,
-                    (int)(((spread * .0005215419f) * (c ? .5f : -.5f) + times[n]) * s->rate + .5f));
+                    (int)(((spread * .0005215419f) * (c ? .5f : -.5f) + times[n]) * s->rate * s->active_stretch + .5f));
         SPACE_F(s, 0x644) = -1;
     }
     float decay = get(s, 0x140);

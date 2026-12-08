@@ -12,7 +12,7 @@ typedef union {
 struct retro_space {
     rs_space_native native;
     retro_space_params p;
-    float rate;
+    float rate, stretch, active_stretch;
     unsigned remaining;
     float batch[256];
     int32_t batch_int[32];

@@ -472,6 +472,7 @@ static NSImage *load_rack_art(void)
     const CGFloat spaceX = first_column + column_pitch * 4;
     NSColor *green = color(paint[4]);
     [self dial:SPACE_AMOUNT title:@"Space Amount" rect:NSMakeRect(spaceX + 43, 61, 94, 112) accent:green ivory:YES horizontal:NO];
+    [self dial:SPACE_STRETCH title:@"Stretch" rect:NSMakeRect(spaceX + 16, 309, 148, 40) accent:green ivory:NO horizontal:YES];
     [self dial:SPACE_DECAY title:@"Decay" rect:NSMakeRect(spaceX + 5, 347, 83, 92) accent:green ivory:NO horizontal:NO];
     [self dial:SPACE_PREDELAY title:@"Predelay" rect:NSMakeRect(spaceX + 92, 347, 83, 92) accent:green ivory:NO horizontal:NO];
     [self dial:SPACE_FLUX title:@"Space Flux" rect:NSMakeRect(spaceX + 5, 433, 83, 92) accent:green ivory:NO horizontal:NO];
@@ -693,7 +694,7 @@ static NSImage *load_rack_art(void)
         plate(NSMakeRect(x + 1, 219, column_width - 2, 82), 0, color(shelf[column]));
         [self drawArtwork:column into:NSMakeRect(x + 1, 219, column_width - 2, 82)];
         if (column == 4)
-            caption(@"Classic Resonator", NSMakeRect(x + 8, 318, column_width - 16, 20), 11,
+            caption(@"Classic Resonator", NSMakeRect(x + 8, 299, column_width - 16, 12), 9,
                     NSFontWeightSemibold, color(0xddcfac), NSTextAlignmentCenter);
         else if (column != 2)
             [self drawDormantColumn:column at:x];

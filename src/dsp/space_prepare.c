@@ -43,7 +43,7 @@ static int initialize(retro_space *s,float rate,int reuse) {
     for(unsigned i=0;i<12;++i) {
         double hz=exp2(((double)(i+22)+-69.0)/12.0)*440.0;
         float normalized=(float)(hz/(double)rate);
-        unsigned capacity=(unsigned)(1.0f/normalized)+1;
+        unsigned capacity=(unsigned)(2.0f/normalized)+1;
         for(unsigned c=0;c<2;++c) {
             size_t o=0x8e0+c*0x428+i*0x48;
             if(!delay(s,o,capacity,1,reuse?previous_pointer(&previous,o+16):NULL)) goto fail;
@@ -54,7 +54,7 @@ static int initialize(retro_space *s,float rate,int reuse) {
         unsigned length=(unsigned)(rate*seconds[i]+.5f);if(!length) length=1;
         for(unsigned c=0;c<2;++c) {
             size_t o=0xc48+c*0x428+i*0x30;
-            if(!delay(s,o,length,length,reuse?previous_pointer(&previous,o+16):NULL)) goto fail;
+            if(!delay(s,o,2*length+1,length,reuse?previous_pointer(&previous,o+16):NULL)) goto fail;
             SPACE_F(s,o+0x28)=.5f;
         }
     }

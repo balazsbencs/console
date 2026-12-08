@@ -2,6 +2,7 @@
 #include "dist_v2_tube.h"
 #include "master_dynamics.h"
 #include "master_echo.h"
+#include "space.h"
 #include "tone_convolution.h"
 #include <stdlib.h>
 
@@ -47,7 +48,7 @@ static const clap_event_header_t *CLAP_ABI event_at(const clap_input_events_t *e
 }
 
 typedef struct {
-    uint8_t bytes[516];
+    uint8_t bytes[524];
     size_t size, offset;
 } state_buffer;
 
@@ -383,6 +384,40 @@ static void check_echo_partitions(const clap_plugin_t *plugin) {
     }
 }
 
+static void check_space_stretch(void) {
+    retro_space *space = retro_space_create();
+    retro_space_params params = retro_space_defaults();
+    params.level = 1;
+    params.pre_delay_ms = 0;
+    params.allpass = 0;
+    assert(space && retro_space_set(space, &params));
+    assert(!retro_space_set_stretch(space, 0) && !retro_space_set_stretch(space, 2.01f));
+    const float rates[] = {44100, 96000};
+    const float stretch[] = {.5f, 1, 2};
+    for (unsigned r = 0; r < sizeof(rates) / sizeof(*rates); ++r) {
+        assert(retro_space_prepare(space, rates[r]));
+        unsigned first[3] = {0};
+        for (unsigned i = 0; i < 3; ++i) {
+            assert(retro_space_set_stretch(space, stretch[i]));
+            retro_space_reset(space);
+            float left[8192] = {.5f}, right[8192] = {0};
+            for (unsigned offset = 0; offset < 8192; offset += 128) {
+                retro_space_process(space, left + offset, right + offset, 17);
+                retro_space_process(space, left + offset + 17, right + offset + 17, 111);
+            }
+            for (unsigned n = 1; n < 8192; ++n) {
+                assert(isfinite(left[n]) && isfinite(right[n]));
+                if (!first[i] && fabsf(left[n]) > 1e-6f)
+                    first[i] = n;
+            }
+            assert(first[i] > 0);
+        }
+        assert(abs((int)first[1] - 2 * (int)first[0]) <= 3);
+        assert(abs((int)first[2] - 2 * (int)first[1]) <= 3);
+    }
+    retro_space_destroy(space);
+}
+
 static void check_rack_space(const clap_plugin_t *plugin) {
     set_parameter(plugin, 7025, 0);
     set_parameter(plugin, 7031, 1);
@@ -476,7 +511,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.16.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.17.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",
@@ -608,6 +643,7 @@ int main(int argc, char **argv) {
     set_parameter(plugin, 7054, 1);
     set_parameter(plugin, 7056, .75);
     set_parameter(plugin, 7064, -.5);
+    set_parameter(plugin, 7066, 1.5);
     assert(state->save(plugin, &writer) && saved.size == sizeof(saved.bytes));
     set_parameter(plugin, 7052, 0);
     set_parameter(plugin, 7054, 0);
@@ -620,6 +656,13 @@ int main(int argc, char **argv) {
     assert(params->get_value(plugin, 7054, &value) && value == 1);
     assert(params->get_value(plugin, 7056, &value) && value == .75);
     assert(params->get_value(plugin, 7064, &value) && value == -.5);
+    assert(params->get_value(plugin, 7066, &value) && value == 1.5);
+    saved.bytes[4] = 10;
+    saved.bytes[8] = 63;
+    saved.size = 12 + 63 * 8;
+    saved.offset = 0;
+    assert(state->load(plugin, &reader));
+    assert(params->get_value(plugin, 7066, &value) && value == 1);
     saved.bytes[4] = 9;
     saved.bytes[8] = 60;
     saved.size = 12 + 60 * 8;
@@ -878,6 +921,7 @@ int main(int argc, char **argv) {
     check_native_grain_fixture();
     check_echo(echo);
     check_echo_partitions(echo);
+    check_space_stretch();
     check_rack_space(echo);
     check_host_match(echo);
     echo->destroy(echo);
