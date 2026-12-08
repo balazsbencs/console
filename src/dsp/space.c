@@ -59,8 +59,85 @@ int retro_space_set_stretch(retro_space *s, float stretch) {
     s->stretch = stretch;
     return 1;
 }
+int retro_space_prepare_convolution(retro_space *s) {
+    if (!s || !s->rate)
+        return 0;
+    unsigned capacity = (unsigned)ceilf(2.4f * s->rate) + 2;
+    float *history = realloc(s->ir_history, 2 * capacity * sizeof(float));
+    if (!history)
+        return 0;
+    s->ir_history = history;
+    s->ir_capacity = capacity;
+    s->ir_head = s->ir_valid = 0;
+    return 1;
+}
+
+int retro_space_set_type(retro_space *s, unsigned type) {
+    if (!s || type > RETRO_SPACE_HALL || (type && !s->ir_capacity))
+        return 0;
+    s->type = type;
+    return 1;
+}
+
+static void reset_ir(retro_space *s) {
+    s->ir_head = s->ir_valid = 0;
+    memset(s->ir_low, 0, sizeof(s->ir_low));
+    memset(s->ir_high, 0, sizeof(s->ir_high));
+}
+
+static float ir_random(uint32_t *state) {
+    *state = *state * 1664525u + 1013904223u;
+    return (float)(*state >> 8) * 0x1p-24f;
+}
+
+static void set_ir_taps(retro_space *s) {
+    const unsigned mode = s->active_type - 1;
+    const float onset[] = {.003f, .009f, .023f};
+    const float duration[] = {.76f, .94f, 1.2f};
+    const float damping[] = {4.8f, 4.0f, 3.8f};
+    uint32_t seed = 41u + mode * 261u;
+    for (unsigned i = 0; i < RS_SPACE_IR_TAPS; ++i) {
+        const float u = (i + .75f * ir_random(&seed)) / RS_SPACE_IR_TAPS;
+        const float position = onset[mode] + (duration[mode] - onset[mode]) * u * u;
+        rs_space_ir_tap *tap = &s->ir_taps[i];
+        tap->delay = (unsigned)(position * s->stretch * s->rate + .5f);
+        const float end = .04f + .96f * s->p.decay;
+        const float fade = u * u > end ? 0 : expf(-damping[mode] * u * u / end);
+        for (unsigned c = 0; c < 2; ++c) {
+            const float random = 2 * ir_random(&seed) - 1;
+            const float spring = mode == 0 ? cosf(position * (c ? 421 : 477)) : 1;
+            tap->gain[c] = .42f * fade * random * spring;
+        }
+    }
+}
+
+static void process_ir(retro_space *s, const float input[2], float output[2]) {
+    const unsigned head = s->ir_head, capacity = s->ir_capacity;
+    for (unsigned c = 0; c < 2; ++c) {
+        float *history = s->ir_history + c * capacity;
+        history[head] = input[c];
+        float sum = 0;
+        for (unsigned i = 0; i < RS_SPACE_IR_TAPS; ++i) {
+            const rs_space_ir_tap *tap = &s->ir_taps[i];
+            if (tap->delay > s->ir_valid)
+                break;
+            unsigned read = head >= tap->delay ? head - tap->delay : head + capacity - tap->delay;
+            sum += tap->gain[c] * history[read];
+        }
+        s->ir_low[c] += s->ir_low_feed * (sum - s->ir_low[c]);
+        sum -= s->ir_low[c];
+        s->ir_high[c] += s->ir_high_feed * (sum - s->ir_high[c]);
+        output[c] = s->ir_high[c];
+    }
+    if (++s->ir_head == capacity)
+        s->ir_head = 0;
+    if (s->ir_valid < capacity - 1)
+        ++s->ir_valid;
+}
+
 void retro_space_destroy(retro_space *s) {
     if (s) {
+        free(s->ir_history);
         rs_space_free_state(s);
         free(s);
     }
@@ -80,12 +157,15 @@ int retro_space_prepare(retro_space *s, float rate) {
     if (!rs_space_prepare_state(s, rate))
         return 0;
     s->rate = rate;
+    s->ir_stretch = 0;
+    reset_ir(s);
     invalidate_controls(s);
     s->remaining = 0;
     return 1;
 }
 void retro_space_reset(retro_space *s) {
     if (s && s->rate) {
+        reset_ir(s);
         cache(s);
         rs_space_rewind_state(s);
         invalidate_controls(s);
@@ -147,7 +227,24 @@ static void begin(retro_space *s) {
     }
     if (get(s, 0x108) <= .5f || get(s, 0x2b8) <= 0) {
         s->batch_int[0] = 1;
+        reset_ir(s);
         return;
+    }
+    if (s->type != s->active_type) {
+        s->active_type = s->type;
+        reset_ir(s);
+        rs_space_clear_state(s);
+        s->ir_stretch = 0;
+    }
+    if (s->active_type) {
+        if (s->ir_stretch != s->stretch || s->ir_decay != s->p.decay) {
+            set_ir_taps(s);
+            s->ir_stretch = s->stretch;
+            s->ir_decay = s->p.decay;
+        }
+        s->ir_low_feed = 1 - expf(-6.2831855f * fminf(.49f, s->p.dampen_hz / s->rate));
+        s->ir_high_feed = s->p.soften_hz >= 22050 ? 1 :
+            1 - expf(-6.2831855f * fminf(.49f, s->p.soften_hz / s->rate));
     }
     if (!SPACE_B(s, 0x31c) || !SPACE_B(s, 0x354) || !SPACE_B(s, 0x434) || SPACE_B(s, 0x651) ||
         s->stretch != s->active_stretch) {
@@ -277,9 +374,10 @@ static void sample(retro_space *s, float *l, float *r, retro_space_wet_stage sta
     if (dual)
         in[1] = cubic(s, 1, delay);
     float out[2] = {0, 0}, scale = s->batch_int[3] ? .15f : 1.f;
-    in[0] *= scale;
-    in[1] *= scale;
-    for (unsigned c = 0; c < (s->batch_int[1] ? 2u : 1u); c++) {
+    if (s->active_type) {
+        if (!dual) in[1] = in[0];
+        process_ir(s, in, out);
+    } else for (unsigned c = 0; c < (s->batch_int[1] ? 2u : 1u); c++) {
         float sum = 0;
         for (unsigned g = 0; g < 3; g++) {
             float v[4];
@@ -295,7 +393,7 @@ static void sample(retro_space *s, float *l, float *r, retro_space_wet_stage sta
                 float lp = SPACE_F(s, h + 0xd0) * SPACE_F(s, 0x68c) + mix * SPACE_F(s, 0x684);
                 SPACE_F(s, h + 0xd0) = lp;
                 v[n] = lp * .3f + mix * .7f;
-                advance(s, b, in[dual ? c : 0] - SPACE_F(s, b + 0x3c) * v[n], 0);
+                advance(s, b, in[dual ? c : 0] * scale - SPACE_F(s, b + 0x3c) * v[n], 0);
             }
             sum += ((v[1] + v[0]) + v[2]) + v[3];
         }
@@ -308,7 +406,7 @@ static void sample(retro_space *s, float *l, float *r, retro_space_wet_stage sta
     }
     float f = (float)(i + 1) * .015625f, dry = f * s->batch[3] + s->batch[1],
           wet = f * s->batch[4] + s->batch[2];
-    float wet_l = out[0], wet_r = out[s->batch_int[1] ? 1 : 0];
+    float wet_l = out[0], wet_r = out[s->active_type || s->batch_int[1] ? 1 : 0];
     if (stage)
         stage(context, &wet_l, &wet_r, left, right);
     *l = wet * wet_l + dry * left;

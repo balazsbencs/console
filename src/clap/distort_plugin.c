@@ -51,7 +51,7 @@ static const parameter parameters[PARAM_COUNT] = {
     {"Enable", 0, 1, 0}, {"Amount", 0, 1, 0}, {"Decay", 0, 1, 1},
     {"Predelay", 0, 100, 0}, {"Low Cut", 20, 20000, 20}, {"High Cut", 20, 20000, 20000},
     {"Flux", 0, 1, 0}, {"Space", 0, 1, 0},
-    {"Pan", -1, 1, 0}, {"Width", -1, 1, 1}, {"Duck", 0, 1, 0}, {"Stretch", .5f, 2, 1},
+    {"Pan", -1, 1, 0}, {"Width", -1, 1, 1}, {"Duck", 0, 1, 0}, {"Stretch", .5f, 2, 1}, {"Type", 0, RETRO_SPACE_HALL, 0},
 };
 static const char *const character_names[] = {
     "Tube Pair", "Iron", "Crunch", "Heavy", "Zap", "Air Pressure", "Classic Pre", "Porta", "Tape",
@@ -73,7 +73,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.17.0",
+    .manual_url = "", .support_url = "", .version = "0.18.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
@@ -135,7 +135,7 @@ static bool stepped(unsigned i) {
         i == MASTER_EQ || i == MASTER_LOW_HARD || i == MASTER_HIGH_HARD || i == MASTER_TONE_MODE ||
         i == MASTER_CLIP || i == VARISPEED_RATE || i == VARISPEED_RESYNC ||
         i == ECHO_ENABLE || i == ECHO_SYNC || i == ECHO_LINK || i == ECHO_SOLO || i == ECHO_SYNC_R ||
-        i == MASTER_MATCH || i == ECHO_THROW || i == ECHO_CLEAR || i == ECHO_REVERSE || i == ECHO_INVERT || i == SPACE_ENABLE;
+        i == MASTER_MATCH || i == ECHO_THROW || i == ECHO_CLEAR || i == ECHO_REVERSE || i == ECHO_INVERT || i == SPACE_ENABLE || i == SPACE_TYPE;
 }
 static bool valid_value(unsigned i, double value) {
     return i < PARAM_COUNT && isfinite(value) && value >= parameters[i].low && value <= parameters[i].high
@@ -348,6 +348,7 @@ static void process_space(instance *s, space_slot *slot, float amount, bool enab
             rs_space_macro_apply(&slot->macro, v[MAGNITUDE], amount, v[SPACE_FLUX], &params);
             (void)retro_space_set(slot->dsp, &params);
             (void)retro_space_set_stretch(slot->dsp, v[SPACE_STRETCH]);
+            (void)retro_space_set_type(slot->dsp, (unsigned)v[SPACE_TYPE]);
             slot->remaining = 64;
         }
         const size_t n = count < slot->remaining ? count : slot->remaining;
@@ -403,7 +404,9 @@ static bool CLAP_ABI activate(const clap_plugin_t *plugin, double rate, uint32_t
         !rs_dist_v2_tube_prepare_oversampling(s->loop_distort, s->rate, s->oversampling) ||
         !rs_master_eq_prepare(&s->master_eq, s->rate) ||
         !retro_space_prepare(s->space.dsp, s->rate) ||
-        !retro_space_prepare(s->echo_space.dsp, s->rate)) return false;
+        !retro_space_prepare(s->echo_space.dsp, s->rate) ||
+        !retro_space_prepare_convolution(s->space.dsp) ||
+        !retro_space_prepare_convolution(s->echo_space.dsp)) return false;
     (void)rs_noise_comp_prepare(&s->space.duck, s->rate);
     (void)rs_noise_comp_prepare(&s->echo_space.duck, s->rate);
     reset_space(&s->space, 0);
@@ -653,7 +656,7 @@ static bool CLAP_ABI param_info(const clap_plugin_t *p, uint32_t index, clap_par
     if (stepped(index)) info->flags |= CLAP_PARAM_IS_STEPPED;
     if (index == CUT || index == CHARACTER || index == OVERSAMPLING ||
         index == MASTER_LOW_HARD || index == MASTER_HIGH_HARD || index == MASTER_TONE_MODE ||
-        index == VARISPEED_RATE || index == VARISPEED_RESYNC)
+        index == VARISPEED_RATE || index == VARISPEED_RESYNC || index == SPACE_TYPE)
         info->flags |= CLAP_PARAM_IS_ENUM;
     if (index == BYPASS) info->flags |= CLAP_PARAM_IS_BYPASS;
     info->min_value = parameters[index].low; info->max_value = parameters[index].high;
@@ -669,6 +672,8 @@ static bool CLAP_ABI param_value(const clap_plugin_t *p, clap_id id, double *val
     *value = value_at(self(p), (unsigned)i); return true;
 }
 static const char *const *param_options(unsigned index) {
+    static const char *const space_types[] = {"Classic", "Dual Springs", "Plate", "Large Hall"};
+    if (index == SPACE_TYPE) return space_types;
     if (index == CUT) return filter_names;
     if (index == CHARACTER) return character_names;
     if (index == OVERSAMPLING || index == MASTER_EQ || index == MASTER_CLIP || index == ECHO_ENABLE || index == ECHO_SYNC ||
@@ -732,6 +737,7 @@ enum {
     V8_PARAM_COUNT = V7_PARAM_COUNT + SPACE_ENABLE - ECHO_FLUX,
     V9_PARAM_COUNT = V7_PARAM_COUNT + SPACE_PAN - ECHO_FLUX,
     V10_PARAM_COUNT = V7_PARAM_COUNT + SPACE_STRETCH - ECHO_FLUX,
+    V11_PARAM_COUNT = V7_PARAM_COUNT + SPACE_TYPE - ECHO_FLUX,
     SAVED_PARAM_COUNT = V7_PARAM_COUNT + PARAM_COUNT - ECHO_FLUX,
     STATE_SIZE = 12 + SAVED_PARAM_COUNT * 8
 };
@@ -740,7 +746,7 @@ static unsigned saved_parameter(unsigned record) {
 }
 static bool CLAP_ABI save_state(const clap_plugin_t *p, const clap_ostream_t *stream) {
     unsigned char data[STATE_SIZE]; memcpy(data, "RSV2", 4);
-    encode32(data + 4, 11); encode32(data + 8, SAVED_PARAM_COUNT);
+    encode32(data + 4, 12); encode32(data + 8, SAVED_PARAM_COUNT);
     for (unsigned i = 0; i < SAVED_PARAM_COUNT; ++i) {
         unsigned parameter = saved_parameter(i);
         encode32(data + 12 + i * 8, 7000 + parameter);
@@ -773,7 +779,8 @@ static bool CLAP_ABI load_state(const clap_plugin_t *p, const clap_istream_t *st
           (version == 8 && count == V8_PARAM_COUNT) ||
           (version == 9 && count == V9_PARAM_COUNT) ||
           (version == 10 && count == V10_PARAM_COUNT) ||
-          (version == 11 && count == SAVED_PARAM_COUNT))) return false;
+          (version == 11 && count == V11_PARAM_COUNT) ||
+          (version == 12 && count == SAVED_PARAM_COUNT))) return false;
     size_t size = 12 + count * 8;
     while (offset < size) {
         int64_t n = stream->read(stream, data + offset, size - offset);

@@ -9,11 +9,21 @@ typedef union {
     uint32_t words[0x1160/4];
     float values[0x1160/4];
 } rs_space_native;
+enum { RS_SPACE_IR_TAPS = 192 };
+typedef struct {
+    unsigned delay;
+    float gain[2];
+} rs_space_ir_tap;
+
 struct retro_space {
     rs_space_native native;
     retro_space_params p;
     float rate, stretch, active_stretch;
     unsigned remaining;
+    unsigned type, active_type, ir_capacity, ir_head, ir_valid;
+    float *ir_history;
+    rs_space_ir_tap ir_taps[RS_SPACE_IR_TAPS];
+    float ir_stretch, ir_decay, ir_low[2], ir_high[2], ir_low_feed, ir_high_feed;
     float batch[256];
     int32_t batch_int[32];
 };

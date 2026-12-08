@@ -256,6 +256,11 @@ int main(int argc, char **argv)
         params->flush(plugin, NULL, &output);
         check_value(params, plugin, 7053, 1);
         check_value(params, plugin, 7054, 1);
+        NSPopUpButton *spaceType = (NSPopUpButton *)labelled(editor, @"Space Type");
+        assert(spaceType.numberOfItems == 4 && spaceType.selectedItem.tag == 0);
+        [spaceType selectItemWithTag:1];
+        [spaceType sendAction:spaceType.action to:spaceType.target];
+        check_value(params, plugin, 7067, 1);
         NSView *spaceAmount = labelled(editor, @"Space Amount");
         NSView *echoSpace = labelled(editor, @"Echo Space");
         assert(spaceAmount && echoSpace && labelled(editor, @"Space Low Cut"));
