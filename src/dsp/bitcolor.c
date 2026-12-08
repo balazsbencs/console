@@ -1,5 +1,6 @@
 #include "bitcolor.h"
 #include "curves.h"
+#include "relations.h"
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -144,7 +145,40 @@ static float quantize(float input, float levels, float step, float gain, float r
     return (float)integer * step * gain;
 }
 
-static float process_channel(retro_digital *dsp, retro_digital_channel *c, float input, float mix) {
+void retro_digital_preamp_map(retro_digital_preamp *s, float drive, float amount, float rate) {
+    const float scaled = drive * rs_relation_from_to(amount, 0, .1f, 0, 1, .75f);
+    const float max_db = 48 * (3.0f / 7);
+    s->gain = powf(10, retro_scale_fit3(scaled, 0, max_db, max_db * .75f) * .05f);
+    s->compensation = powf(10, retro_scale_fit3(scaled, -1, -8, -6) * .05f);
+    const float depth = rs_relation_from_to(amount, 0, 1, 0, 1, .6f);
+    s->out_gain = retro_scale_fit3(depth, 1, .55f, .85f);
+    s->knee = .35f;
+    s->slew = retro_scale_fit3(drive * .2f, 200000, 200, 5000) / rate;
+    s->phase_reversal = rs_relation_from_to(drive, .75f, 1, 0, .7f, .5f);
+}
+
+float retro_digital_preamp_sample(retro_digital_preamp *s, unsigned channel, float input) {
+    float value = input * s->gain;
+    const float rail = 1;
+    const float knee = fminf(rail, fmaxf(0, s->knee));
+    if (s->phase_reversal > 0 && value < -(rail + s->knee))
+        value = value * -s->phase_reversal - (rail + s->knee) * (s->phase_reversal + 1);
+    const float magnitude = fabsf(value);
+    const float start = rail - knee;
+    if (knee <= .00001f)
+        value = clamp(value, -rail, rail);
+    else if (magnitude > start) {
+        const float delta = magnitude - start;
+        const float saturated = magnitude >= rail + knee ? rail : delta * delta / (-4 * knee) + start + delta;
+        value = copysignf(saturated, value);
+    }
+    const float step = clamp(value - s->previous[channel], -s->slew, s->slew);
+    s->previous[channel] += step;
+    return s->previous[channel];
+}
+
+static float process_channel(retro_digital *dsp, retro_digital_channel *c, float input, float mix,
+                             retro_digital_preamp *preamp, unsigned channel) {
     float boosted = input * dsp->gain_state;
     float high = denormal_round(c->hp_output * dsp->hp_pole + (boosted - c->hp_input) * dsp->hp_feed);
     c->hp_input = boosted; c->hp_output = high;
@@ -158,10 +192,11 @@ static float process_channel(retro_digital *dsp, retro_digital_channel *c, float
         band = denormal_round(dsp->lp_pole * c->lp2_output + dsp->lp_feed * band);
         c->lp2_output = band;
     }
+    const float driven = preamp ? retro_digital_preamp_sample(preamp, channel, band) : band;
     c->phase = c->phase + dsp->advance;
     unsigned count = (unsigned)c->phase;
     if (count) {
-        float target = dsp->feedback_gain * band + 1.0f;
+        float target = dsp->feedback_gain * driven + 1.0f;
         for (unsigned i = 0; i < count; ++i) {
             unsigned index = (c->position + i + 1) & 31;
             c->ring[index] = (c->ring[index] - target) * dsp->params.feedback + target;
@@ -179,10 +214,12 @@ static float process_channel(retro_digital *dsp, retro_digital_channel *c, float
     if (distance >= 1e-6f) value = c->slew + fminf(distance, dsp->slew_limit) * sign;
     c->slew = value;
     c->filtered = (value - c->filtered) * dsp->output_feed + c->filtered;
-    return (((input - band) * dsp->params.focus + c->filtered) - input) * mix + input;
+    const float makeup = preamp ? preamp->compensation * preamp->out_gain : 1;
+    return (((input - band) * dsp->params.focus + c->filtered * makeup) - input) * mix + input;
 }
 
-void retro_digital_process(retro_digital *dsp, const float *left, const float *right,
+void retro_digital_process_preamp(retro_digital *dsp, retro_digital_preamp *preamp,
+                           const float *left, const float *right,
                            float *out_left, float *out_right, size_t frames) {
     for (size_t i = 0; i < frames; ++i) {
         if (!dsp->control_remaining) update_controls(dsp);
@@ -190,8 +227,13 @@ void retro_digital_process(retro_digital *dsp, const float *left, const float *r
         dsp->gain_state = denormal_round(dsp->mix_pole * dsp->gain_state + dsp->mix_feed * dsp->gain_target);
         float l = isfinite(left[i]) ? left[i] : 0.0f;
         float r = isfinite(right[i]) ? right[i] : 0.0f;
-        out_left[i] = process_channel(dsp, &dsp->channels[0], l, dsp->mix_state);
-        out_right[i] = process_channel(dsp, &dsp->channels[1], r, dsp->mix_state);
+        out_left[i] = process_channel(dsp, &dsp->channels[0], l, dsp->mix_state, preamp, 0);
+        out_right[i] = process_channel(dsp, &dsp->channels[1], r, dsp->mix_state, preamp, 1);
         --dsp->control_remaining;
     }
+}
+
+void retro_digital_process(retro_digital *dsp, const float *left, const float *right,
+                           float *out_left, float *out_right, size_t frames) {
+    retro_digital_process_preamp(dsp, NULL, left, right, out_left, out_right, frames);
 }

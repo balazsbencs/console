@@ -31,6 +31,15 @@ typedef struct {
     retro_digital_channel channels[2];
 } retro_digital;
 
+typedef struct {
+    float gain, compensation, out_gain, knee, slew, phase_reversal, previous[2];
+} retro_digital_preamp;
+void retro_digital_preamp_map(retro_digital_preamp *state, float drive, float amount, float rate);
+float retro_digital_preamp_sample(retro_digital_preamp *state, unsigned channel, float input);
+void retro_digital_process_preamp(retro_digital *dsp, retro_digital_preamp *preamp,
+                                  const float *left, const float *right,
+                                  float *out_left, float *out_right, size_t frames);
+
 retro_digital_params retro_digital_defaults(void);
 int retro_digital_prepare(retro_digital *dsp, float sample_rate);
 int retro_digital_set(retro_digital *dsp, const retro_digital_params *params);

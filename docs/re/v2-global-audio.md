@@ -2,10 +2,10 @@
 
 The original has a master signal path before and after the movable FX rack.
 The map comes from the shipped Lua routing and parameter declarations and the
-macOS x86-64 binary. Distort is the only rack section wired into Color Rack
-today. The CLAP also implements master input and output gain and width, Cut,
+macOS x86-64 binary. Distort, Digital and Space are wired into Color Rack.
+The CLAP also implements master input and output gain and width, Cut,
 Tilt, Mid, convolution Tone, Clip, Varispeed, Compress, Match Loudness and
-the Echo routing for the implemented Distort rack.
+the Echo routing for the implemented rack sections.
 
 ## Master signal path
 
@@ -224,3 +224,28 @@ state during bypass remains open.
   partitions at 44.1, 48, 96 and 192 kHz. Full original-plugin audio comparison
   remains open, including tap interpolation during transitions, feedback
   gain compensation, and model initialization.
+
+## Digital Drive
+
+- The v2 Digital process at `0x4d5f80` places its preamp after the focus
+  filters and before rate reduction and quantization. REA evidence is
+  `ev_02c5ddb2994998b13b22862c95a87f452e93be8c748579690ba727dd62f43fd5`.
+  The numeric sequence at `0x4d7235`–`0x4d7366` applies negative-rail phase
+  reversal, a quadratic soft knee and a per-channel slew limit.
+- The shipped `RC20v2_FxModules.lua` maps Drive through Amount into preamp
+  gain and compensation. Knee stays at 0.35. Slew is scaled by sample rate,
+  phase reversal starts in the last quarter of Drive, and Amount also
+  controls the degradation output gain. Both main Digital and Echo Digital
+  use this mapping. The Focus remainder stays outside the driven band.
+- `tools/compare_native_digital_preamp.py` compares the C sample function
+  with that isolated native instruction sequence. It checks the binary
+  hash before mapping the numeric slice, supplies local state and constants,
+  and replaces the slice's exit with a return. It does not launch the
+  original plugin. The checked-in `digital-preamp-validation.json` records
+  13,500 samples across three knee, phase-reversal and slew settings each;
+  maximum absolute error is 5.960464477539063e-08.
+- That comparison starts with an already amplified band sample. It does
+  not establish native parity for macro mapping, parameter smoothing,
+  quantization, or the complete plugin. Host regressions separately check
+  Drive's effect, state migration and identical rendering across regular
+  and 17-frame callbacks.

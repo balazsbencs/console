@@ -486,7 +486,8 @@ static NSImage *load_rack_art(void)
     const CGFloat digitalX = first_column + column_pitch * 3;
     NSColor *digitalColor = color(paint[3]);
     [self dial:DIGITAL_AMOUNT title:@"Digital Amount" rect:NSMakeRect(digitalX + 43, 61, 94, 112) accent:digitalColor ivory:YES horizontal:NO];
-    [self dial:DIGITAL_BALANCE title:@"Rate / Bits" rect:NSMakeRect(digitalX + 13, 309, 154, 38) accent:digitalColor ivory:NO horizontal:YES];
+    [self dial:DIGITAL_BALANCE title:@"Rate / Bits" rect:NSMakeRect(digitalX + 13, 309, 70, 38) accent:digitalColor ivory:NO horizontal:YES];
+    [self dial:DIGITAL_DRIVE title:@"Drive" rect:NSMakeRect(digitalX + 97, 309, 70, 38) accent:digitalColor ivory:NO horizontal:YES];
     [self dial:DIGITAL_SMOOTH title:@"Smooth" rect:NSMakeRect(digitalX + 5, 347, 83, 92) accent:digitalColor ivory:NO horizontal:NO];
     [self dial:DIGITAL_SPUTTER title:@"Sputter" rect:NSMakeRect(digitalX + 92, 347, 83, 92) accent:digitalColor ivory:NO horizontal:NO];
     [self dial:DIGITAL_MIX title:@"Digital Mix" rect:NSMakeRect(digitalX + 5, 433, 83, 92) accent:digitalColor ivory:NO horizontal:NO];

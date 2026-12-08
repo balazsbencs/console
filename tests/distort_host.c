@@ -48,7 +48,7 @@ static const clap_event_header_t *CLAP_ABI event_at(const clap_input_events_t *e
 }
 
 typedef struct {
-    uint8_t bytes[620];
+    uint8_t bytes[628];
     size_t size, offset;
 } state_buffer;
 
@@ -582,14 +582,15 @@ static void check_rack_digital(const clap_plugin_t *plugin) {
     set_parameter(plugin, 7074, .4);
     assert(plugin->activate(plugin, 48000, 1, FRAMES));
     assert(plugin->start_processing(plugin));
-    float reference[2][4096], main_reference[2][4096], render[2][4096];
-    for (unsigned pass = 0; pass < 6; ++pass) {
-        set_parameter(plugin, 7068, pass < 2 || pass == 5);
-        set_parameter(plugin, 7030, pass == 3 || pass == 4);
+    float reference[2][4096], main_reference[2][4096], echo_reference[2][4096], render[2][4096];
+    for (unsigned pass = 0; pass < 10; ++pass) {
+        set_parameter(plugin, 7068, pass < 2 || (pass >= 5 && pass < 8));
+        set_parameter(plugin, 7030, pass == 3 || pass == 4 || pass >= 8);
         set_parameter(plugin, 7031, 1);
         set_parameter(plugin, 7035, 0);
         set_parameter(plugin, 7033, .004);
-        set_parameter(plugin, 7078, pass == 4 ? .8 : 0);
+        set_parameter(plugin, 7078, pass == 4 || pass >= 8 ? .8 : 0);
+        set_parameter(plugin, 7079, pass >= 6 ? .9 : 0);
         set_parameter(plugin, 7072, pass == 5 ? 1 : 0);
         plugin->reset(plugin);
         for (unsigned n = 0; n < 4096; ++n) {
@@ -597,7 +598,7 @@ static void check_rack_digital(const clap_plugin_t *plugin) {
             render[1][n] = .2f * cosf(n * .091f);
         }
         for (unsigned offset = 0; offset < 4096;) {
-            unsigned count = pass == 1 ? 17 : FRAMES;
+            unsigned count = pass == 1 || pass == 7 || pass == 9 ? 17 : FRAMES;
             if (count > 4096 - offset) count = 4096 - offset;
             float *channels[] = {render[0] + offset, render[1] + offset};
             clap_audio_buffer_t stereo = {.data32 = channels, .channel_count = 2};
@@ -612,9 +613,23 @@ static void check_rack_digital(const clap_plugin_t *plugin) {
             memcpy(main_reference, render, sizeof(main_reference));
         if (pass == 5)
             assert(memcmp(main_reference, render, sizeof(main_reference)) != 0);
+        if (pass == 4)
+            memcpy(echo_reference, render, sizeof(echo_reference));
+        if (pass == 8) {
+            assert(memcmp(echo_reference, render, sizeof(echo_reference)) != 0);
+            memcpy(reference, render, sizeof(reference));
+        } else if (pass == 9) {
+            assert(memcmp(reference, render, sizeof(reference)) == 0);
+        }
+        if (pass == 6) {
+            assert(memcmp(main_reference, render, sizeof(main_reference)) != 0);
+            memcpy(reference, render, sizeof(reference));
+        } else if (pass == 7) {
+            assert(memcmp(reference, render, sizeof(reference)) == 0);
+        }
         if (!pass || pass == 3) memcpy(reference, render, sizeof(reference));
         else if (pass == 1) assert(memcmp(reference, render, sizeof(reference)) == 0);
-        else assert(memcmp(reference, render, sizeof(reference)) != 0);
+        else if (pass < 6) assert(memcmp(reference, render, sizeof(reference)) != 0);
     }
     double value;
     assert(params->get_value(plugin, 7069, &value) && fabs(value - .8) < 1e-6);
@@ -658,7 +673,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.24.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.25.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",
@@ -793,6 +808,7 @@ int main(int argc, char **argv) {
     set_parameter(plugin, 7066, 1.5);
     set_parameter(plugin, 7067, 3);
     set_parameter(plugin, 7069, .75);
+    set_parameter(plugin, 7079, .5);
     assert(state->save(plugin, &writer) && saved.size == sizeof(saved.bytes));
     set_parameter(plugin, 7052, 0);
     set_parameter(plugin, 7054, 0);
@@ -808,6 +824,13 @@ int main(int argc, char **argv) {
     assert(params->get_value(plugin, 7066, &value) && value == 1.5);
     assert(params->get_value(plugin, 7067, &value) && value == 3);
     assert(params->get_value(plugin, 7069, &value) && value == .75);
+    assert(params->get_value(plugin, 7079, &value) && value == .5);
+    saved.bytes[4] = 13;
+    saved.bytes[8] = 76;
+    saved.size = 12 + 76 * 8;
+    saved.offset = 0;
+    assert(state->load(plugin, &reader));
+    assert(params->get_value(plugin, 7079, &value) && value == 0);
     saved.bytes[4] = 12;
     saved.bytes[8] = 65;
     saved.size = 12 + 65 * 8;

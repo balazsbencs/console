@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.24.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.25.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -393,9 +393,19 @@ ticks the existing Flux composition every 64 frames with explicit study seeds
 0 and 1. Its controls follow the earlier recovered Digital composition.
 Sputter uses the shipped −1/−0.75/0 curve. The Echo copy adds the
 feedback-dependent floor from 0.2 at 75% feedback to 1 at 90%. Normalized
-BitColor accepts the signed rounding offset. The quantizer remains the
-earlier recovered implementation, and exact v2 quantizer and preamp Drive
-parity remain open.
+BitColor accepts the signed rounding offset. Drive is now applied to the filtered band before quantization, including
+the recovered knee, negative-rail phase reversal, slew limiting, compensation
+and degradation output gain. The isolated preamp comparison covers 13,500
+samples with maximum absolute error below 0.000001. Parameter smoothing,
+complete v2 quantizer parity and full-plugin lifecycle remain open.
 
 State format `RSV2` v13 adds IDs 7068–7078. Versions 1–12 load with Digital
 disabled and Echo Digital at zero.
+
+
+State format `RSV2` v14 adds Digital Drive at ID 7079. Older states load
+Drive at zero. Drive is shared by the main Digital and its Echo copy.
+The preamp is active at zero Drive, with the original fixed knee and
+compensation mapping, so Digital's enabled output can differ from 0.24.0.
+See `tools/compare_native_digital_preamp.py` and
+`docs/re/digital-preamp-validation.json` for the isolated comparison.

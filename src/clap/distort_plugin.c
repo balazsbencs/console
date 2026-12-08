@@ -58,7 +58,7 @@ static const parameter parameters[PARAM_COUNT] = {
     {"Enable", 0, 1, 0}, {"Amount", 0, 1, 0}, {"Rate / Bits", 0, 1, .5f},
     {"Smooth", 0, 1, 0}, {"Sputter", 0, 1, 0}, {"Mix", 0, 1, 1}, {"Flux", 0, 1, 0},
     {"Low Cut", 20, 20000, 20}, {"High Cut", 20, 20000, 20000}, {"Filter Mode", 0, 1, 0},
-    {"Digital", 0, 1, 0},
+    {"Digital", 0, 1, 0}, {"Drive", 0, 1, 0},
 };
 static const char *const character_names[] = {
     "Tube Pair", "Iron", "Crunch", "Heavy", "Zap", "Air Pressure", "Classic Pre", "Porta", "Tape",
@@ -80,7 +80,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.24.0",
+    .manual_url = "", .support_url = "", .version = "0.25.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
@@ -94,6 +94,7 @@ typedef struct {
 
 typedef struct {
     retro_digital dsp;
+    retro_digital_preamp preamp;
     rs_digital_flux flux;
     unsigned remaining;
     bool initialized;
@@ -378,6 +379,7 @@ static void process_space(instance *s, space_slot *slot, float amount, bool enab
 static void reset_digital(digital_slot *slot) {
     rs_digital_flux_reset(&slot->flux, 0, 1);
     retro_digital_reset(&slot->dsp);
+    memset(&slot->preamp, 0, sizeof(slot->preamp));
     slot->initialized = false;
     slot->remaining = 0;
 }
@@ -397,6 +399,7 @@ static void process_digital(instance *s, digital_slot *slot, float amount, bool 
             params.normalized = 1;
             rs_digital_flux_targets(&slot->flux, v[MAGNITUDE], amount, v[DIGITAL_BALANCE],
                                     &params.bits, &params.rate);
+            retro_digital_preamp_map(&slot->preamp, v[DIGITAL_DRIVE], amount * v[MAGNITUDE], s->rate);
             params.smooth = v[DIGITAL_SMOOTH];
             params.mix = v[DIGITAL_MIX];
             params.round_error = retro_scale_fit3(v[DIGITAL_SPUTTER], -1, 0, -.75f);
@@ -416,7 +419,7 @@ static void process_digital(instance *s, digital_slot *slot, float amount, bool 
         }
         const size_t n = count < slot->remaining ? count : slot->remaining;
         if (enabled && amount > 0)
-            retro_digital_process(&slot->dsp, left, right, left, right, n);
+            retro_digital_process_preamp(&slot->dsp, &slot->preamp, left, right, left, right, n);
         slot->remaining -= (unsigned)n;
         count -= n;
         left += n;
@@ -818,6 +821,7 @@ enum {
     V10_PARAM_COUNT = V7_PARAM_COUNT + SPACE_STRETCH - ECHO_FLUX,
     V11_PARAM_COUNT = V7_PARAM_COUNT + SPACE_TYPE - ECHO_FLUX,
     V12_PARAM_COUNT = V7_PARAM_COUNT + DIGITAL_ENABLE - ECHO_FLUX,
+    V13_PARAM_COUNT = V7_PARAM_COUNT + DIGITAL_DRIVE - ECHO_FLUX,
     SAVED_PARAM_COUNT = V7_PARAM_COUNT + PARAM_COUNT - ECHO_FLUX,
     STATE_SIZE = 12 + SAVED_PARAM_COUNT * 8
 };
@@ -826,7 +830,7 @@ static unsigned saved_parameter(unsigned record) {
 }
 static bool CLAP_ABI save_state(const clap_plugin_t *p, const clap_ostream_t *stream) {
     unsigned char data[STATE_SIZE]; memcpy(data, "RSV2", 4);
-    encode32(data + 4, 13); encode32(data + 8, SAVED_PARAM_COUNT);
+    encode32(data + 4, 14); encode32(data + 8, SAVED_PARAM_COUNT);
     for (unsigned i = 0; i < SAVED_PARAM_COUNT; ++i) {
         unsigned parameter = saved_parameter(i);
         encode32(data + 12 + i * 8, 7000 + parameter);
@@ -861,7 +865,8 @@ static bool CLAP_ABI load_state(const clap_plugin_t *p, const clap_istream_t *st
           (version == 10 && count == V10_PARAM_COUNT) ||
           (version == 11 && count == V11_PARAM_COUNT) ||
           (version == 12 && count == V12_PARAM_COUNT) ||
-          (version == 13 && count == SAVED_PARAM_COUNT))) return false;
+          (version == 13 && count == V13_PARAM_COUNT) ||
+          (version == 14 && count == SAVED_PARAM_COUNT))) return false;
     size_t size = 12 + count * 8;
     while (offset < size) {
         int64_t n = stream->read(stream, data + offset, size - offset);

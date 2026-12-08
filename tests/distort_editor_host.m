@@ -261,7 +261,7 @@ int main(int argc, char **argv)
         [spaceType selectItemWithTag:1];
         [spaceType sendAction:spaceType.action to:spaceType.target];
         check_value(params, plugin, 7067, 1);
-        assert(labelled(editor, @"Digital Amount") && labelled(editor, @"Echo Digital"));
+        assert(labelled(editor, @"Digital Amount") && labelled(editor, @"Echo Digital") && labelled(editor, @"Drive"));
         assert(labelled(editor, @"Digital On") && labelled(editor, @"Digital Filter Mode"));
         NSView *spaceAmount = labelled(editor, @"Space Amount");
         NSView *echoSpace = labelled(editor, @"Echo Space");
