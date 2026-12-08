@@ -2,7 +2,7 @@
 #define RETRO_SPACE_H
 #include <stddef.h>
 typedef struct retro_space retro_space;
-/* Physical filter Hz and predelay ms; other continuous controls are normalized. */
+/* Physical filter Hz and predelay 0..300 ms; other continuous controls are normalized. */
 typedef struct {
     float enable, decay, dampen_hz, soften_hz, level, stereo_detune;
     float stereo_mode, dual_mono, feedbacks, allpass, reverb_mode;

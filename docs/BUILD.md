@@ -301,7 +301,7 @@ python3 tools/compare_native_noise_follow.py --library build-release/libretro_ds
 
 ## Retro Study Distort
 
-`RetroStudyDistort.clap` 0.21.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
+`RetroStudyDistort.clap` 0.22.0 exposes Tube Pair, Iron, Crunch, Heavy, Zap,
 Air Pressure, Classic Pre, Porta and Tape. Turn Enable on and raise Amount.
 The macOS bundle includes an embedded Color Rack editor. Its Distort
 controls cover Overload, Mix, Flux, both cutoff frequencies and Focus/Cut.
@@ -347,7 +347,7 @@ automation expose Enable, Amount, Decay, Predelay, filters, Flux, Pan, Width
 and Duck. Pan, Width and Duck affect only the wet return. Echo
 Space uses an independent resonator after the delay feedback loop and
 shares the main Space settings with its own Amount. Predelay ranges from
-0 to 100 ms in the classic kernel. Stretch scales the classic resonator and
+0 to 300 ms. Stretch scales the classic resonator and
 diffuser delays from 50% to 200% in both paths. Delay lengths latch every
 64 frames and changing Stretch resets the resonator and diffuser delay lines.
 Space Type offers Classic and all 32 convolution types from the 2.0.1 table.
@@ -358,7 +358,8 @@ The tap selection keeps the strongest stereo sample in each time bin and
 normalizes the retained energy. Fractional tap positions use linear
 interpolation when sample rate or Stretch shifts them between samples.
 Stretch scales tap positions and Decay shapes
-the tail. Changing type clears the previous reverb history. Full-length
+the tail. Changing type fades out the wet return over 16 ms, clears the previous
+reverb history, then fades the new return in over 16 ms. Full-length
 convolution and native audio parity remain open. Types marked with fixed
 Decay in the shipped table ignore the Decay control.
 

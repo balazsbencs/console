@@ -441,10 +441,20 @@ static void check_space_convolution_partitions(void) {
                     render[0][n] = .25f * sinf(n * .137f);
                     render[1][n] = .19f * cosf(n * .101f);
                 }
+                assert(retro_space_set_type(space, type));
+                retro_space_reset(space);
                 for (unsigned offset = 0, block = 0; offset < length; ++block) {
                     unsigned count = pass ? blocks[block % (sizeof(blocks) / sizeof(*blocks))] : length;
                     if (count > length - offset)
                         count = length - offset;
+                    if (offset == 1301)
+                        assert(retro_space_set_type(space, type % (RETRO_SPACE_TYPE_COUNT - 1) + 1));
+                    if (offset == 2303)
+                        assert(retro_space_set_type(space, type));
+                    if (offset < 1301 && offset + count > 1301)
+                        count = 1301 - offset;
+                    if (offset < 2303 && offset + count > 2303)
+                        count = 2303 - offset;
                     retro_space_process(space, render[0] + offset, render[1] + offset, count);
                     offset += count;
                 }
@@ -458,6 +468,34 @@ static void check_space_convolution_partitions(void) {
             }
         }
     }
+    retro_space_destroy(space);
+}
+
+static void check_space_long_predelay(void) {
+    retro_space *space = retro_space_create();
+    retro_space_params params = retro_space_defaults();
+    params.level = 1;
+    params.allpass = 0;
+    const unsigned rate = 48000;
+    unsigned first[2] = {0};
+    for (unsigned pass = 0; pass < 2; ++pass) {
+        params.pre_delay_ms = pass ? 300 : 0;
+        assert(retro_space_set(space, &params));
+        assert(retro_space_prepare(space, rate));
+        for (unsigned block = 0; block < 100; ++block) {
+            float left[256] = {0}, right[256] = {0};
+            if (!block)
+                left[0] = .5f;
+            retro_space_process(space, left, right, 256);
+            for (unsigned i = 0; i < 256; ++i) {
+                unsigned n = block * 256 + i;
+                if (n && !first[pass] && fabsf(left[i]) > 1e-6f)
+                    first[pass] = n;
+            }
+        }
+        assert(first[pass] > 0);
+    }
+    assert(abs((int)(first[1] - first[0]) - (int)(rate * .3f)) <= 3);
     retro_space_destroy(space);
 }
 
@@ -568,7 +606,7 @@ int main(int argc, char **argv) {
     assert(entry && entry->init(argv[1]));
     const clap_plugin_factory_t *factory = entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     assert(factory && factory->get_plugin_count(factory) == 1);
-    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.21.0"));
+    assert(!strcmp(factory->get_plugin_descriptor(factory, 0)->version, "0.22.0"));
     host_calls calls = {0};
     const clap_host_t host = {
         .clap_version = CLAP_VERSION_INIT, .name = "Distort test", .vendor = "Local",
@@ -986,6 +1024,7 @@ int main(int argc, char **argv) {
     check_native_grain_fixture();
     check_echo(echo);
     check_echo_partitions(echo);
+    check_space_long_predelay();
     check_space_stretch();
     check_space_convolution_partitions();
     check_rack_space(echo);

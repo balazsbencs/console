@@ -62,7 +62,7 @@ static int initialize(retro_space *s,float rate,int reuse) {
     SPACE_F(s,0x5b0)=1.0f-expf((20.0f/rate)*-6.2831854820251465f);
     unsigned wobble=(unsigned)(rate*.009999999776482582f)*2+1;
     SPACE_U(s,0x5d8)=wobble;
-    float required=(float)wobble+(rate*.10000000149011612f+.5f);
+    float required=(float)wobble+(rate*.30000001192092896f+.5f);
     required+=.5f;SPACE_U(s,0x5dc)=(unsigned)required;
     unsigned capacity=2;while(capacity<SPACE_U(s,0x5dc)) capacity*=2;
     for(unsigned c=0;c<2;++c) {
@@ -78,7 +78,7 @@ static int initialize(retro_space *s,float rate,int reuse) {
     filter(s,0x113c,64.0f/rate);
     float smoothed=predelay*SPACE_F(s,0x1144)+predelay*SPACE_F(s,0x114c);
     SPACE_F(s,0x1138)=rounded(smoothed);
-    SPACE_F(s,0x1130)=fmaxf(1,fminf(SPACE_F(s,0x1138)+1.0f,rate*.1f));
+    SPACE_F(s,0x1130)=fmaxf(1,fminf(SPACE_F(s,0x1138)+1.0f,rate*.3f));
     SPACE_F(s,0x634)=1.0f/rate;SPACE_F(s,0x628)=.75f;SPACE_F(s,0x630)=.1f;
     SPACE_F(s,0x62c)=(1.0f/rate)*.1f;
     filter(s,0x668,s->p.dampen_hz/rate);filter(s,0x67c,s->p.soften_hz/rate);

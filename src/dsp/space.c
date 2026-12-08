@@ -18,7 +18,7 @@ int retro_space_set(retro_space *s, const retro_space_params *p) {
     float v[14];
     memcpy(v, p, sizeof(v));
     for (unsigned i = 0; i < 14; i++) {
-        float hi = (i == 2 || i == 3) ? 22050 : i == 11 ? 100 : 1, lo = i == 12 ? -1 : 0;
+        float hi = (i == 2 || i == 3) ? 22050 : i == 11 ? 300 : 1, lo = i == 12 ? -1 : 0;
         if (!isfinite(v[i]) || v[i] < lo || v[i] > hi)
             return 0;
         if ((i == 0 || i == 6 || i == 7 || i == 8 || i == 9 || i == 10) && v[i] != 0 && v[i] != 1)
@@ -206,6 +206,9 @@ int retro_space_prepare(retro_space *s, float rate) {
         return 0;
     s->rate = rate;
     s->ir_stretch = 0;
+    s->active_type = s->type;
+    s->type_gain = 1;
+    s->started = false;
     reset_ir(s);
     invalidate_controls(s);
     s->remaining = 0;
@@ -214,6 +217,10 @@ int retro_space_prepare(retro_space *s, float rate) {
 void retro_space_reset(retro_space *s) {
     if (s && s->rate) {
         reset_ir(s);
+        s->active_type = s->type;
+        s->ir_stretch = 0;
+        s->type_gain = 1;
+        s->started = false;
         cache(s);
         rs_space_rewind_state(s);
         invalidate_controls(s);
@@ -275,14 +282,18 @@ static void begin(retro_space *s) {
     }
     if (get(s, 0x108) <= .5f || get(s, 0x2b8) <= 0) {
         s->batch_int[0] = 1;
+        s->active_type = s->type;
+        s->ir_stretch = 0;
+        s->type_gain = 1;
         reset_ir(s);
         return;
     }
-    if (s->type != s->active_type) {
+    if (!s->started || (s->type != s->active_type && s->type_gain == 0)) {
         s->active_type = s->type;
         reset_ir(s);
         rs_space_clear_state(s);
         s->ir_stretch = 0;
+        s->started = true;
     }
     if (s->active_type) {
         if (s->ir_stretch != s->stretch || s->ir_decay != s->p.decay) {
@@ -373,7 +384,7 @@ static void begin(retro_space *s) {
                  ((SPACE_F(s, 0x4dc) * .001f) * s->rate) * SPACE_F(s, 0x1144);
     pred = (pred + .0001f) + -.0001f;
     SPACE_F(s, 0x1138) = pred;
-    float next = clamp(pred + 1, 1, s->rate * .1f);
+    float next = clamp(pred + 1, 1, s->rate * .3f);
     s->batch[9] = SPACE_F(s, 0x1130);
     s->batch[10] = (next - s->batch[9]) * .015625f;
     s->batch[11] = next;
@@ -457,8 +468,11 @@ static void sample(retro_space *s, float *l, float *r, retro_space_wet_stage sta
     float wet_l = out[0], wet_r = out[s->active_type || s->batch_int[1] ? 1 : 0];
     if (stage)
         stage(context, &wet_l, &wet_r, left, right);
-    *l = wet * wet_l + dry * left;
-    *r = wet * wet_r + dry * right;
+    const float step = 1 / (.016f * s->rate);
+    s->type_gain = s->type != s->active_type ? fmaxf(0, s->type_gain - step) :
+        fminf(1, s->type_gain + step);
+    *l = wet * wet_l * s->type_gain + dry * left;
+    *r = wet * wet_r * s->type_gain + dry * right;
 }
 void retro_space_process_wet_stage(retro_space *s, float *l, float *r, size_t n,
                                    retro_space_wet_stage stage, void *context) {

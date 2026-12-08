@@ -2,6 +2,7 @@
 #define RETRO_SPACE_INTERNAL_H
 #include "space.h"
 #include <stdint.h>
+#include <stdbool.h>
 #include <string.h>
 /* Mirror only numerical state/cache layout; no native C++ objects execute in C. */
 typedef union {
@@ -24,8 +25,9 @@ enum { RS_SPACE_IR_TAPS = 192 };
 struct retro_space {
     rs_space_native native;
     retro_space_params p;
-    float rate, stretch, active_stretch;
+    float rate, stretch, active_stretch, type_gain;
     unsigned remaining;
+    bool started;
     unsigned type, active_type, ir_capacity, ir_head, ir_valid;
     float *ir_history;
     rs_space_ir_tap ir_taps[RS_SPACE_IR_TAPS];

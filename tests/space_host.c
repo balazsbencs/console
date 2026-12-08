@@ -316,7 +316,7 @@ static void check_core_validation(void) {
         for(unsigned i=0;i<5;++i) assert(!retro_space_prepare(a,rates[i]));
         for(unsigned field=0;field<14;++field) {
             const float lower[]={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-2,-1};
-            const float upper[]={2,2,22051,22051,2,2,2,2,2,2,2,101,2,2};
+            const float upper[]={2,2,22051,22051,2,2,2,2,2,2,2,301,2,2};
             const float bad[]={NAN,INFINITY,lower[field],upper[field]};
             for(unsigned j=0;j<4;++j) {
                 retro_space_params invalid=initial;invalidate_field(&invalid,field,bad[j]);

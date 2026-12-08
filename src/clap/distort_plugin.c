@@ -49,7 +49,7 @@ static const parameter parameters[PARAM_COUNT] = {
     {"Flux", 0, 1, 0}, {"Grains", 0, 1, 0}, {"Pitch", -24, 24, 0},
     {"Reverse Grains", 0, 1, 0}, {"Invert Grain Pitch", 0, 1, 0},
     {"Enable", 0, 1, 0}, {"Amount", 0, 1, 0}, {"Decay", 0, 1, 1},
-    {"Predelay", 0, 100, 0}, {"Low Cut", 20, 20000, 20}, {"High Cut", 20, 20000, 20000},
+    {"Predelay", 0, 300, 0}, {"Low Cut", 20, 20000, 20}, {"High Cut", 20, 20000, 20000},
     {"Flux", 0, 1, 0}, {"Space", 0, 1, 0},
     {"Pan", -1, 1, 0}, {"Width", -1, 1, 1}, {"Duck", 0, 1, 0}, {"Stretch", .5f, 2, 1}, {"Type", 0, RETRO_SPACE_TYPE_COUNT - 1, 0},
 };
@@ -73,7 +73,7 @@ static const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT,
 static const clap_plugin_descriptor_t descriptor = {
     .clap_version = CLAP_VERSION_INIT, .id = "local.retro-study.distort",
     .name = "Retro Study Distort", .vendor = "Retro Study", .url = "",
-    .manual_url = "", .support_url = "", .version = "0.21.0",
+    .manual_url = "", .support_url = "", .version = "0.22.0",
     .description = "Retro-style distortion with nine characters, stereo width, master EQ and soft clipping.",
     .features = features,
 };
