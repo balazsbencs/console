@@ -177,8 +177,25 @@ static void check_v2_digital_coefficients(void) {
     assert(v2.output_feed != legacy.output_feed);
 }
 
+static void check_v2_digital_output_gain_order(void) {
+    retro_digital d = {0};
+    retro_digital_params p = retro_digital_defaults();
+    assert(retro_digital_set(&d, &p) && retro_digital_prepare(&d, 48000));
+    d.control_remaining = 64;
+    d.mix_state = d.mix_pole = d.gain_state = 1;
+    d.mix_feed = 0;
+    d.channels[0].filtered = d.channels[1].filtered = .127f;
+    retro_digital_preamp preamp = {.gain=1, .compensation=.75f, .out_gain=.85f,
+        .knee=.35f, .slew=10000, .smooth_pole=1};
+    float sample = 0, left, right;
+    retro_digital_process_preamp(&d, &preamp, &sample, &sample, &left, &right, 1);
+    /* Native sequence multiplies the wet sample by each gain in turn. */
+    assert(left == .08096250146627426f && right == left);
+}
+
 int main(void) {
     check_v2_digital_coefficients();
+    check_v2_digital_output_gain_order();
     check_dist_v2();
     retro_digital_params p = retro_digital_defaults();
     p.smooth = 0.67f; p.feedback = 0.81f; p.rate = 127.0f;

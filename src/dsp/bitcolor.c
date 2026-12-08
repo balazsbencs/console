@@ -257,8 +257,13 @@ static float process_channel(retro_digital *dsp, retro_digital_channel *c, float
         dsp->levels, dsp->step, dsp->quant_gain, dsp->rounding,
         clamp(c->phase * dsp->blend_scale, 0.0f, 1.0f));
     (void)smooth_output(dsp, c, value);
-    const float makeup = preamp ? preamp->compensation * preamp->out_gain : 1;
-    return (((input - band) * dsp->params.focus + c->filtered * makeup) - input) * mix + input;
+    float wet = c->filtered;
+    if (preamp) {
+        /* v2 applies compensation before degradation output gain. */
+        wet = wet * preamp->compensation;
+        wet = wet * preamp->out_gain;
+    }
+    return (((input - band) * dsp->params.focus + wet) - input) * mix + input;
 }
 
 void retro_digital_process_preamp(retro_digital *dsp, retro_digital_preamp *preamp,

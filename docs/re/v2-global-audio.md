@@ -367,3 +367,31 @@ with zero channels; the replaced stack value is not read by an audio loop.
 The comparison does not validate dynamic transitions, macro dependency
 propagation or full plugin lifecycle. Matching the supplied metadata conversions is not a claim
 of executing the original complete model.
+
+## Digital transition and assembled-audio comparison
+
+The control probe now retains native and C histories over eight-block
+trajectories. Another 896 control ticks match in all eleven fields while
+bit depth, rate, Smooth, cutoffs, modulation, mix and feedback change.
+The original 896 settled cases remain included.
+
+Two additional audio modes call the complete native stereo processing loop,
+restoring its original rate-advance stack store before any audio runs. Each
+compares 896 blocks against `retro_digital_process_preamp`, covering 229,376
+channel sample values in total at the same seven rates and both Focus/Cut
+modes. Inputs include control endpoints, crossed cutoffs, feedback up to 95%,
+modulation extremes, unity preamp settings and changing physical drive gain,
+compensation, output gain, slew and phase reversal. All outputs match bit for
+bit. Each trajectory starts with matching synthetic histories; full model
+notifications and production startup sequencing are still excluded.
+
+The assembled driven case found a second operation-order difference. Native
+`0x4d77a2`–`0x4d77a6` multiplies the filtered sample by compensation, then by
+output gain. The port previously multiplied the gains together first. The
+v2 rack path now follows the native order. A portable sample fixture preserves
+the distinguishing result through the DSP processing API.
+
+The getters and metadata conversions remain supplied model substitutes.
+Physical preamp targets in the audio fixture are supplied independently of the
+Lua macro graph; matching their DSP processing does not prove complete macro
+propagation, the original scheduler or host-wrapper lifecycle parity.
