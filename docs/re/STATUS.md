@@ -14,7 +14,8 @@ Its isolated saturation, phase-reversal and slew sequence agrees with
 [v2 Digital Drive evidence](v2-global-audio.md#digital-drive) and
 [comparison report](digital-preamp-validation.json).
 
-Host regressions cover regular versus 17-frame buffers in both routes,
+Host regressions cover regular versus 17-frame buffers in both routes at
+32, 44.1, 48, 88.2, 96, 176.4 and 192 kHz,
 Drive audibility and older-state migration to zero Drive. The v2 preamp
 also applies its fixed knee and compensation at zero Drive, so enabled
 Digital sounds different from 0.24.0. Parameter smoothing and complete

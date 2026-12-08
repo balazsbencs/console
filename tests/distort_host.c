@@ -571,7 +571,7 @@ static void check_rack_space(const clap_plugin_t *plugin) {
     plugin->deactivate(plugin);
 }
 
-static void check_rack_digital(const clap_plugin_t *plugin) {
+static void check_rack_digital(const clap_plugin_t *plugin, double rate) {
     const clap_plugin_params_t *params = plugin->get_extension(plugin, CLAP_EXT_PARAMS);
     set_parameter(plugin, 7055, 0);
     set_parameter(plugin, 7062, 0);
@@ -580,7 +580,7 @@ static void check_rack_digital(const clap_plugin_t *plugin) {
     set_parameter(plugin, 7069, .8);
     set_parameter(plugin, 7070, .7);
     set_parameter(plugin, 7074, .4);
-    assert(plugin->activate(plugin, 48000, 1, FRAMES));
+    assert(plugin->activate(plugin, rate, 1, FRAMES));
     assert(plugin->start_processing(plugin));
     float reference[2][4096], main_reference[2][4096], echo_reference[2][4096], render[2][4096];
     for (unsigned pass = 0; pass < 10; ++pass) {
@@ -607,6 +607,8 @@ static void check_rack_digital(const clap_plugin_t *plugin) {
                 .audio_inputs_count = 1, .audio_outputs_count = 1,
             };
             assert(plugin->process(plugin, &process) == CLAP_PROCESS_CONTINUE);
+            for (unsigned i = 0; i < count; ++i)
+                assert(isfinite(channels[0][i]) && isfinite(channels[1][i]));
             offset += count;
         }
         if (!pass)
@@ -1111,7 +1113,8 @@ int main(int argc, char **argv) {
     check_space_stretch();
     check_space_convolution_partitions();
     check_rack_space(echo);
-    check_rack_digital(echo);
+    for (unsigned r = 0; r < sizeof(host_rates) / sizeof(*host_rates); ++r)
+        check_rack_digital(echo, host_rates[r]);
     check_host_match(echo);
     echo->destroy(echo);
     entry->deinit();
