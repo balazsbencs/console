@@ -50,18 +50,25 @@ void rs_master_echo_reset(rs_master_echo *state) {
 }
 
 bool rs_master_echo_prepare(rs_master_echo *state, float rate) {
+    if (!state || !isfinite(rate) || rate < 1000.0f || rate > 1536000.0f)
+        return false;
     size_t capacity = (size_t)ceilf(8.02f * rate) + 2;
     if (state->native_grain_mode) {
-        size_t rounded = 1; while (rounded < capacity) rounded *= 2; capacity = rounded;
+        size_t rounded = 1;
+        while (rounded < capacity) rounded *= 2;
+        capacity = rounded;
     }
-    float *line = realloc(state->line, (state->native_grain_mode ? 3 : 2) * capacity * sizeof(float));
+    size_t planes = state->native_grain_mode ? 3 : 2;
+    float *line = realloc(state->line, planes * capacity * sizeof(float));
     if (!line)
         return false;
+    memset(line, 0, planes * capacity * sizeof(float));
     state->line = line;
     state->capacity = capacity;
     state->rate = rate;
     rs_noise_comp_prepare(&state->duck, rate);
-    (void)rs_master_dynamics_v2_prepare(&state->compressor_v2, rate);
+    if (!rs_master_dynamics_v2_prepare(&state->compressor_v2, rate))
+        return false;
     rs_master_echo_reset(state);
     return true;
 }
@@ -205,30 +212,50 @@ static void begin_throw(rs_master_echo *state, const rs_master_echo_params *para
     state->throwing = params->throw_gate;
 }
 
-void rs_master_echo_native_return(rs_master_echo *state,float width,float *left,float *right){
-    const float rate=state->rate;
-            (*left)*=state->native_throw.ret;(*right)*=state->native_throw.ret;
-            const float coefficient=expf((-6.2831854820251465f)*(10/rate));
-            float w=state->native_width*coefficient+(1-coefficient)*width+1e-4f;
-            w=w-1e-4f;if(fabsf(w-width)<1e-5f)w=width;state->native_width=w;
-            float *haas=state->line+2*state->capacity;
-            const size_t h=(state->head+state->capacity-1)%state->capacity;haas[h]=(*left);
-            float delay=fmaxf(0,((w-1)*10)*2)*rate/1000;
-            const size_t whole=(size_t)delay,index=(h+state->capacity-whole)%state->capacity;
-            if (state->return_filled < state->capacity)
-                ++state->return_filled;
-            const float a = whole < state->return_filled ? haas[index] : 0;
-            const float b = whole + 1 < state->return_filled ? haas[index?index-1:state->capacity-1] : 0;
-            (*left)=a+(b-a)*(delay-(float)whole);
-            if(w<1){const float mid=((*left)+(*right))*.5f;
-                const float side=w*((*left)-(*right))*.5f;(*left)=mid+side;(*right)=mid-side;}
-
+void rs_master_echo_native_return(rs_master_echo *state, float width, float *left, float *right) {
+    if (!state || !left || !right || !state->native_grain_mode ||
+        !state->line || !state->capacity || state->rate <= 0.0f || !isfinite(width)) {
+        return;
+    }
+    const float rate = state->rate;
+    (*left) *= state->native_throw.ret;
+    (*right) *= state->native_throw.ret;
+    const float coefficient = expf((-6.2831854820251465f) * (10.0f / rate));
+    float w = state->native_width * coefficient + (1.0f - coefficient) * width + 1e-4f;
+    w = w - 1e-4f;
+    if (fabsf(w - width) < 1e-5f) {
+        w = width;
+    }
+    state->native_width = w;
+    float *haas = state->line + 2 * state->capacity;
+    const size_t h = (state->head + state->capacity - 1) % state->capacity;
+    haas[h] = (*left);
+    float delay = fmaxf(0.0f, ((w - 1.0f) * 10.0f) * 2.0f) * rate / 1000.0f;
+    const float max_delay = (float)(state->capacity - 1);
+    if (delay > max_delay) {
+        delay = max_delay;
+    }
+    const size_t whole = (size_t)delay;
+    const size_t index = (h + state->capacity - whole) % state->capacity;
+    if (state->return_filled < state->capacity) {
+        ++state->return_filled;
+    }
+    const float a = whole < state->return_filled ? haas[index] : 0.0f;
+    const float b = whole + 1 < state->return_filled ? haas[index ? index - 1 : state->capacity - 1] : 0.0f;
+    (*left) = a + (b - a) * (delay - (float)whole);
+    if (w < 1.0f) {
+        const float mid = ((*left) + (*right)) * 0.5f;
+        const float side = w * ((*left) - (*right)) * 0.5f;
+        (*left) = mid + side;
+        (*right) = mid - side;
+    }
 }
 
 void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *params,
                             rs_dist_v2_tube *loop_distort, rs_master_compressor_targets compress,
                             double tempo, float *left, float *right, size_t count) {
-    if (!count)
+    if (!state || !params || !left || !right || !count ||
+        !state->line || !state->capacity || state->rate <= 0.0f)
         return;
     if (!params->enabled) {
         if (!state->initial) {
@@ -258,8 +285,8 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
         state->initial = false;
     }
     const float delay_feed = 1 - expf(-1 / (.02f * rate));
-    const float low_feed = 1 - expf(-6.2831855f * fminf(.49f, params->low / rate));
-    const float high_feed = 1 - expf(-6.2831855f * fminf(.49f, params->high / rate));
+    const float low_feed = 1 - expf(-6.2831855f * fminf(.49f, fmaxf(0.0f, params->low / rate)));
+    const float high_feed = 1 - expf(-6.2831855f * fminf(.49f, fmaxf(0.0f, params->high / rate)));
     const float attack = 1 - expf(-1 / (.02f * rate));
     const float release = 1 - expf(-1 / (.08f * rate));
     const float dry_gain = !params->solo && params->amount < 1 ?
@@ -289,18 +316,21 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
     const float steer_left = fmaxf(0, -params->ping);
     const float steer_right = fmaxf(0, params->ping);
     const float playback = (params->reverse ? -1 : 1) * exp2f(params->pitch / 12);
-    const unsigned voices = 1 + (unsigned)(9 * params->grains);
-    const float interval = .01f + .02f * params->grains;
-    const float cloud_level = rs_relation_from_to(params->grains, 0, 1, 0, 1, .7f);
+    const float grains_clamped = isfinite(params->grains) ? fminf(1.0f, fmaxf(0.0f, params->grains)) : 0.0f;
+    const unsigned voices = 1 + (unsigned)(9.0f * grains_clamped);
+    const float interval = .01f + .02f * grains_clamped;
+    const float cloud_level = rs_relation_from_to(grains_clamped, 0, 1, 0, 1, .7f);
     const float scrub_feed = 1 - expf(-62.831853f / rate);
+    if (state->native_grain_mode)
+        rs_master_dynamics_v2_set(&state->compressor_v2, state->compress_amount);
     for (size_t i = 0; i < count; ++i) {
-        if(state->native_grain_mode){
-            /* Original cached postIn is64 frames old and its head is the last
-             * written sample: native taps subtract65. Our inline loop uses
+        if (state->native_grain_mode) {
+            /* Original cached postIn is 64 frames old and its head is the last
+             * written sample: native taps subtract 65. Our inline loop uses
              * the next write head, so physical delay uses no such adjustment. */
-            state->delay[0]=rs_echo_delay_v2_tick(&state->native_delay[0],left_time*scale_l,compensation)*rate;
-            state->delay[1]=rs_echo_delay_v2_tick(&state->native_delay[1],right_time*scale_r,compensation)*rate;
-        }else{
+            state->delay[0] = fmaxf(0.0f, rs_echo_delay_v2_tick(&state->native_delay[0], left_time * scale_l, compensation) * rate);
+            state->delay[1] = fmaxf(0.0f, rs_echo_delay_v2_tick(&state->native_delay[1], right_time * scale_r, compensation) * rate);
+        } else {
             state->delay[0] += (target[0] - state->delay[0]) * delay_feed;
             state->delay[1] += (target[1] - state->delay[1]) * delay_feed;
         }
@@ -309,15 +339,22 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
         --state->flux_remaining;
         if (state->native_grain_mode && !state->native_throw_remaining) {
             rs_echo_throw_v2_control(&state->native_throw,
-                fmaxf(state->delay[0],state->delay[1])/rate,params->throw_gate,
-                &state->native_throw_gate,params->amount==0,2,6,1.6f,1.5f);
-            state->native_throw_remaining=64;
-            const float d=state->native_throw.duck;
-            state->native_throw_return=state->native_throw.active ? fmaxf(.001f,(3-(d+d))*(d*d)) : 0;
-            if(state->native_throw.entered) for(unsigned c=0;c<2;++c){
-                unsigned *w=state->throw_window[c];w[0]=(unsigned)(state->delay[c]+1);w[1]=0;
-                w[2]=(unsigned)(.015f*rate);w[3]=(unsigned)(.020f*rate);
-                for(unsigned j=2;j<4;++j){if(w[j]>w[0]/3)w[j]=w[0]/3;if(!w[j])w[j]=1;}
+                fmaxf(0.0f, fmaxf(state->delay[0], state->delay[1])) / rate, params->throw_gate,
+                &state->native_throw_gate, params->amount == 0, 2, 6, 1.6f, 1.5f);
+            state->native_throw_remaining = 64;
+            const float d = state->native_throw.duck;
+            state->native_throw_return = state->native_throw.active ? fmaxf(.001f, (3 - (d + d)) * (d * d)) : 0;
+            if (state->native_throw.entered) for (unsigned c = 0; c < 2; ++c) {
+                unsigned *w = state->throw_window[c];
+                float clamped_delay = fmaxf(0.0f, state->delay[c]);
+                w[0] = (unsigned)(clamped_delay + 1.0f);
+                w[1] = 0;
+                w[2] = (unsigned)(.015f * rate);
+                w[3] = (unsigned)(.020f * rate);
+                for (unsigned j = 2; j < 4; ++j) {
+                    if (w[j] > w[0] / 3) w[j] = w[0] / 3;
+                    if (!w[j]) w[j] = 1;
+                }
             }
             if(state->native_throw.rising){
                 if(state->reset_loop)state->reset_loop(state->loop_context);
@@ -392,7 +429,6 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
                 feedback * (echo_r + (echo_l - echo_r) * ping) * (1 - state->throw_duck),
         };
         if (state->native_grain_mode) {
-            rs_master_dynamics_v2_set(&state->compressor_v2, state->compress_amount);
             rs_master_dynamics_v2_process1(&state->compressor_v2, send, send + 1);
         } else {
             rs_master_compressor_process(&state->compressor, compress, send, send + 1, 1);

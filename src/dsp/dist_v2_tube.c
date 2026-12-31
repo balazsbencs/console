@@ -404,10 +404,12 @@ static void process_character(rs_dist_v2_tube *s, float *left, float *right, siz
 }
 
 unsigned rs_dist_v2_tube_latency(const rs_dist_v2_tube *s) {
-    return s->oversampling[0].latency;
+    return s ? s->oversampling[0].latency : 0;
 }
 
 void rs_dist_v2_tube_bypass(rs_dist_v2_tube *s, float *left, float *right, size_t frames) {
+    if (!s || !left || !right)
+        return;
     rs_dist_delay_process(&s->dry_delay, rs_dist_v2_tube_latency(s), left, right, frames);
     s->remainder_delay = (rs_dist_delay){0};
 }

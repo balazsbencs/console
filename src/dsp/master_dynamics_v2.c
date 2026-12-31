@@ -32,12 +32,18 @@ static void configure_plans(rs_master_dynamics_v2 *s, float amount) {
     s->limiter_params.release = s->rate > 0.0f ? expf(-1.0f / (0.002f * s->rate)) : 0.0f;
 }
 
-void rs_master_dynamics_v2_reset(rs_master_dynamics_v2 *s) {
-    if (!s) return;
+static void reset_dynamic_state(rs_master_dynamics_v2 *s) {
     memset(&s->comp, 0, sizeof(s->comp));
     s->comp.envelope[2].value[0] = 1.0f;
     s->comp.envelope[2].value[1] = 1.0f;
     s->comp.envelope[2].value[5] = 1.0f;
+    rs_master_maximizer_v2_reset(&s->limiter);
+    s->active = 0;
+}
+
+void rs_master_dynamics_v2_reset(rs_master_dynamics_v2 *s) {
+    if (!s) return;
+    reset_dynamic_state(s);
     if (s->rate >= 1000.0f) {
         for (unsigned i = 0; i < 4; ++i) {
             memset(&s->comp_params.envelope[i], 0, sizeof(s->comp_params.envelope[i]));
@@ -46,15 +52,13 @@ void rs_master_dynamics_v2_reset(rs_master_dynamics_v2 *s) {
                 s->rate, 0.005f, 0.1f, 1.0f, 1.0f);
         }
     }
-    rs_master_maximizer_v2_reset(&s->limiter);
-    s->active = 0;
 }
 
 int rs_master_dynamics_v2_prepare(rs_master_dynamics_v2 *s, float rate) {
     if (!s || !isfinite(rate) || rate < 1000.0f || rate > 1536000.0f) return 0;
     memset(s, 0, sizeof(*s));
-    s->rate = rate;
     if (!rs_master_maximizer_v2_plan(&s->limiter_params, rate, 500.0f, 0.0f)) return 0;
+    s->rate = rate;
     rs_master_dynamics_v2_reset(s);
     configure_plans(s, 0.0f);
     return 1;
@@ -62,6 +66,10 @@ int rs_master_dynamics_v2_prepare(rs_master_dynamics_v2 *s, float rate) {
 
 void rs_master_dynamics_v2_set(rs_master_dynamics_v2 *s, float amount) {
     if (!s) return;
+    if (!isfinite(amount)) amount = 0.0f;
+    if (amount < 0.0f) amount = 0.0f;
+    if (amount > 1.0f) amount = 1.0f;
+    if (amount == s->amount && s->comp_params.ratio == 1.0f + amount) return;
     configure_plans(s, amount);
 }
 
@@ -85,7 +93,7 @@ static float single_gain(rs_master_dynamics_v2 *s, float x) {
 void rs_master_dynamics_v2_process1(rs_master_dynamics_v2 *s, float *left, float *right) {
     if (!s || !left || !right || s->rate < 1000.0f) return;
     if (s->wet <= 0.0f) {
-        if (s->active) rs_master_dynamics_v2_reset(s);
+        if (s->active) reset_dynamic_state(s);
         return;
     }
     s->active = 1;
@@ -106,7 +114,7 @@ void rs_master_dynamics_v2_process1(rs_master_dynamics_v2 *s, float *left, float
 void rs_master_dynamics_v2_process64(rs_master_dynamics_v2 *s, float left[64], float right[64]) {
     if (!s || !left || !right || s->rate < 1000.0f) return;
     if (s->wet <= 0.0f) {
-        if (s->active) rs_master_dynamics_v2_reset(s);
+        if (s->active) reset_dynamic_state(s);
         return;
     }
     s->active = 1;

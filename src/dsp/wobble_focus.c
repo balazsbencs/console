@@ -19,8 +19,7 @@ int retro_wobble_focus_set(retro_wobble_focus *s, float low, float high) {
         if (highpass && hz == 20) v->target = 0;
         else if (!highpass && hz == 20000) v->target = 1;
         else {
-            if (highpass ? v->current < 9.999999747378752e-06f : v->current > .9998999834060669f)
-                v->bypass = 0;
+            v->bypass = 0;
             v->target = coefficient(hz, s->rate);
         }
     }

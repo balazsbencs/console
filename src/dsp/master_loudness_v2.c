@@ -97,6 +97,16 @@ float rs_master_loudness_v2_block(
     if (!state || !activity || !isfinite(integration_seconds) || integration_seconds < 0.0f) {
         return -70.0f;
     }
+    if (state->channels > 0) {
+        if (!channels) {
+            return -70.0f;
+        }
+        for (int ch = 0; ch < state->channels; ++ch) {
+            if (!channels[ch]) {
+                return -70.0f;
+            }
+        }
+    }
 
     float target_frames = fmaxf(integration_seconds * state->rate, 1.0f);
     if (target_frames != state->integration_frames) {

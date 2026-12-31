@@ -66,7 +66,8 @@ float rs_noisegen_get_value(rs_noisegen *s) {
     float v, k = s->shape;
     if (s->bipolar) {
         random = (random + random) * 2.3283064e-10f;
-        float shaped = (random * k) / (((k + k + -1.0f) * random + 1.0f) - k);
+        float denom = ((k + k + -1.0f) * random + 1.0f) - k;
+        float shaped = denom == 0.0f ? 0.0f : (random * k) / denom;
         shaped = clamp11(shaped);
         v = shaped < 0.0f ? -shaped : shaped;
         if (v < s->envelope) v = (v - s->envelope) * s->decay_coefficient + s->envelope;
@@ -74,7 +75,8 @@ float rs_noisegen_get_value(rs_noisegen *s) {
         v = (shaped < 0.0f ? -1.0f : 1.0f) * v;
     } else {
         random = random * 2.3283064e-10f + 0.5f;
-        v = clamp01((random * k) / (((k * 2.0f + -1.0f) * random + 1.0f) - k));
+        float denom = ((k * 2.0f + -1.0f) * random + 1.0f) - k;
+        v = denom == 0.0f ? 0.0f : clamp01((random * k) / denom);
         if (v < s->envelope) v = (v - s->envelope) * s->decay_coefficient + s->envelope;
         s->envelope = v;
     }

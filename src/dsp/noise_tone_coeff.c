@@ -4,7 +4,14 @@
 /* BiQuad Params::Setup 0x1a4ff0 caches alpha/cos; ChangeGain type7 at
    0x1a5761..0x1a5866 uses the arithmetic below. Keep FP contraction off. */
 void rs_high_shelf_coeff(float rate, float hz, float q, float shelf_db, float coeff[5]) {
+    if (!coeff || !isfinite(rate) || !(rate > 0.0f) || !isfinite(hz) ||
+        !isfinite(q) || !(q > 0.0f) || !isfinite(shelf_db)) {
+        return;
+    }
+    if (shelf_db > 100.0f) shelf_db = 100.0f;
+    if (shelf_db < -100.0f) shelf_db = -100.0f;
     float frequency = hz / rate;
+    if (frequency < 0.0f) frequency = 0.0f;
     frequency = frequency <= 0.49f ? frequency : 0.49f;
     float omega = frequency * 6.2831855f;
     float alpha = (sinf(omega) * 0.5f) / q;

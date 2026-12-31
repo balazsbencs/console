@@ -9,6 +9,7 @@ static float pole(float frequency, float rate) {
     return (float)exp((double)-angle);
 }
 void rs_air_pressure_setup(rs_air_pressure *s,float rate,float amount) {
+    if (!s || !isfinite(rate) || rate <= 0.0f || !isfinite(amount)) return;
     float *v=s->state;
     double a=(double)amount;
     float gain=(float)((exp((a+a)*2.5)*30.0)*.01);
@@ -32,6 +33,7 @@ void rs_air_pressure_setup(rs_air_pressure *s,float rate,float amount) {
     }
 }
 void rs_air_pressure_reset(rs_air_pressure *s) {
+    if (!s) return;
     memset(s->state,0,4*sizeof(float));
     for (unsigned off=7;off<=28;off+=7) memset(s->state+off+3,0,4*sizeof(float));
     for (unsigned c=0;c<2;++c) {
@@ -58,6 +60,7 @@ static float filter(float *v,float x,unsigned c) {
     v[3+c]=y;v[5+c]=x;return y;
 }
 float rs_air_pressure_process(rs_air_pressure *s,float input,unsigned c) {
+    if (!s || c > 1 || !s->ring[c]) return input;
     float *v=s->state;
     float x=input*filter(v+14,v[4],c);
     uint32_t pos=(s->position[c]+1)&s->mask;s->position[c]=pos;s->ring[c][pos]=x;

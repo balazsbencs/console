@@ -45,12 +45,12 @@ int rs_magnetic_v2_set(rs_magnetic_v2 *s,const rs_magnetic_v2_params *p) {
         !isfinite(p->min_hz) || p->min_hz<20 || p->min_hz>20000 ||
         !isfinite(p->q) || p->q<.1f || p->q>100 ||
         (p->enabled!=0 && p->enabled!=1) || (p->wear_stereo!=0 && p->wear_stereo!=1) ||
-        p->dropout_max<=p->dropout_min) return 0;
+        p->dropout_max - p->dropout_min < 1e-6f) return 0;
     s->p=*p; return 1;
 }
 int rs_magnetic_v2_set_transport(rs_magnetic_v2 *s,const rs_magnetic_v2_transport *t) {
     if (!s || !t || (t->sync!=0 && t->sync!=1) || !isfinite(t->note_period) || t->note_period<=0 ||
-        !isfinite(t->latency_samples) || t->latency_samples<0 ||
+        !isfinite(t->latency_samples) || t->latency_samples<0 || t->latency_samples>1e7f ||
         !isfinite(t->position) || !isfinite(t->rate_numerator) || t->rate_numerator<=0 || t->rate_numerator>100)
         return 0;
     s->transport=*t; return 1;
@@ -127,22 +127,27 @@ static void controls(rs_magnetic_v2 *s,int activity) {
         float period=clamp(s->transport.note_period,.0078125f,.125f);
         double position=(s->transport.position-(double)s->inverse_rate*(double)s->transport.latency_samples*
             s->transport.rate_numerator)/(double)period;
-        float phase=sync_offset(p->shape,s->warp,s->morph)+(float)(position-floor(position));
-        while (phase>=1) phase-=1;
-        while (phase<0) phase+=1;
-        s->phase[0]=s->phase[1]=phase;
+        if (isfinite(position)) {
+            float phase=sync_offset(p->shape,s->warp,s->morph)+(float)(position-floor(position));
+            while (phase>=1) phase-=1;
+            while (phase<0) phase+=1;
+            s->phase[0]=s->phase[1]=phase;
+        }
         s->increment=(float)(s->transport.rate_numerator/(double)period)*s->inverse_rate;
     }
     float hi=retro_wobble_smooth_tick(&s->smoother[DROP_MAX],p->dropout_max);
     float lo=retro_wobble_smooth_tick(&s->smoother[DROP_MIN],p->dropout_min);
     s->target[0]=depth; s->target[1]=clamp(gl,0,1); s->target[2]=clamp(gr,0,1);
     s->target[3]=clamp(p->dropout_steer,0,1); s->target[4]=hi; s->target[5]=lo;
-    s->target[6]=1/(hi-lo); s->target[7]=clamp(p->wear_pan*.5f,-1,1);
+    float drop_span = hi - lo;
+    s->target[6] = drop_span > 1e-6f ? (1.0f / drop_span) : 0.0f;
+    s->target[7]=clamp(p->wear_pan*.5f,-1,1);
     for (unsigned i=0;i<8;++i) s->delta[i]=(s->old[i]-s->target[i])*.015625f;
     s->depth_gate=depth+s->delta[0];
     s->makeup=s->depth_gate>0 ? .412537544965744f*depth+1 : 1;
     s->xfade=retro_wobble_smooth_tick(&s->smoother[FILTER_XFADE],p->filter_xfade);
-    s->cutoff_span=s->max_log_hz-retro_wobble_smooth_tick(&s->smoother[LOG_MIN_HZ],log2f(p->min_hz));
+    float clamped_min_hz = fminf(p->min_hz, s->rate * .44999998807907104f);
+    s->cutoff_span=fmaxf(0.0f, s->max_log_hz-retro_wobble_smooth_tick(&s->smoother[LOG_MIN_HZ],log2f(clamped_min_hz)));
     s->inverse_q=retro_wobble_smooth_tick(&s->smoother[INVERSE_Q],1/p->q);
     s->filter_active=s->prior_xfade>0 || s->xfade>0;
 }
@@ -153,7 +158,8 @@ int rs_magnetic_v2_process(rs_magnetic_v2 *s,float *left,float *right,size_t fra
             int prior=s->filter_active; controls(s,activity);
             if (s->filter_active && !prior) {
                 s->history[0][0]=s->history[1][0]=0;
-                s->history[0][1]=left[i]; s->history[1][1]=right[i];
+                s->history[0][1]=isfinite(left[i])?left[i]:0;
+                s->history[1][1]=isfinite(right[i])?right[i]:0;
             }
         }
         unsigned n=--s->remaining;
@@ -180,7 +186,9 @@ int rs_magnetic_v2_process(rs_magnetic_v2 *s,float *left,float *right,size_t fra
             if (s->p.wear_depth!=0) gain*=clamp(v[s->p.wear_stereo==1?1+c:1],0,1);
             if (s->p.dropout_amount!=0) gain*=s->p.wear_stereo==1?dg[c]:dropout;
             float output_gain=s->makeup*gain;
-            float input=c?right[i]:left[i], output=input;
+            float raw_in = c ? right[i] : left[i];
+            float input = isfinite(raw_in) ? raw_in : 0.0f;
+            float output = input;
             if (s->filter_active) {
                 float attenuation=clamp(1-gain,0,1);
                 float hz=exp2f(s->max_log_hz-attenuation*cutoff_weight*s->cutoff_span);

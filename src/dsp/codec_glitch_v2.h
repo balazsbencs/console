@@ -5,7 +5,7 @@
 typedef struct {uint32_t rng;int active;size_t repeat_length;} rs_codec_glitch_decision_v2;
 /* Normalized packet-size control and physical variance, current amount and externally
  * derived transient probability. Decisions occur at packet boundaries. */
-int rs_codec_glitch_decide_v2(rs_codec_glitch_decision_v2 *s,float amount,float transient,float packet_ms,float variance,size_t packet_frames,size_t capacity);
+int rs_codec_glitch_decide_v2(rs_codec_glitch_decision_v2 *s,float amount,float transient,float packet_control,float variance,size_t packet_frames,size_t capacity);
 /* Stereo packet audio state. Buffer capacity, packet/crossfade frame counts and
  * envelope coefficients are supplied after native parameter preparation. */
 typedef struct rs_codec_glitch_audio_v2 rs_codec_glitch_audio_v2;

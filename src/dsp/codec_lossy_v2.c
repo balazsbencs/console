@@ -6,43 +6,18 @@ static float db_to_linear(float db) {
     return expf((db * 0.05f) * 2.3025851f);
 }
 
-int rs_codec_lossy_v2_process(
+static int process_lossy_core(
     float *spectrum,
     size_t fft_size,
     const rs_codec_band_v2 *bands,
     size_t band_count,
     const rs_codec_mask_range_v2 *ranges,
     const rs_codec_mask_v2 *masks,
-    size_t mask_count,
     const float *base_phase,
     rs_codec_lossy_params_v2 *params) {
-    if (!spectrum || !bands || !ranges || !masks || !base_phase || !params ||
-        fft_size < 64 || fft_size > 8192 || band_count > 256 || !band_count) {
-        return 0;
-    }
-
     size_t half = fft_size / 2;
     float band_energy[256];
     float band_tonal[256];
-    float original[8192];
-
-    for (size_t i = 0; i < band_count; ++i) {
-        if (bands[i].first < 0 || bands[i].last < bands[i].first ||
-            (size_t)bands[i].last >= half ||
-            ranges[i].first > mask_count ||
-            ranges[i].count > mask_count - ranges[i].first) {
-            return 0;
-        }
-        for (unsigned j = 0; j < ranges[i].count; ++j) {
-            if (masks[ranges[i].first + j].band >= band_count) {
-                return 0;
-            }
-        }
-    }
-
-    if (params->difference) {
-        memcpy(original, spectrum, fft_size * sizeof(float));
-    }
 
     for (size_t i = 0; i < band_count; ++i) {
         float sum = 0.0f;
@@ -96,7 +71,7 @@ int rs_codec_lossy_v2_process(
             if (power < power_threshold || params->phase_random > 0.0f) {
                 if (power < power_threshold) {
                     float scale = 0.0f;
-                    if (params->quantize_levels > 1) {
+                    if (params->quantize_levels > 1 && isfinite(quant_span) && quant_span > 1e-6f) {
                         float log_mag = log10f(sqrtf(power) + 1e-7f) * 20.0f;
                         float quant_step = floorf(
                             ((log_mag + 200.0f) / quant_span) * (float)params->quantize_levels);
@@ -111,7 +86,7 @@ int rs_codec_lossy_v2_process(
                 if (params->phase_random > 0.0f) {
                     float angle = base_phase[k];
                     if (params->phase_motion > 0.0f) {
-                        uint32_t rng = params->rng;
+                        uint32_t rng = params->rng ? params->rng : 0x6d2b79f5u;
                         rng ^= rng << 13;
                         rng ^= rng >> 17;
                         rng ^= rng << 5;
@@ -132,13 +107,71 @@ int rs_codec_lossy_v2_process(
             }
         }
     }
+    return 1;
+}
 
-    if (params->difference) {
-        for (size_t i = 0; i < fft_size; ++i) {
-            spectrum[i] = original[i] - spectrum[i];
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline))
+#endif
+static int process_lossy_difference(
+    float *spectrum,
+    size_t fft_size,
+    const rs_codec_band_v2 *bands,
+    size_t band_count,
+    const rs_codec_mask_range_v2 *ranges,
+    const rs_codec_mask_v2 *masks,
+    const float *base_phase,
+    rs_codec_lossy_params_v2 *params) {
+    float original[8192];
+    memcpy(original, spectrum, fft_size * sizeof(float));
+    int ok = process_lossy_core(
+        spectrum, fft_size, bands, band_count, ranges, masks, base_phase, params);
+    for (size_t i = 0; i < fft_size; ++i) {
+        spectrum[i] = original[i] - spectrum[i];
+    }
+    return ok;
+}
+
+int rs_codec_lossy_v2_process(
+    float *spectrum,
+    size_t fft_size,
+    const rs_codec_band_v2 *bands,
+    size_t band_count,
+    const rs_codec_mask_range_v2 *ranges,
+    const rs_codec_mask_v2 *masks,
+    size_t mask_count,
+    const float *base_phase,
+    rs_codec_lossy_params_v2 *params) {
+    if (!spectrum || !bands || !ranges || !masks || !base_phase || !params ||
+        fft_size < 64 || fft_size > 8192 || band_count > 256 || !band_count ||
+        !isfinite(params->threshold_db) || !isfinite(params->tilt_db) ||
+        !isfinite(params->phase_random) || !isfinite(params->phase_motion) ||
+        (params->bin_filter && (!isfinite(params->rate) || params->rate <= 0.0f ||
+                                !isfinite(params->low_hz) || !isfinite(params->high_hz)))) {
+        return 0;
+    }
+
+    size_t half = fft_size / 2;
+    for (size_t i = 0; i < band_count; ++i) {
+        if (bands[i].first < 0 || bands[i].last < bands[i].first ||
+            (size_t)bands[i].last >= half ||
+            ranges[i].first > mask_count ||
+            ranges[i].count > mask_count - ranges[i].first) {
+            return 0;
+        }
+        for (unsigned j = 0; j < ranges[i].count; ++j) {
+            if (masks[ranges[i].first + j].band >= band_count) {
+                return 0;
+            }
         }
     }
-    return 1;
+
+    if (params->difference) {
+        return process_lossy_difference(
+            spectrum, fft_size, bands, band_count, ranges, masks, base_phase, params);
+    }
+    return process_lossy_core(
+        spectrum, fft_size, bands, band_count, ranges, masks, base_phase, params);
 }
 
 static float hz_to_bark(float freq_hz) {
@@ -185,11 +218,10 @@ int rs_codec_lossy_v2_tables(
         float center_bark = hz_to_bark(center_hz);
         float freq_khz = center_bark > 0.0f ? center_hz / 1000.0f : 0.02f;
         float quiet_term = powf(freq_khz, -0.8f) * 3.64f;
-        float floor_energy = expf(
-            (expf((freq_khz - 3.3f) * -0.6f * (freq_khz - 3.3f)) * -6.5f +
-             quiet_term +
-             freq_khz * freq_khz * freq_khz * freq_khz * 0.001f) *
-            0.05f * 2.3025851f);
+        float quiet_db = expf((freq_khz - 3.3f) * -0.6f * (freq_khz - 3.3f)) * -6.5f +
+                         quiet_term +
+                         freq_khz * freq_khz * freq_khz * freq_khz * 0.001f;
+        float floor_energy = expf(quiet_db * 0.05f * 2.3025851f);
 
         float tilt = 0.0f;
         if (center_hz > 0.0f) {

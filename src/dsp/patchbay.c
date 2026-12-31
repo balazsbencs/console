@@ -1,4 +1,5 @@
 #include "patchbay.h"
+#include <math.h>
 int rs_patchbay_valid(unsigned code) {
     unsigned mask = 0;
     for (unsigned i = 0; i < 5; ++i) {
@@ -28,7 +29,6 @@ unsigned rs_patchbay_loop_order(const rs_patchbay *s, unsigned slots[4]) {
     for (unsigned i = 0; i < 5; ++i) if (s->slot[i] != 4) slots[count++] = s->slot[i];
     return count;
 }
-#include <math.h>
 int rs_patchbay_prepare(rs_patchbay_transition *s, float rate, float ms, unsigned order) {
     if (!s || !isfinite(rate) || rate < 1000 || rate > 1536000 || !isfinite(ms) || ms < 0 || ms > 1000 ||
         !rs_patchbay_valid(order)) return 0;
@@ -59,7 +59,7 @@ int rs_patchbay_tick(rs_patchbay_transition *s) {
 void rs_patchbay_gains(const rs_patchbay_transition *s, float gains[64]) {
     if (!s || !gains) return;
     float a = 1, b = 1;
-    if (s->remaining > 0) {
+    if (s->remaining > 0 && s->length > 0) {
         a = (float)s->remaining / (float)s->length;
         b = (float)(s->remaining - 1) / (float)s->length;
         if (s->applied) { a = 1.0f - a; b = 1.0f - b; }

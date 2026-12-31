@@ -188,6 +188,8 @@ int retro_space_prepare_native_capture(retro_space *s, unsigned type, const floa
 }
 
 void retro_space_adopt_capture(retro_space *s, retro_space *staging, unsigned type) {
+    if (!s || !staging || type >= RETRO_SPACE_TYPE_COUNT)
+        return;
     rs_full_convolution *old = s->full_ir;
     s->full_ir = staging->full_ir;
     staging->full_ir = old;

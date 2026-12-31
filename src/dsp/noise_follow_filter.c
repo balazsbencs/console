@@ -4,7 +4,12 @@
 /* cNoiseFXBlock::processAudioInternal at0x3a5be3..0x3a5bff passes
    cutoff/rate, Q=.707f, gain0 to BiQuad Params::Setup(type2). */
 void rs_high_pass_coeff(float rate, float cutoff_hz, float q, float coeff[5]) {
+    if (!coeff || !isfinite(rate) || !(rate > 0.0f) || !isfinite(cutoff_hz) ||
+        !isfinite(q) || !(q > 0.0f)) {
+        return;
+    }
     float frequency = cutoff_hz / rate;
+    if (frequency < 0.0f) frequency = 0.0f;
     frequency = frequency <= 0.49f ? frequency : 0.49f;
     float omega = frequency * 6.2831855f;
     float alpha = (sinf(omega) * 0.5f) / q;

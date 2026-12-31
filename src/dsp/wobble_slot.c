@@ -37,7 +37,8 @@ static void apply_targets(rs_wobble_slot *s) {
     (void)retro_wobble_set(s->dsp, &params);
     retro_wobble_wave_params wave = {.shape = {p->shape[0], p->shape[1]}};
     for (unsigned c = 0; c < 2; ++c) for (unsigned i = 0; i < 2; ++i) {
-        wave.warp[c][i] = target.warp[c]; wave.morph[c][i] = target.morph[c];
+        wave.warp[c][i] = fminf(.99f, fmaxf(.01f, target.warp[c]));
+        wave.morph[c][i] = target.morph[c];
     }
     (void)retro_wobble_set_waveform(s->dsp, p->waveform ? &wave : NULL);
 }

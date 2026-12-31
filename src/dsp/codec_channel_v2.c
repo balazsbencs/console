@@ -35,6 +35,7 @@ struct rs_codec_channel_v2 {
     float *freeze_phase;
     float *freeze_delta;
     float *last_phase;
+    float *reduced_scratch;
 };
 
 static void process_spectrum(void *context, float *spectrum, unsigned fft_size) {
@@ -57,7 +58,7 @@ static void process_spectrum(void *context, float *spectrum, unsigned fft_size) 
         state->freeze_counter = 0;
         if (state->params.freeze_enable && state->params.freeze_probability > 0.0f) {
             float exit_prob = fminf(1.0f, 1.0f / (state->params.freeze_length * -15.9f + 16.0f));
-            unsigned rng = state->freeze_rng;
+            unsigned rng = state->freeze_rng ? state->freeze_rng : 0x6d2b79f5u;
             rng ^= rng << 13;
             rng ^= rng >> 17;
             rng ^= rng << 5;
@@ -69,10 +70,11 @@ static void process_spectrum(void *context, float *spectrum, unsigned fft_size) 
                     state->frozen = 0;
                 }
             } else {
-                float enter_prob = fminf(
-                    1.0f,
-                    exit_prob * state->params.freeze_probability /
-                    (1.0f - state->params.freeze_probability));
+                float enter_prob = state->params.freeze_probability >= 1.0f
+                    ? 1.0f
+                    : fminf(1.0f,
+                            exit_prob * state->params.freeze_probability /
+                            (1.0f - state->params.freeze_probability));
                 if (unit < enter_prob) {
                     state->frozen = 1;
                     capture_freeze = 1;
@@ -92,7 +94,7 @@ static void process_spectrum(void *context, float *spectrum, unsigned fft_size) 
             spectrum[k + half] = sinf(phase) * state->freeze_mag[k];
         }
     } else {
-        float reduced[1024];
+        float *reduced = state->reduced_scratch;
         float *formant_spectrum = spectrum;
 
         if (state->kept_bins < half) {
@@ -164,6 +166,7 @@ void rs_codec_channel_v2_destroy(rs_codec_channel_v2 *state) {
     free(state->freeze_phase);
     free(state->freeze_delta);
     free(state->last_phase);
+    free(state->reduced_scratch);
     free(state);
 }
 
@@ -194,10 +197,11 @@ static rs_codec_channel_v2 *create_channel(unsigned fft_size, unsigned kept_bins
     state->formant = rs_codec_formant_v2_create(2 * kept_bins);
     state->base_phase = calloc(fft_size / 2, sizeof(float));
     state->masks = calloc(65536, sizeof(*state->masks));
+    state->reduced_scratch = calloc(2 * kept_bins, sizeof(float));
 
     if (!state->freeze_mag || !state->freeze_phase || !state->freeze_delta ||
         !state->last_phase || !state->residual || !state->stft || !state->formant ||
-        !state->base_phase || !state->masks ||
+        !state->base_phase || !state->masks || !state->reduced_scratch ||
         !rs_codec_lossy_v2_tables(sample_rate, fft_size, kept_bins, state->bands, 256,
                                   &state->band_count, state->ranges, state->masks, 65536,
                                   &state->mask_count)) {
@@ -205,7 +209,7 @@ static rs_codec_channel_v2 *create_channel(unsigned fft_size, unsigned kept_bins
         return NULL;
     }
 
-    unsigned rng = seed;
+    unsigned rng = seed ? seed : 0x6d2b79f5u;
     for (unsigned i = 0; i < kept_bins; ++i) {
         rng ^= rng << 13;
         rng ^= rng >> 17;
@@ -242,7 +246,7 @@ rs_codec_channel_v2 *rs_codec_channel_v2_create_prepared(float sample_rate, unsi
 }
 
 int rs_codec_channel_v2_prime(rs_codec_channel_v2 *state, unsigned phase, uint32_t timestamp) {
-    if (!state) {
+    if (!state || state->fft_size < 256) {
         return 0;
     }
     unsigned batches = state->fft_size / 256;
@@ -329,7 +333,7 @@ void rs_codec_channel_v2_process(rs_codec_channel_v2 *state, float *audio, size_
     unsigned mask = state->fft_size - 1;
 
     for (size_t i = 0; i < frames; ++i) {
-        float input = audio[i];
+        float input = isfinite(audio[i]) ? audio[i] : 0.0f;
         float filtered = input;
         if (state->params.soft_filter) {
             filtered = (input - state->previous_input) * hp_gain +

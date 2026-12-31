@@ -121,7 +121,7 @@ unsigned rs_noise_supplier_v2_process(
         return 0;
     }
     if (!count) {
-        return 1;
+        return 0;
     }
 
     unsigned produced = 0;

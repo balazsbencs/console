@@ -76,12 +76,19 @@ float rs_tape_compand_process(rs_tape_compand_gain *state, float detector)
 
 static void apply_gain(float *left, float *right, float gain, float scale, float normalization)
 {
+    if (fabsf(scale) < 1e-6f || normalization == 0.0f) {
+        *left *= gain;
+        *right *= gain;
+        return;
+    }
     *left = tanhf(*left * gain * scale) / normalization;
     *right = tanhf(*right * gain * scale) / normalization;
 }
 
 void rs_tape_compress(rs_tape_compand *state, float drive, float *low[2], float *high[2], size_t frames)
 {
+    if (!state || !low || !high || !low[0] || !low[1] || !high[0] || !high[1] || !isfinite(drive))
+        return;
     const float scale = drive * 0.2f;
     const float normalization = tanhf(scale);
     for (size_t i = 0; i < frames; ++i) {
@@ -96,6 +103,8 @@ void rs_tape_compress(rs_tape_compand *state, float drive, float *low[2], float 
 
 void rs_tape_expand(rs_tape_compand *state, float drive, float *low[2], float *high[2], size_t frames)
 {
+    if (!state || !low || !high || !low[0] || !low[1] || !high[0] || !high[1] || !isfinite(drive))
+        return;
     const float scale = drive * 0.2f;
     const float normalization = tanhf(scale);
     for (size_t i = 0; i < frames; ++i) {
