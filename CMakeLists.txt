@@ -245,6 +245,12 @@ if(BUILD_TESTING)
   target_compile_options(pedal_engine_test PRIVATE -UNDEBUG)
   add_test(NAME pedal_engine COMMAND pedal_engine_test $<TARGET_FILE:retro_pedal>)
 
+  add_executable(pedal_controls_test tests/pedal_controls.c firmware/src/pedal_controls.c)
+  target_include_directories(pedal_controls_test PRIVATE src/dsp firmware/src)
+  target_link_libraries(pedal_controls_test PRIVATE retro_dsp m)
+  target_compile_options(pedal_controls_test PRIVATE -UNDEBUG)
+  add_test(NAME pedal_controls COMMAND pedal_controls_test)
+
   add_executable(drive_host_test tests/drive_host.c)
   target_include_directories(drive_host_test PRIVATE third_party/clap/include src/dsp)
   target_link_libraries(drive_host_test PRIVATE retro_dsp ${CMAKE_DL_LIBS} m)
