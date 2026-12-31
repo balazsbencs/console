@@ -4,7 +4,7 @@
 #include <string.h>
 
 static float next_unit_random(rs_codec_glitch_decision_v2 *decision) {
-    uint32_t rng = decision->rng;
+    uint32_t rng = decision->rng ? decision->rng : 0x6d2b79f5u;
     rng ^= rng << 13;
     rng ^= rng >> 17;
     rng ^= rng << 5;
@@ -25,7 +25,8 @@ int rs_codec_glitch_decide_v2(
         return 0;
     }
 
-    float leave_prob = fminf(1.0f, fmaxf(0.0f, 1.0f / (packet_control * -1.9f + 2.0f)));
+    float denom = packet_control * -1.9f + 2.0f;
+    float leave_prob = denom > 0.0f ? fminf(1.0f, fmaxf(0.0f, 1.0f / denom)) : 1.0f;
     float draw = next_unit_random(decision);
 
     if (decision->active) {
@@ -33,14 +34,18 @@ int rs_codec_glitch_decide_v2(
             decision->active = 0;
         }
     } else {
-        float enter_prob = fminf(1.0f, fmaxf(0.0f, (leave_prob * amount) / (1.0f - amount) + transient));
+        float enter_prob = amount >= 1.0f
+            ? 1.0f
+            : fminf(1.0f, fmaxf(0.0f, (leave_prob * amount) / (1.0f - amount) + transient));
         if (enter_prob > draw) {
             decision->active = 1;
             float spread = next_unit_random(decision);
             float exponent = variance * (spread + spread - 1.0f);
             exponent += exponent;
-            float length = exp2f(exponent) * (float)packet_frames;
-            size_t repeat_len = (size_t)floorf(length + 0.5f);
+            float length = exp2f(fminf(30.0f, fmaxf(-30.0f, exponent))) * (float)packet_frames;
+            size_t repeat_len = length >= (float)capacity
+                ? capacity
+                : (size_t)floorf(fmaxf(1.0f, length) + 0.5f);
             if (repeat_len > capacity) {
                 repeat_len = capacity;
             }
@@ -106,11 +111,24 @@ int rs_codec_glitch_audio_v2_set(
     rs_codec_glitch_audio_v2 *state,
     const rs_codec_glitch_params_v2 *params) {
     if (!state || !params || !params->packet_frames ||
-        params->packet_frames > state->capacity ||
-        params->crossfade_frames > params->packet_frames / 2) {
+        params->packet_frames > state->capacity) {
+        return 0;
+    }
+    size_t max_fade = params->packet_frames < 2 ? 1 : params->packet_frames / 2;
+    if (params->crossfade_frames > max_fade ||
+        !isfinite(params->amount) || !isfinite(params->mix) ||
+        !isfinite(params->packet_control) || !isfinite(params->variance) ||
+        !isfinite(params->transient_scale) ||
+        !isfinite(params->fast_feed) || !isfinite(params->fast_feedback) ||
+        !isfinite(params->slow_feed) || !isfinite(params->slow_feedback)) {
         return 0;
     }
     state->params = *params;
+    for (unsigned ch = 0; ch < 2; ++ch) {
+        if (state->fade_remaining[ch] > params->crossfade_frames) {
+            state->fade_remaining[ch] = params->crossfade_frames;
+        }
+    }
     return 1;
 }
 
@@ -146,6 +164,8 @@ void rs_codec_glitch_audio_v2_process(
         for (unsigned ch = 0; ch < 2; ++ch) {
             state->active[ch] = 0;
             state->decision[ch].active = 0;
+            state->cursor[ch] = 0;
+            state->fade_remaining[ch] = 0;
         }
         return;
     }
@@ -153,7 +173,7 @@ void rs_codec_glitch_audio_v2_process(
     for (unsigned ch = 0; ch < 2; ++ch) {
         float *audio = ch ? right : left;
         for (size_t i = 0; i < frames; ++i) {
-            float input = audio[i];
+            float input = isfinite(audio[i]) ? audio[i] : 0.0f;
             float abs_input = fabsf(input);
             state->fast_env[ch] = state->fast_env[ch] * params->fast_feedback +
                                   params->fast_feed * abs_input + 1e-4f - 1e-4f;
@@ -180,11 +200,13 @@ void rs_codec_glitch_audio_v2_process(
                 segment_len = state->decision[ch].repeat_length;
             }
 
-            if (state->fade_remaining[ch]) {
+            if (state->fade_remaining[ch] && params->crossfade_frames > 0) {
                 float blend = 1.0f - (float)state->fade_remaining[ch] /
                                      (float)params->crossfade_frames;
                 sample = (sample - state->previous[ch]) * blend + state->previous[ch];
                 --state->fade_remaining[ch];
+            } else {
+                state->fade_remaining[ch] = 0;
             }
 
             if (!state->active[ch]) {
@@ -221,22 +243,16 @@ int rs_codec_glitch_prepare_v2(
         return 0;
     }
 
-    size_t packet_frames = (size_t)floorf((packet_ms * 0.001f) * sample_rate + 0.5f);
-    if (packet_frames > capacity) {
-        packet_frames = capacity;
-    }
-    if (!packet_frames) {
-        packet_frames = 1;
-    }
+    float raw_frames = floorf((packet_ms * 0.001f) * sample_rate + 0.5f);
+    size_t packet_frames = raw_frames >= (float)capacity
+        ? capacity
+        : (raw_frames < 1.0f ? 1 : (size_t)raw_frames);
 
-    size_t fade_frames = (size_t)floorf(sample_rate * 0.003f + 0.5f);
+    float raw_fade = floorf(sample_rate * 0.003f + 0.5f);
     size_t max_fade = packet_frames < 2 ? 1 : packet_frames / 2;
-    if (fade_frames > max_fade) {
-        fade_frames = max_fade;
-    }
-    if (!fade_frames) {
-        fade_frames = 1;
-    }
+    size_t fade_frames = raw_fade >= (float)max_fade
+        ? max_fade
+        : (raw_fade < 1.0f ? 1 : (size_t)raw_fade);
 
     params->packet_frames = packet_frames;
     params->crossfade_frames = fade_frames;
@@ -248,5 +264,6 @@ int rs_codec_glitch_prepare_v2(
 }
 
 uint32_t rs_codec_glitch_seed_v2(int seed) {
-    return ((uint32_t)seed + 1u) * 0x9e3779b9u;
+    uint32_t s = ((uint32_t)seed + 1u) * 0x9e3779b9u;
+    return s ? s : 0x9e3779b9u;
 }

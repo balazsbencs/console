@@ -31,7 +31,7 @@ void rs_echo_throw_v2_tick(
             state->stage = 1;
             state->hold = controls->hold_seconds;
         }
-        state->gate = (uint8_t)gate;
+        state->gate = 1;
     }
 
     if (state->stage == 2 && state->release <= 0.0f) {
@@ -77,7 +77,8 @@ void rs_echo_throw_v2_tick(
     }
 
     state->duck_target = state->stage ? 1.0f : 0.0f;
-    float duck_time = state->duck < state->duck_target ? 0.03f : controls->duck_release;
+    float duck_release = controls->duck_release > 0.0f ? controls->duck_release : state->dt;
+    float duck_time = state->duck < state->duck_target ? 0.03f : duck_release;
     state->duck_step = 1.0f / (duck_time * (1.0f / state->dt));
 
     float next_duck = state->duck < state->duck_target
@@ -96,6 +97,9 @@ void rs_echo_throw_v2_tick(
 }
 
 void rs_echo_throw_v2_prepare(rs_echo_throw_v2 *state, float sample_rate) {
+    if (!state || !(sample_rate > 0.0f)) {
+        return;
+    }
     *state = (rs_echo_throw_v2){
         .rate = sample_rate,
         .dt = 64.0f / sample_rate,

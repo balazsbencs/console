@@ -80,7 +80,7 @@ void rs_echo_grain_v2_read(
 _Static_assert(offsetof(rs_echo_scheduler_v2, index) == 0xba0, "Native scheduler layout");
 
 static float next_random(rs_echo_scheduler_v2 *scheduler) {
-    uint64_t idx = scheduler->index;
+    uint64_t idx = scheduler->index % 624;
     uint64_t next = (idx + 1) % 624;
     uint64_t other = (idx + 397) % 624;
     uint32_t word = (scheduler->random[idx] & 0x80000000u) |
@@ -106,11 +106,16 @@ void rs_echo_scheduler_v2_tick(
     float delay_left,
     float delay_right,
     float playback_rate) {
+    if (!scheduler || !ring_left || !ring_right || !out_left || !out_right ||
+        !(scheduler->rate > 0.0f)) {
+        return;
+    }
     scheduler->elapsed = 1.0f / scheduler->rate + scheduler->elapsed;
     float sum_left = 0.0f;
     float sum_right = 0.0f;
+    uint64_t voice_count = scheduler->voices <= 10 ? scheduler->voices : 10;
 
-    for (uint64_t i = 0; i < scheduler->voices; ++i) {
+    for (uint64_t i = 0; i < voice_count; ++i) {
         rs_echo_grain_v2 *grain = &scheduler->grain[i];
         float voice_left = 0.0f;
         float voice_right = 0.0f;
@@ -132,9 +137,13 @@ void rs_echo_scheduler_v2_tick(
             float inv_draw = next_random(scheduler) * 0.5f + 0.5f;
             float duration = span / scheduler->rate;
             float min_duration = (scheduler->interval + scheduler->interval) /
-                                 (float)scheduler->voices;
+                                 (float)voice_count;
             if (duration < min_duration) {
                 duration = min_duration;
+            }
+            float one_sample = 1.0f / scheduler->rate;
+            if (duration < one_sample) {
+                duration = one_sample;
             }
 
             *grain = (rs_echo_grain_v2){
@@ -157,7 +166,9 @@ void rs_echo_scheduler_v2_tick(
             scheduler->elapsed = 0.0f;
         }
 
-        float rate = grain->inverted ? (1.0f / playback_rate) : playback_rate;
+        float rate = (grain->inverted && playback_rate != 0.0f)
+            ? (1.0f / playback_rate)
+            : playback_rate;
         rs_echo_grain_v2_read(
             grain, ring_left, ring_right, &voice_left, &voice_right,
             delay_left, delay_right, rate, scheduler->max_delay);

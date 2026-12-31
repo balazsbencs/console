@@ -3,7 +3,7 @@
 #include <math.h>
 
 static bool valid_controls(const rs_tape_play_controls *controls) {
-    return controls && isfinite(controls->drive) && controls->drive > 0 &&
+    return controls && isfinite(controls->drive) && controls->drive >= 1e-6 &&
         controls->width >= 0 && controls->width <= 1 &&
         controls->saturation >= 0 && controls->saturation <= 1;
 }

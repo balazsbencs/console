@@ -106,6 +106,10 @@ static void decimate(const halfband *filter, float *history, float *odd,
 void rs_dist_oversampling_up(rs_dist_oversampling *state, const float *left, const float *right,
                              float output[2][RS_DIST_BLOCK * RS_DIST_MAX_FACTOR], size_t count)
 {
+    if (!state || state->stages < 1 || state->stages > 2 ||
+        !left || !right || !output || count > RS_DIST_BLOCK) {
+        return;
+    }
     const float *const input[] = {left, right};
     for (unsigned c = 0; c < 2; ++c) {
         if (state->stages == 2) {
@@ -122,6 +126,10 @@ void rs_dist_oversampling_down(rs_dist_oversampling *state,
                                float input[2][RS_DIST_BLOCK * RS_DIST_MAX_FACTOR],
                                float *left, float *right, size_t count)
 {
+    if (!state || state->stages < 1 || state->stages > 2 ||
+        !input || !left || !right || count > RS_DIST_BLOCK) {
+        return;
+    }
     float *const output[] = {left, right};
     for (unsigned c = 0; c < 2; ++c) {
         if (state->stages == 2) {
@@ -144,8 +152,10 @@ void rs_dist_oversampling_down(rs_dist_oversampling *state,
 
 void rs_dist_delay_process(rs_dist_delay *state, unsigned latency, float *left, float *right, size_t count)
 {
-    if (!latency)
+    if (!state || !left || !right || !latency || latency > 2 * RS_DIST_MAX_LATENCY)
         return;
+    if (state->cursor >= latency)
+        state->cursor = 0;
     for (size_t i = 0; i < count; ++i) {
         unsigned index = state->cursor;
         const float in_left = left[i], in_right = right[i];
@@ -153,6 +163,6 @@ void rs_dist_delay_process(rs_dist_delay *state, unsigned latency, float *left, 
         right[i] = state->samples[1][index];
         state->samples[0][index] = in_left;
         state->samples[1][index] = in_right;
-        state->cursor = index + 1 == latency ? 0 : index + 1;
+        state->cursor = index + 1 >= latency ? 0 : index + 1;
     }
 }

@@ -236,7 +236,7 @@ int retro_wobble_prepare(retro_wobble *s, float sample_rate) {
     if (!s || !isfinite(sample_rate) || sample_rate < 1000 || sample_rate > 1536000) return 0;
     unsigned length = 2 * (unsigned)(sample_rate * 0.02f) + 1;
     unsigned capacity = 2;
-    while (capacity < length) capacity *= 2;
+    while (capacity < length + 4) capacity *= 2;
     float *left = calloc(capacity, sizeof(float)), *right = calloc(capacity, sizeof(float));
     if (!left || !right) { free(left); free(right); return 0; }
     free(s->ring[0]); free(s->ring[1]); s->ring[0] = left; s->ring[1] = right;
@@ -353,7 +353,7 @@ static float interpolate(retro_wobble *s, unsigned c, float delay, bool linear) 
 }
 void retro_wobble_process(retro_wobble *s, const float *left, const float *right,
                           float *out_left, float *out_right, size_t frames) {
-    if (!s || !s->ring[0]) return;
+    if (!s || !s->ring[0] || !left || !right || !out_left || !out_right) return;
     for (size_t i = 0; i < frames; ++i) {
         if (!s->remaining) controls(s);
         float input[2] = {isfinite(left[i]) ? left[i] : 0, isfinite(right[i]) ? right[i] : 0};

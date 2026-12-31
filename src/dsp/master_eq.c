@@ -22,12 +22,15 @@ static void cut_coefficients(float coefficients[5], float rate, float hz, float 
 }
 
 void rs_master_eq_set(rs_master_eq *state, const rs_master_eq_params *params) {
+    if (!state || !params)
+        return;
     const bool clear_low = state->params.low_hard != params->low_hard;
     const bool clear_high = state->params.high_hard != params->high_hard;
     const bool clear_tone = state->params.mode != params->mode;
-    if (state->params.enabled && !params->enabled)
-        rs_tone_convolution_reset(&state->convolution);
+    const bool disabling = state->params.enabled && !params->enabled;
     state->params = *params;
+    if (disabling)
+        rs_master_eq_reset(state);
     if (!state->rate)
         return;
 
@@ -91,12 +94,19 @@ void rs_master_eq_reset(rs_master_eq *state) {
 }
 
 bool rs_master_eq_prepare(rs_master_eq *state, float rate) {
+    if (!state || !isfinite(rate) || rate < 1000.0f || rate > 1536000.0f)
+        return false;
     if (!rs_tone_convolution_prepare(&state->convolution, rate))
         return false;
     state->rate = rate;
-    (void)rs_peak_eq_set(&state->mid, state->params.mid_hz, state->params.mid_q, 0);
-    (void)rs_peak_eq_prepare(&state->mid, rate);
-    (void)rs_gain_prepare(&state->makeup, rate);
+    if (!(state->params.mid_hz >= 20.0f && state->params.mid_hz <= 20000.0f))
+        state->params.mid_hz = 1000.0f;
+    if (!(state->params.mid_q >= 0.01f && state->params.mid_q <= 10000.0f))
+        state->params.mid_q = 0.707f;
+    if (!rs_peak_eq_set(&state->mid, state->params.mid_hz, state->params.mid_q, 0) ||
+        !rs_peak_eq_prepare(&state->mid, rate) ||
+        !rs_gain_prepare(&state->makeup, rate))
+        return false;
     rs_master_eq_set(state, &state->params);
     rs_master_eq_reset(state);
     return true;

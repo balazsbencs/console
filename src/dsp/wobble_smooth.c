@@ -2,12 +2,14 @@
 #include <math.h>
 
 void retro_wobble_smooth_prepare(retro_wobble_smooth *s, float sample_rate) {
+    if (!s || !isfinite(sample_rate) || sample_rate <= 0.0f) return;
     s->max_step = ((4.999999873689376e-06f * sample_rate) * .015625f) * 16384;
     s->feed = 1 - expf((-3.1415927410125732f * s->max_step) / .0010000000474974513f);
     s->threshold = .016383999958634377f;
 }
-void retro_wobble_smooth_reset(retro_wobble_smooth *s) { s->initial = 1; }
+void retro_wobble_smooth_reset(retro_wobble_smooth *s) { if (s) s->initial = 1; }
 float retro_wobble_smooth_tick(retro_wobble_smooth *s, float target) {
+    if (!s) return target;
     target *= 16384;
     if (s->initial) { s->initial = 0; s->value = target; }
     else if (s->value != target) {
@@ -21,6 +23,7 @@ float retro_wobble_smooth_tick(retro_wobble_smooth *s, float target) {
 }
 
 void retro_wobble_shape_smooth_prepare(retro_wobble_shape_smooth *s, float rate) {
+    if (!s) return;
     for (unsigned c = 0; c < 2; ++c)
         for (unsigned l = 0; l < 2; ++l) {
             retro_wobble_smooth_prepare(&s->warp[c][l], rate);
@@ -28,6 +31,7 @@ void retro_wobble_shape_smooth_prepare(retro_wobble_shape_smooth *s, float rate)
         }
 }
 void retro_wobble_shape_smooth_reset(retro_wobble_shape_smooth *s) {
+    if (!s) return;
     for (unsigned c = 0; c < 2; ++c)
         for (unsigned l = 0; l < 2; ++l) {
             retro_wobble_smooth_reset(&s->warp[c][l]);
@@ -54,11 +58,13 @@ int retro_wobble_shape_smooth_tick(retro_wobble_shape_smooth *s,
 }
 
 void retro_wobble_level_smooth_prepare(retro_wobble_level_smooth *s, float rate) {
+    if (!s) return;
     retro_wobble_smooth_prepare(&s->depth[0], rate);
     retro_wobble_smooth_prepare(&s->depth[1], rate);
     retro_wobble_smooth_prepare(&s->noise_scale, rate);
 }
 void retro_wobble_level_smooth_reset(retro_wobble_level_smooth *s) {
+    if (!s) return;
     retro_wobble_smooth_reset(&s->depth[0]);
     retro_wobble_smooth_reset(&s->depth[1]);
     retro_wobble_smooth_reset(&s->noise_scale);
@@ -77,11 +83,13 @@ int retro_wobble_level_smooth_tick(retro_wobble_level_smooth *s,
 }
 
 void retro_wobble_aux_smooth_prepare(retro_wobble_aux_smooth *s, float rate) {
+    if (!s) return;
     retro_wobble_smooth_prepare(&s->stereo, rate);
     retro_wobble_smooth_prepare(&s->mix, rate);
     retro_wobble_smooth_prepare(&s->activity, rate);
 }
 void retro_wobble_aux_smooth_reset(retro_wobble_aux_smooth *s) {
+    if (!s) return;
     retro_wobble_smooth_reset(&s->stereo);
     retro_wobble_smooth_reset(&s->mix);
     retro_wobble_smooth_reset(&s->activity);

@@ -9,6 +9,7 @@ int rs_gain_set(rs_gain *s, float linear_gain, float db) {
 }
 void rs_gain_reset(rs_gain *s) {
     if (!s) return;
+    if (!isfinite(s->target)) s->target = 1.0f;
     s->current=s->target;s->remaining=0;s->lane=0;s->smoothing=0;
 }
 int rs_gain_prepare(rs_gain *s, float sample_rate) {

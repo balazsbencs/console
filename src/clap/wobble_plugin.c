@@ -104,8 +104,9 @@ static bool valid_value(unsigned i, double value) {
 static int index_for(clap_id id) { return id >= 2000 && id < 2000 + PARAM_COUNT ? (int)(id - 2000) : -1; }
 static rs_wobble_flux_v2_controls v2_controls(const instance *s) {
     const float *v = s->applied;
+    float warp = fminf(1.0f, fmaxf(0.0f, (v[WARP] - .01f) / .98f));
     return (rs_wobble_flux_v2_controls){.magnitude = v[MAGNITUDE], .flux = v[FLUX],
-        .amount = v[AMOUNT], .balance = v[BALANCE], .warp = (v[WARP] - .01f) / .98f,
+        .amount = v[AMOUNT], .balance = v[BALANCE], .warp = warp,
         .morph = v[MORPH], .module_enabled = (int)v[ENABLE], .stereo = (int)v[STEREO], .feedback_gate = 1};
 }
 static void apply_dsp_values(instance *s) {
@@ -132,7 +133,8 @@ static void apply_dsp_values(instance *s) {
             .morph={{v[MORPH],v[MORPH]},{v[RIGHT_MORPH],v[RIGHT_MORPH]}}};
         if (v2) for (unsigned c = 0; c < 2; ++c)
             for (unsigned l = 0; l < 2; ++l) {
-                wave.warp[c][l] = target.warp[c]; wave.morph[c][l] = target.morph[c];
+                wave.warp[c][l] = fminf(.99f, fmaxf(.01f, target.warp[c]));
+                wave.morph[c][l] = target.morph[c];
             }
         (void)retro_wobble_set_waveform(s->dsp, &wave);
     } else {

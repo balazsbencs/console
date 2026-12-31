@@ -51,6 +51,7 @@ int retro_digital_set(retro_digital *dsp, const retro_digital_params *p) {
 }
 
 void retro_digital_reset(retro_digital *dsp) {
+    if (!dsp) return;
     memset(dsp->channels, 0, sizeof(dsp->channels));
     for (unsigned c = 0; c < 2; ++c)
         for (unsigned i = 0; i < 32; ++i) dsp->channels[c].ring[i] = 1.0f;
@@ -162,6 +163,7 @@ static float quantize_pair(float current, float previous, float levels, float st
 }
 
 void retro_digital_preamp_map(retro_digital_preamp *s, float drive, float amount, float rate) {
+    if (!s || !isfinite(rate) || rate <= 0.0f) return;
     const float scaled = drive * rs_relation_from_to(amount, 0, .1f, 0, 1, .75f);
     const float max_db = 48 * (3.0f / 7);
     s->gain_target = powf(10, retro_scale_fit3(scaled, 0, max_db, max_db * .75f) * .05f);
@@ -180,12 +182,14 @@ void retro_digital_preamp_map(retro_digital_preamp *s, float drive, float amount
 }
 
 void retro_digital_preamp_tick(retro_digital_preamp *s) {
+    if (!s) return;
     s->gain = denormal_round(s->smooth_pole * s->gain + s->smooth_feed * s->gain_target);
     s->compensation = denormal_round(s->smooth_pole * s->compensation +
                                    s->smooth_feed * s->compensation_target);
 }
 
 float retro_digital_preamp_sample(retro_digital_preamp *s, unsigned channel, float input) {
+    if (!s || channel >= 2) return input;
     float value = input * s->gain;
     const float rail = 1;
     const float knee = fminf(rail, fmaxf(0, s->knee));
@@ -269,6 +273,8 @@ static float process_channel(retro_digital *dsp, retro_digital_channel *c, float
 void retro_digital_process_preamp(retro_digital *dsp, retro_digital_preamp *preamp,
                            const float *left, const float *right,
                            float *out_left, float *out_right, size_t frames) {
+    if (!dsp || !(dsp->sample_rate > 0.0f) || !left || !right || !out_left || !out_right)
+        return;
     for (size_t i = 0; i < frames; ++i) {
         if (!dsp->control_remaining) {
             if (preamp) update_controls_mode(dsp, 1);

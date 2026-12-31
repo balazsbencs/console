@@ -8,29 +8,40 @@ static const float cubic_linear = 1.54f;
 static const float cubic_shape = -.54f;
 
 void rs_master_clip_reset(rs_master_clip *state) {
+    if (!state) return;
     rs_dist_oversampling_reset(&state->oversampling);
     state->dry = (rs_dist_delay){0};
+    state->amount = 0.0f;
+    state->ramp_start = 0.0f;
+    state->ramp_end = 0.0f;
+    state->ramp_delta = 0.0f;
     state->remaining = 0;
     state->initial = true;
 }
 
 void rs_master_clip_prepare(rs_master_clip *state, float rate, unsigned factor) {
+    if (!state || !isfinite(rate) || rate <= 0.0f) return;
     rs_dist_oversampling_prepare(&state->oversampling, factor);
     state->slew_limit = (64.0f / (.02f * rate)) * 16384.0f;
     state->slew = 1.0f - expf((state->slew_limit * -3.141592741f) / .2f);
     state->drive = (float)pow(10.0, -(double)threshold_db / 20) * .7253845334f;
     state->output_gain = (float)pow(10.0, (double)threshold_db / 20);
+    if (!isfinite(state->target)) state->target = 0.0f;
     rs_master_clip_reset(state);
 }
 
 static void begin_batch(rs_master_clip *state, unsigned factor) {
     const float target = state->target < 1e-6f ? .016384f : state->target * 16384.0f;
-    const float delta = (target - state->amount) * state->slew;
     state->remaining = RS_DIST_BLOCK;
-    if (state->initial || fabsf(delta) < .016384f)
+    if (state->initial) {
         state->amount = target;
-    else
-        state->amount += copysignf(fminf(fabsf(delta), state->slew_limit), delta);
+    } else {
+        const float delta = (target - state->amount) * state->slew;
+        if (fabsf(delta) < .016384f)
+            state->amount = target;
+        else
+            state->amount += copysignf(fminf(fabsf(delta), state->slew_limit), delta);
+    }
     const float current = state->amount * (1.0f / 16384.0f);
     state->ramp_start = state->initial ? current : state->ramp_end;
     state->ramp_end = current;
@@ -62,6 +73,7 @@ static void shape(const rs_master_clip *state, float *left, float *right, unsign
 }
 
 void rs_master_clip_process(rs_master_clip *state, bool enabled, float *left, float *right, size_t frames) {
+    if (!state || !left || !right) return;
     const unsigned factor = 1u << state->oversampling.stages;
     while (frames) {
         if (!state->remaining)

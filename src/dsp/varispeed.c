@@ -7,6 +7,8 @@
 enum { batch_frames = 64 };
 
 bool rs_varispeed_prepare(rs_varispeed *state, float sample_rate) {
+    if (!state || !isfinite(sample_rate) || sample_rate < 1000.0f || sample_rate > 1536000.0f)
+        return false;
     const float max_delay = sample_rate * 8;
     size_t capacity = 1;
     while (capacity < (size_t)max_delay + 4)
@@ -23,6 +25,9 @@ bool rs_varispeed_prepare(rs_varispeed *state, float sample_rate) {
 }
 
 void rs_varispeed_reset(rs_varispeed *state) {
+    if (!state)
+        return;
+    state->head = 0;
     state->available = 0;
     state->delay = 0;
     state->rate = state->target_rate = 1;
@@ -57,7 +62,7 @@ static void start_fade(rs_varispeed *state, double grid_beats) {
         return;
 
     const float fade_frames = fmaxf(1, .002f * state->sample_rate);
-    if (state->playing && state->tempo > 0) {
+    if (state->playing && state->tempo > 0 && grid_beats > 0.0 && isfinite(grid_beats)) {
         double grid = (floor(state->beat / grid_beats) + 1) * grid_beats;
         if (fabs(grid - state->last_grid) < .5 * grid_beats)
             grid += grid_beats;
@@ -81,11 +86,16 @@ static void start_fade(rs_varispeed *state, double grid_beats) {
 
 void rs_varispeed_process(rs_varispeed *state, unsigned octave, float magnitude, float mix,
                           double resync_beats, float *left, float *right, size_t count) {
+    if (!state || !state->history || !state->capacity || !(state->sample_rate > 0.0f) ||
+        !left || !right)
+        return;
+    const float mag = isfinite(magnitude) ? fminf(1.0f, fmaxf(0.0f, magnitude)) : 0.0f;
+    const unsigned clamped_octave = octave < 16u ? octave : 16u;
     const size_t mask = state->capacity - 1;
     for (size_t i = 0; i < count; ++i) {
         if (!state->remaining) {
-            const unsigned steps = (unsigned)((float)(octave + 1) * magnitude);
-            const float target = ldexpf(1, -(int)(steps < octave ? steps : octave));
+            const unsigned steps = (unsigned)((float)(clamped_octave + 1u) * mag);
+            const float target = ldexpf(1, -(int)(steps < clamped_octave ? steps : clamped_octave));
             if (state->initial) {
                 state->rate = state->target_rate = target;
                 state->initial = false;

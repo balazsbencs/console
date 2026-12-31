@@ -65,7 +65,8 @@ void rs_graph_gain_conn_reset(rs_graph_gain_conn *c, float initial_gain) {
 float rs_graph_gain_conn_process64(rs_graph_gain_conn *c, float expr_gain,
     float input_activity, float left[64], float right[64]) {
     if (!c || !left || !right) return 0.0f;
-    if (input_activity == 0.0f && !isnan(input_activity)) {
+    if (!isfinite(expr_gain)) expr_gain = 0.0f;
+    if (!isfinite(input_activity) || input_activity == 0.0f) {
         c->previous = 0.0f;
         c->driver_marked = 0;
         c->silent_start = 1;

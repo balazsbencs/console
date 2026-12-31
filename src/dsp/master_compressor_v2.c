@@ -61,7 +61,7 @@ float rs_master_compressor_v2_envelope_tick(
 }
 
 static float linear_to_db(float value) {
-    return log10f(value + 1.000000013351432e-10f) * 20.0f;
+    return log10f(fmaxf(value, 0.0f) + 1.000000013351432e-10f) * 20.0f;
 }
 
 static float db_to_linear(float db) {
@@ -90,7 +90,10 @@ void rs_master_compressor_v2_gain64(
     rs_master_compressor_v2 *state,
     const rs_master_compressor_v2_params *params,
     float levels[64]) {
-    if (params->ratio == 1.0f) {
+    if (!state || !params || !levels) {
+        return;
+    }
+    if (!(params->ratio > 0.0f) || params->ratio == 1.0f) {
         for (unsigned i = 0; i < 64; ++i) {
             levels[i] = 1.0f;
         }
@@ -149,7 +152,8 @@ static void prepare_coeff_pair(float out_pair[2], float time_sec, float sample_r
     out_pair[0] = 0.0f;
     out_pair[1] = 0.0f;
     if (time_sec > 0.0f) {
-        float factor = expf(octave_mod * 0.6931471824645996f);
+        float clamped_mod = fminf(32.0f, fmaxf(-32.0f, octave_mod));
+        float factor = expf(clamped_mod * 0.6931471824645996f);
         float frames = time_sec * sample_rate;
         out_pair[0] = expf(-2.1972246170043945f / frames);
         out_pair[1] = expf(-2.1972246170043945f / (factor * frames));
@@ -172,8 +176,8 @@ int rs_master_compressor_v2_envelope_prepare(
     }
 
     float total_time = attack_sec + release_sec;
-    float peak_attack = (attack_sec / total_time) * release_sec;
-    float peak_release = (release_sec / total_time) * release_sec;
+    float peak_attack = total_time > 0.0f ? (attack_sec / total_time) * release_sec : 0.0f;
+    float peak_release = total_time > 0.0f ? (release_sec / total_time) * release_sec : 0.0f;
 
     prepare_coeff_pair(&plan->coefficient[0], attack_sec, sample_rate, attack_mod);
     prepare_coeff_pair(&plan->coefficient[2], release_sec, sample_rate, release_mod);
@@ -208,7 +212,9 @@ float rs_master_compressor_v2_detect(
         detector->low[ch] = low;
         detector->previous[ch] = low;
         detector->high[ch] = high;
-        detected[ch] = fabsf(atanf(plan->saturation * high) / plan->saturation);
+        detected[ch] = plan->saturation != 0.0f
+            ? fabsf(atanf(plan->saturation * high) / plan->saturation)
+            : fabsf(high);
     }
 
     return (detected[1] + detected[0]) * 0.5f;

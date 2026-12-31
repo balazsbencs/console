@@ -10,6 +10,8 @@
 #endif
 
 bool rs_tone_convolution_prepare(rs_tone_convolution *state, float rate) {
+    if (!state || !isfinite(rate) || rate < 1000.0f || rate > 1536000.0f)
+        return false;
 #ifdef RS_REFERENCE_TONE
     const size_t source_length = sizeof(reference_impulses[0][0]) / sizeof(float);
     const size_t length = (size_t)ceil((double)source_length * rate / 48000);
@@ -17,11 +19,14 @@ bool rs_tone_convolution_prepare(rs_tone_convolution *state, float rate) {
     const size_t length = (size_t)ceilf(rate * .003f);
     const float passband[2][2] = {{450, 4700}, {220, 2900}};
 #endif
+    rs_tone_convolution next = {0};
     for (unsigned slot = 0; slot < 2; ++slot) {
-        rs_tone_convolution_slot *s = &state->slots[slot];
-        float *storage = realloc(s->storage, 4 * length * sizeof(float));
-        if (!storage)
+        rs_tone_convolution_slot *s = &next.slots[slot];
+        float *storage = calloc(4 * length, sizeof(float));
+        if (!storage) {
+            rs_tone_convolution_clear(&next);
             return false;
+        }
         *s = (rs_tone_convolution_slot){.storage = storage, .length = length, .gain = 1};
         for (unsigned channel = 0; channel < 2; ++channel) {
             float *coefficients = storage + channel * length;
@@ -29,7 +34,7 @@ bool rs_tone_convolution_prepare(rs_tone_convolution *state, float rate) {
 #ifdef RS_REFERENCE_TONE
                 const double position = (double)i * 48000 / rate;
                 const size_t index = (size_t)position;
-                const float a = reference_impulses[slot][channel][index];
+                const float a = index < source_length ? reference_impulses[slot][channel][index] : 0;
                 const float b = index + 1 < source_length ? reference_impulses[slot][channel][index + 1] : 0;
                 coefficients[i] = (a + (b - a) * (float)(position - index)) * (48000 / rate);
 #else
@@ -44,13 +49,17 @@ bool rs_tone_convolution_prepare(rs_tone_convolution *state, float rate) {
             }
         }
     }
+    rs_tone_convolution_clear(state);
+    *state = next;
     rs_tone_convolution_reset(state);
     return true;
 }
 
 bool rs_tone_convolution_prepare_captures(rs_tone_convolution *state, float rate,
     const float *const captures[2], const size_t frames[2], const float gain_db[2]) {
-    if (!state || !captures || !frames || !gain_db || !isfinite(rate) || rate <= 0) return false;
+    if (!state || !captures || !frames || !gain_db ||
+        !isfinite(rate) || rate < 1000.0f || rate > 1536000.0f ||
+        !isfinite(gain_db[0]) || !isfinite(gain_db[1])) return false;
     rs_tone_convolution next = {0};
     for (unsigned slot = 0; slot < 2; ++slot) {
         rs_space_ir_v2 prepared = {0};
@@ -87,12 +96,16 @@ bool rs_tone_convolution_prepare_native(rs_tone_convolution *state, float rate,
 }
 
 void rs_tone_convolution_clear(rs_tone_convolution *state) {
+    if (!state)
+        return;
     for (unsigned slot = 0; slot < 2; ++slot)
         free(state->slots[slot].storage);
     *state = (rs_tone_convolution){0};
 }
 
 void rs_tone_convolution_reset(rs_tone_convolution *state) {
+    if (!state)
+        return;
     for (unsigned slot = 0; slot < 2; ++slot) {
         rs_tone_convolution_slot *s = &state->slots[slot];
         s->cursor = s->valid = s->written = 0;
@@ -103,12 +116,16 @@ void rs_tone_convolution_reset(rs_tone_convolution *state) {
 
 void rs_tone_convolution_process(rs_tone_convolution *state, unsigned mode, float tone,
                                  float *left, float *right, size_t count) {
+    if (!state || !left || !right)
+        return;
     float *channels[] = {left, right};
     for (size_t i = 0; i < count; ++i) {
         float wet[2] = {0, 0};
         for (unsigned slot = 0; slot < 2; ++slot) {
             rs_tone_convolution_slot *s = &state->slots[slot];
             const size_t n = s->length;
+            if (!n || !s->storage)
+                continue;
             const bool active = mode == slot + 2;
             if (active)
                 s->valid = n;
@@ -128,7 +145,7 @@ void rs_tone_convolution_process(rs_tone_convolution *state, unsigned mode, floa
                         sum += coefficients[tap++] * history[--read];
                     for (size_t read = n; read > s->cursor + 1 && tap < s->written;)
                         sum += coefficients[tap++] * history[--read];
-                    float fade = state->fade_start[slot] + (float)(i + 1) * state->fade_step[slot];
+                    float fade = fminf(1.0f, fmaxf(0.0f, state->fade_start[slot] + (float)(i + 1) * state->fade_step[slot]));
                     wet[channel] += (sum * s->gain) * fade;
                 }
             }
@@ -141,6 +158,12 @@ void rs_tone_convolution_process(rs_tone_convolution *state, unsigned mode, floa
             const float dry = 1 - fmaxf(0, tone);
             left[i] = dry * left[i] + tone * wet[0];
             right[i] = dry * right[i] + tone * wet[1];
+        }
+    }
+    for (unsigned slot = 0; slot < 2; ++slot) {
+        if (state->fade_step[slot] != 0.0f) {
+            state->fade_start[slot] = fminf(1.0f, fmaxf(0.0f,
+                state->fade_start[slot] + (float)count * state->fade_step[slot]));
         }
     }
 }

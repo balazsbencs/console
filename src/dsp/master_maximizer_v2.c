@@ -4,7 +4,9 @@
 #include <string.h>
 
 void rs_master_maximizer_v2_reset(rs_master_maximizer_v2 *state) {
-    memset(state, 0, sizeof(*state));
+    if (state) {
+        memset(state, 0, sizeof(*state));
+    }
 }
 
 static float apply_biquad(const float coeff[7], float history[4], float input) {
@@ -69,6 +71,9 @@ void rs_master_maximizer_v2_process(
     float *left,
     float *right,
     size_t frames) {
+    if (!state || !params || !left || (params->channels >= 2 && !right) || !params->channels) {
+        return;
+    }
     unsigned stage_count = params->stages < 4 ? params->stages : 4;
     unsigned channel_count = params->channels >= 2 ? 2u : 1u;
 
@@ -126,7 +131,8 @@ int rs_master_maximizer_v2_plan(
     float cutoff_hz,
     float tilt_db) {
     if (!params || !isfinite(sample_rate) || sample_rate < 1000.0f ||
-        !isfinite(cutoff_hz) || cutoff_hz < 0.0f || !isfinite(tilt_db)) {
+        !isfinite(cutoff_hz) || cutoff_hz <= 0.0f ||
+        !isfinite(tilt_db) || fabsf(tilt_db) > 100.0f) {
         return 0;
     }
 
