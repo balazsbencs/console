@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swiss panel</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap">
+<style>
+/* Redesign direction 4 for the Retro Study Distort editor.
+   Static mockup at plugin size (1104x828) plus rationale. Click a macro dial to switch pages;
+   click a switch to turn a module on or off. Values match the editor host test render. */
+body{margin:0;background:#e7cfd1;color:#000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #ff4f00;outline-offset:2px}
+.board{width:1624px;box-sizing:border-box;padding:40px;display:flex;gap:40px}
+.head{display:flex;align-items:baseline;gap:20px;height:64px}
+.head h1{margin:0;font-size:48px;font-weight:700;line-height:.85;letter-spacing:-.02em}
+.head span{font-size:16px;font-weight:300}
+.plugin{width:1104px;height:828px;box-sizing:border-box;background:#f7f7f5;padding:14px;display:flex;flex-direction:column;gap:10px;font-family:'Inter Tight','Helvetica Neue',sans-serif;color:#111;font-variant-numeric:tabular-nums}
+.top{height:52px;flex:none;display:flex;align-items:center;gap:16px;border-bottom:1px solid #111;padding:0 4px}
+.top .name{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.tbtn{all:unset;cursor:pointer;padding:6px 10px;font-size:13px;font-weight:600;border:1px solid #111}
+.tbtn[aria-pressed=true]{background:#111;color:#f7f7f5}
+.muted{color:#6b6b67}
+.macros{height:120px;flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.mcard{display:flex;align-items:center;gap:8px;padding:0 14px;background:#efefec;border:1px solid transparent;box-sizing:border-box}
+.mcard.sel{background:#fff;border:1px solid #111;border-bottom:4px solid #ff4f00}
+.mpick{all:unset;cursor:pointer;display:flex;align-items:center;gap:14px;flex:1}
+.mname{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.sw{all:unset;cursor:pointer;width:38px;height:22px;border-radius:11px;position:relative;background:#d9d9d6;flex:none}
+.sw span{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.sw[aria-pressed=true]{background:#111}
+.sw[aria-pressed=true] span{left:auto;right:3px;background:#ff4f00}
+.ring{border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.hole{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;white-space:nowrap}
+.page{height:430px;flex:none;display:flex;flex-direction:column;gap:12px;padding:6px 4px 0}
+.ptitle{display:flex;align-items:baseline;gap:12px}
+.ptitle b{font-size:30px;font-weight:700;letter-spacing:-.02em}
+.ptitle span{font-size:14px}
+.secs{display:flex;flex-wrap:wrap;gap:14px 28px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.sec h3{margin:0;font-size:12px;font-weight:600;color:#6b6b67;border-bottom:1px solid #d9d9d6;padding-bottom:4px}
+.row{display:flex;gap:4px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:6px;width:76px}
+.cell.seg{align-items:flex-start}
+.lbl{font-size:12px;font-weight:500;white-space:nowrap}
+.segbox{display:flex;flex-wrap:wrap;border:1px solid #111;width:100%;box-sizing:border-box}
+.segbox span{flex:1 0 auto;padding:6px 8px;font-size:12px;font-weight:600;text-align:center;white-space:nowrap}
+.segbox span.on{background:#111;color:#f7f7f5}
+.master{flex:1;border-top:1px solid #111;padding:10px 4px 0;display:grid;grid-template-columns:70px repeat(6,minmax(0,1fr));grid-template-rows:repeat(3,40px);column-gap:18px;row-gap:6px}
+.master>b{font-size:16px;grid-row:1/span 3}
+.mitem{display:flex;flex-direction:column;gap:6px}
+.mitem .line{display:flex;justify-content:space-between;font-size:12px}
+.mitem .line span:last-child{font-weight:600}
+.mitem .segbox{height:22px}
+.mitem .segbox span{padding:3px 4px;font-size:11px}
+.slide{height:2px;background:#d9d9d6;position:relative;margin-top:6px}
+.slide i{position:absolute;left:0;top:0;height:2px;background:#111}
+.slide u{position:absolute;top:-5px;width:12px;height:12px;border-radius:50%;background:#111}
+.why{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;padding-top:72px;font-size:14px;line-height:1.2}
+.why h2{margin:0;font-weight:700;font-size:15px}
+.why p{margin:0;font-weight:300}
+.why .lead{font-size:16px}
+.pal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pal div{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:300}
+.pal i{height:26px;border:1px solid #000}
+.fix{display:grid;grid-template-columns:40px minmax(0,1fr)}
+.fix b{font-weight:700}.fix span{font-weight:300}
+</style>
+</head>
+<body>
+<div class="board">
+  <div>
+    <div class="head"><h1>4 · swiss panel</h1><span>one module page at a time; click a macro to switch</span></div>
+    <div class="plugin">
+      <div class="top">
+        <span class="name">Retro Study Distort</span>
+        <span style="flex:1"></span>
+        <button type="button" class="tbtn" aria-pressed="false">Match</button>
+        <button type="button" class="tbtn" aria-pressed="false">Oversample</button>
+        <button type="button" class="tbtn" aria-pressed="false">Bypass</button>
+        <span class="muted" style="font-size:13px">Magnitude</span>
+        <div class="slide" style="width:140px;margin-top:0"><i style="width:80%"></i><u style="left:calc(80% - 6px);background:#ff4f00"></u></div>
+        <span style="font-size:15px;font-weight:600;width:38px;text-align:right">80%</span>
+      </div>
+      <div class="macros" id="macros"></div>
+      <div class="page" id="page"></div>
+      <div class="master" id="master"><b>Master</b></div>
+    </div>
+  </div>
+  <div class="why">
+    <p class="lead">A printed instrument panel: white ground, black rules, one orange. The four Amount dials are always on screen and double as tabs. Below them, the chosen module gets the whole width, grouped by job. The master strip never moves.</p>
+    <div style="display:flex;flex-direction:column;gap:8px"><h2>palette</h2><div class="pal" id="pal"></div></div>
+    <div><h2>type</h2><p>Inter Tight only: 700 for names, 500 for labels, 600 tabular figures for values. Values sit inside the dial, so the label line is free for the name.</p></div>
+    <div><h2>control language</h2><p>Flat arc dials with the value in the hole. Segmented controls for every menu and mode. Hairline sliders in the master. Orange marks only what is active; off modules show a grey arc.</p></div>
+    <div style="display:flex;flex-direction:column;gap:6px"><h2>fixes</h2><div id="fixes" style="display:flex;flex-direction:column;gap:6px"></div></div>
+    <div><h2>appkit</h2><p>No gradients or textures: only arcs, rules and text. Each page is an NSView swapped in a container; the macro dials stay live. Cheapest to build and to scale for Retina. Cost: low.</p></div>
+  </div>
+</div>
+<script>
+{
+  const O = '#ff4f00';
+  const state = { tab: 0, on: [true, false, true, true] };
+
+  const dial = (label, val, pos, d = 58) => ({ t: 'dial', label, val, pos, d });
+  const seg = (label, opts, sel, w = 150) => ({ t: 'seg', label, opts, sel, w });
+  const tog = (label, v) => seg(label, ['Off', 'On'], v ? 1 : 0, 76);
+
+  const pages = [
+    { title: 'Distort', note: 'Tape character, focus filter', sections: [
+      ['Character', [seg('Character', ['Tube Pair', 'Iron', 'Crunch', 'Heavy', 'Zap', 'Air Pressure', 'Classic Pre', 'Porta', 'Tape'], 8, 520)]],
+      ['Drive', [dial('Overload', '37%', .37), dial('Mix', '72%', .72), dial('Flux', '18%', .18)]],
+      ['Filter', [dial('Low', '140 Hz', .29), dial('High', '12k', .93), seg('Mode', ['Focus', 'Cut'], 0, 110)]] ] },
+    { title: 'Digital', note: 'Rate and bit reduction', sections: [
+      ['Crush', [dial('Rate / Bits', '50%', .5), dial('Drive', '0%', 0), dial('Smooth', '0%', 0), dial('Sputter', '0%', 0)]],
+      ['Blend', [dial('Mix', '100%', 1), dial('Flux', '0%', 0), dial('From echo', '0%', 0)]],
+      ['Filter', [dial('Low', '20 Hz', 0), dial('High', '20k', 1), seg('Mode', ['Focus', 'Cut'], 0, 110)]] ] },
+    { title: 'Echo', note: 'Tape delay with grains', sections: [
+      ['Time', [dial('Time L', '0.5', .7), dial('Time R', '0.5', .7), tog('Sync L', true), tog('Sync R', true), tog('Link', true), dial('Feedback', '0%', 0)]],
+      ['Character', [dial('Width', '100%', .5), dial('Ping pong', '0%', .5), dial('Duck', '0%', 0), dial('Smooth', '0%', 0), dial('Flux', '0%', 0)]],
+      ['Grains', [dial('Grains', '0%', 0), dial('Pitch', '+0.0 st', .5), tog('Reverse', false), tog('Invert', false), dial('Scrub', '+0 ms', .5)]],
+      ['Filter and sends', [dial('Low', '20 Hz', 0), dial('High', '20k', 1), dial('Loop dist', '0%', 0), dial('To space', '25%', .25)]],
+      ['Transport', [tog('Solo', false), seg('Throw', ['Hold'], -1, 76), seg('Clear', ['Tap'], -1, 76)]] ] },
+    { title: 'Space', note: 'Spring reverb', sections: [
+      ['Type', [seg('Type', ['Dual Springs'], 0, 130)]],
+      ['Room', [dial('Decay', '100%', 1), dial('Predelay', '0 ms', 0), dial('Stretch', '100%', .33), dial('Duck', '0%', 0), dial('Flux', '0%', 0)]],
+      ['Image', [dial('Pan', 'C', .5), dial('Width', '100%', 1)]],
+      ['Filter', [dial('Low', '20 Hz', 0), dial('High', '20k', 1)]] ] }
+  ];
+  const macros = [['Distort', 'Tape', '68%', .68], ['Digital', 'Rate and bits', '0%', 0], ['Echo', 'Tape delay', '60%', .6], ['Space', 'Dual Springs', '35%', .35]];
+
+  const sl = (label, val, pos) => ({ t: 'slide', label, val, pos });
+  const ms = (label, opts, sel) => ({ t: 'seg', label, opts, sel });
+  const master = [
+    sl('Input', '+4.0 dB', .61), sl('In width', '125%', .63), ms('Varispeed', ['Off', '½', '¼', '⅛'], 2), ms('Resync', ['1/16 ▾'], 0), sl('Vari mix', '75%', .75), sl('Compress', '40%', .4),
+    ms('EQ', ['Off', 'On'], 1), sl('Low cut', '86 Hz', .2), ms('Low slope', ['Soft', 'Hard'], 1), sl('High cut', '11 kHz', .91), ms('High slope', ['Soft', 'Hard'], 1), ms('Clip', ['Off', 'On'], 1),
+    ms('Tone mode', ['Tilt', 'Mid', 'Spk', 'Mic'], 0), sl('Tone', '−40%', .3), sl('Mid freq', '809 Hz', .53), sl('Mid Q', '0.25', .3), sl('Out width', '87%', .43), sl('Output', '+3.7 dB', .6)
+  ];
+  const pal = [['paper', '#f7f7f5'], ['ink', '#111111'], ['orange', '#ff4f00'], ['rule', '#d9d9d6'], ['idle card', '#efefec'], ['muted', '#6b6b67']];
+  const fixes = [
+    ['A1', 'Only four modules exist; there is no slot for the missing three.'],
+    ['A2', 'The macro row is four equal dials with value, name, state and a switch.'],
+    ['A3', 'Every page groups controls under named rules: Drive, Filter, Time, Grains.'],
+    ['A4', 'Segmented controls show both states; the filled one is active.'],
+    ['A5', 'Every master control has a label and a value on one line.'],
+    ['A6', 'Echo gets a full page in five named groups, its sends included.'],
+    ['A7', 'No pictures; the page title and orange tab mark where you are.'],
+    ['A8', 'Macro dials read left to right in signal order.']
+  ];
+
+  const ringHtml = (val, pos, d, live, holeBg) => {
+    const deg = Math.round(270 * pos);
+    return `<div class="ring" style="width:${d}px;height:${d}px;background:conic-gradient(from 225deg, ${live ? O : '#9a9a96'} 0deg ${deg}deg, #e4e4e1 ${deg}deg 270deg, transparent 270deg)">` +
+      `<div class="hole" style="width:${d - 10}px;height:${d - 10}px;background:${holeBg};font-size:${d > 70 ? 17 : 12}px">${val}</div></div>`;
+  };
+  const segHtml = (opts, sel) => `<div class="segbox">${opts.map((n, i) => `<span class="${i === sel ? 'on' : ''}">${n}</span>`).join('')}</div>`;
+  const ctrlHtml = (c, live) => c.t === 'dial'
+    ? `<div class="cell">${ringHtml(c.val, c.pos, c.d, live, '#f7f7f5')}<span class="lbl">${c.label}</span></div>`
+    : `<div class="cell seg" style="width:${c.w}px">${segHtml(c.opts, c.sel)}<span class="lbl">${c.label}</span></div>`;
+
+  const render = () => {
+    const { tab, on } = state;
+    document.getElementById('macros').innerHTML = macros.map(([name, sub, val, pos], i) => {
+      const sel = i === tab;
+      return `<div class="mcard${sel ? ' sel' : ''}">` +
+        `<button type="button" class="mpick" data-pick="${i}" aria-label="${name} page, amount ${val}" aria-current="${sel}">` +
+        ringHtml(val, pos, 84, on[i], sel ? '#fff' : '#efefec') +
+        `<span style="display:flex;flex-direction:column;gap:4px"><span class="mname">${name}</span><span class="muted" style="font-size:13px">${on[i] ? sub : 'Off'}</span></span></button>` +
+        `<button type="button" class="sw" data-toggle="${i}" aria-label="${name} power" aria-pressed="${on[i]}"><span></span></button></div>`;
+    }).join('');
+    const p = pages[tab];
+    document.getElementById('page').innerHTML =
+      `<div class="ptitle"><b>${p.title}</b><span class="muted">${p.note}</span></div>` +
+      `<div class="secs">${p.sections.map(([name, ctrls]) =>
+        `<div class="sec"><h3>${name}</h3><div class="row">${ctrls.map((c) => ctrlHtml(c, on[tab])).join('')}</div></div>`).join('')}</div>`;
+  };
+
+  document.getElementById('master').insertAdjacentHTML('beforeend', master.map((k) =>
+    `<div class="mitem"><div class="line"><span class="muted">${k.label}</span><span>${k.t === 'slide' ? k.val : ''}</span></div>` +
+    (k.t === 'slide' ? `<div class="slide"><i style="width:${k.pos * 100}%"></i><u style="left:calc(${k.pos * 100}% - 6px)"></u></div>` : segHtml(k.opts, k.sel)) +
+    `</div>`).join(''));
+  document.getElementById('pal').innerHTML = pal.map(([n, h]) => `<div><i style="background:${h}"></i>${n} ${h}</div>`).join('');
+  document.getElementById('fixes').innerHTML = fixes.map(([id, t]) => `<div class="fix"><b>${id}</b><span>${t}</span></div>`).join('');
+
+  document.getElementById('macros').addEventListener('click', (e) => {
+    const pick = e.target.closest('[data-pick]');
+    const toggle = e.target.closest('[data-toggle]');
+    if (pick) state.tab = Number(pick.dataset.pick);
+    if (toggle) { const i = Number(toggle.dataset.toggle); state.on = state.on.map((v, j) => (j === i ? !v : v)); }
+    if (pick || toggle) render();
+  });
+  render();
+}
+</script>
+</body>
+</html>
