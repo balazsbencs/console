@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RetroPedal 1590XX — 3D PCB Preview</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    color: var(--foreground, #e6edf3);
+    user-select: none;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button {
+    background: var(--secondary, #1f2937);
+    color: var(--secondary-foreground, #e5e7eb);
+    border: 1px solid var(--border, rgba(148, 163, 184, 0.3));
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--primary, #60a5fa); }
+  button.active {
+    background: var(--primary, #2563eb);
+    border-color: var(--primary, #60a5fa);
+    color: var(--primary-foreground, #ffffff);
+  }
+  .stage {
+    position: relative;
+    width: 100%;
+    height: 460px;
+    border-radius: var(--radius, 10px);
+    overflow: hidden;
+    background: radial-gradient(circle at 32% 22%, #1d2636 0%, #0d1118 82%);
+    border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+  .hint {
+    position: absolute;
+    bottom: 10px;
+    right: 12px;
+    font-size: 11px;
+    color: #94a3b8;
+    background: rgba(13, 17, 24, 0.72);
+    padding: 4px 8px;
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 10px;
+    font-size: 11.5px;
+    color: var(--muted-foreground, #9fb0c8);
+  }
+  .dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="controls">
+      <button id="v-iso" class="active">Iso Top</button>
+      <button id="v-bot">Iso Bottom</button>
+      <button id="v-top">Top 2D</button>
+      <button id="v-side">Side Stack</button>
+    </div>
+    <div class="controls">
+      <button id="t-enc" class="active">1590XX Shell</button>
+      <button id="t-knobs" class="active">Knobs</button>
+      <button id="t-zones" class="active">Zones</button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+    <div class="hint">Drag to orbit &bull; Scroll to zoom &bull; Stack: ~26 mm / 34 mm ID</div>
+  </div>
+
+  <div class="legend">
+    <span><i class="dot" style="background:#165b3c"></i>4-Layer PCB (110&times;98 mm)</span>
+    <span><i class="dot" style="background:#2563eb"></i>Daisy Seed Rev7 (Bottom)</span>
+    <span><i class="dot" style="background:#d97706"></i>Analog &plusmn;9VA (OPA1656 / ADG1436 / LT1054)</span>
+    <span><i class="dot" style="background:#e2e8f0"></i>10&times; Pots / 6&times; Tact / JST-XH</span>
+    <span><i class="dot" style="background:#38bdf8"></i>6&times; RGB LEDs (LP5018)</span>
+  </div>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  const BW = 110, BH = 98, BT = 1.6;
+  const ox = (x) => x - BW / 2;
+  const oy = (y) => y - BH / 2;
+
+  let yaw = -0.45;
+  let pitch = 0.68;
+  let zoomMul = 0.92;
+  let showEnclosure = true;
+  let showKnobs = true;
+  let showZones = true;
+  let dragging = false, lx = 0, ly = 0;
+
+  function baseScale() {
+    const w = stage.clientWidth || 720;
+    const h = stage.clientHeight || 460;
+    return Math.min(w / 185, h / 145) * zoomMul;
+  }
+
+  function resize() {
+    const w = stage.clientWidth || 720;
+    const h = stage.clientHeight || 460;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    render();
+  }
+  window.addEventListener('resize', resize);
+
+  canvas.addEventListener('mousedown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
+  window.addEventListener('mouseup', () => dragging = false);
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    yaw += (e.clientX - lx) * 0.008;
+    pitch = Math.max(-1.45, Math.min(1.45, pitch + (e.clientY - ly) * 0.008));
+    lx = e.clientX; ly = e.clientY;
+    render();
+  });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoomMul = Math.max(0.55, Math.min(2.4, zoomMul * (e.deltaY > 0 ? 0.92 : 1.08)));
+    render();
+  }, { passive: false });
+
+  function setActiveView(id) {
+    ['v-iso', 'v-bot', 'v-top', 'v-side'].forEach(k => document.getElementById(k).classList.toggle('active', k === id));
+  }
+  document.getElementById('v-iso').onclick  = () => { yaw = -0.45; pitch = 0.68; zoomMul = 0.92; setActiveView('v-iso'); render(); };
+  document.getElementById('v-bot').onclick  = () => { yaw = -0.45; pitch = -0.78; zoomMul = 1.0; setActiveView('v-bot'); render(); };
+  document.getElementById('v-top').onclick  = () => { yaw = 0.0; pitch = 1.50; zoomMul = 0.95; setActiveView('v-top'); render(); };
+  document.getElementById('v-side').onclick = () => { yaw = 0.0; pitch = 0.10; zoomMul = 1.05; setActiveView('v-side'); render(); };
+  document.getElementById('t-enc').onclick  = (e) => { showEnclosure = !showEnclosure; e.target.classList.toggle('active', showEnclosure); render(); };
+  document.getElementById('t-knobs').onclick = (e) => { showKnobs = !showKnobs; e.target.classList.toggle('active', showKnobs); render(); };
+  document.getElementById('t-zones').onclick = (e) => { showZones = !showZones; e.target.classList.toggle('active', showZones); render(); };
+
+  // View coords: vx = right, vy = up, vz = toward camera (+vz is closer)
+  function rotPoint(x, y, z) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const x1 = x * cy - y * sy;
+    const y1 = x * sy + y * cy;
+    const vy = z * cp - y1 * sp;
+    const vz = z * sp + y1 * cp;
+    return [x1, vy, vz];
+  }
+
+  function project(x, y, z) {
+    const [vx, vy, vz] = rotPoint(x, y, z);
+    const dist = 520;
+    const persp = dist / (dist - vz);
+    const w = stage.clientWidth || 720;
+    const h = stage.clientHeight || 460;
+    const sc = baseScale();
+    return [w * 0.5 + vx * sc * persp, h * 0.52 - vy * sc * persp, vz];
+  }
+
+  function shadeHex(hex, factor) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * factor)));
+    const g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * factor)));
+    const b = Math.max(0, Math.min(255, Math.round((n & 255) * factor)));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  const light = (() => {
+    const lx = 0.45, ly = -0.55, lz = 0.72;
+    const m = Math.hypot(lx, ly, lz);
+    return [lx / m, ly / m, lz / m];
+  })();
+
+  function addBox(polys, x, y, z, w, d, h, color, alpha = 1.0, stroke = null, label = null) {
+    const x0 = x - w / 2, x1 = x + w / 2;
+    const y0 = y - d / 2, y1 = y + d / 2;
+    const z0 = z, z1 = z + h;
+    const v = [
+      [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+      [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+    ];
+    const faces = [
+      { idx: [4, 5, 6, 7], n: [0, 0, 1], isTop: true },
+      { idx: [0, 3, 2, 1], n: [0, 0, -1] },
+      { idx: [0, 1, 5, 4], n: [0, -1, 0] },
+      { idx: [2, 3, 7, 6], n: [0, 1, 0] },
+      { idx: [1, 2, 6, 5], n: [1, 0, 0] },
+      { idx: [3, 0, 4, 7], n: [-1, 0, 0] },
+    ];
+    for (const f of faces) {
+      const rn = rotPoint(f.n[0], f.n[1], f.n[2]);
+      if (alpha >= 0.99 && rn[2] < -0.05) continue;
+      const pts = f.idx.map(i => project(v[i][0], v[i][1], v[i][2]));
+      const depth = pts.reduce((a, p) => a + p[2], 0) / 4;
+      const ndotl = Math.max(0.42, Math.min(1.22, 0.65 + 0.50 * (f.n[0] * light[0] + f.n[1] * light[1] + f.n[2] * light[2])));
+      polys.push({
+        pts, depth,
+        fill: shadeHex(color, ndotl),
+        alpha,
+        stroke: stroke || (alpha < 1 ? 'rgba(180,205,235,0.38)' : 'rgba(0,0,0,0.28)'),
+        label: f.isTop ? label : null,
+      });
+    }
+  }
+
+  function addCylinder(polys, x, y, z, r, h, color, segs = 12, label = null) {
+    const topPts = [], botPts = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const px = x + Math.cos(a) * r;
+      const py = y + Math.sin(a) * r;
+      topPts.push(project(px, py, z + h));
+      botPts.push(project(px, py, z));
+    }
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      const a = ((i + 0.5) / segs) * Math.PI * 2;
+      const nx = Math.cos(a), ny = Math.sin(a);
+      const rn = rotPoint(nx, ny, 0);
+      if (rn[2] < -0.08) continue;
+      const pts = [botPts[i], botPts[j], topPts[j], topPts[i]];
+      const depth = (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) / 4;
+      const ndotl = Math.max(0.42, Math.min(1.20, 0.65 + 0.48 * (nx * light[0] + ny * light[1])));
+      polys.push({ pts, depth, fill: shadeHex(color, ndotl), alpha: 1.0, stroke: 'rgba(0,0,0,0.18)' });
+    }
+    const rTop = rotPoint(0, 0, 1);
+    if (rTop[2] > -0.10) {
+      const depth = topPts.reduce((a, p) => a + p[2], 0) / segs;
+      polys.push({ pts: topPts, depth: depth + 0.15, fill: shadeHex(color, 1.10), alpha: 1.0, stroke: 'rgba(0,0,0,0.25)', label });
+    }
+    const rBot = rotPoint(0, 0, -1);
+    if (rBot[2] > -0.10) {
+      const depth = botPts.reduce((a, p) => a + p[2], 0) / segs;
+      polys.push({ pts: botPts, depth: depth + 0.15, fill: shadeHex(color, 0.85), alpha: 1.0, stroke: 'rgba(0,0,0,0.25)' });
+    }
+  }
+
+  function buildScene() {
+    const bot = [], pcb = [], top = [], shell = [];
+
+    if (showEnclosure) {
+      addBox(shell, 0, 4, -22, 121, 145, 34, '#94a3b8', 0.08, 'rgba(148,163,184,0.34)');
+      [-42, -22, 22, 42].forEach((jx, idx) => {
+        addCylinder(top, jx, -64, -4, 5.2, 12, '#cbd5e1', 10, ['IN L', 'IN R', 'OUT L', 'OUT R'][idx]);
+      });
+      addBox(top, 0, -64, -6, 9, 12, 10, '#1e293b', 0.95, null, '9V');
+      addCylinder(top, -28, 60, 12, 5.8, 12, '#cbd5e1', 12, 'FS1');
+      addCylinder(top,  28, 60, 12, 5.8, 12, '#cbd5e1', 12, 'FS2');
+    }
+
+    addBox(pcb, 0, 0, 0, BW, BH, BT, '#1a6b48', 1.0, '#0c3523');
+
+    if (showZones) {
+      addBox(pcb, ox(24), 0, BT + 0.06, 44, 92, 0.05, '#d97706', 0.20, 'rgba(245,158,11,0.55)');
+      addBox(pcb, ox(79), 0, BT + 0.06, 58, 92, 0.05, '#2563eb', 0.20, 'rgba(59,130,246,0.55)');
+    }
+
+    [[4.5, 4.5], [105.5, 4.5], [4.5, 93.5], [105.5, 93.5]].forEach(([mx, my]) => {
+      addCylinder(top, ox(mx), oy(my), BT, 2.7, 0.2, '#eab308', 10);
+      addCylinder(bot, ox(mx), oy(my), -0.2, 2.7, 0.2, '#eab308', 10);
+    });
+
+    const potLabels = ['CHAR', 'MOVE', 'DIFF', 'TEXT', 'MIX', 'TILT', 'DRIFT', 'SENS', 'ECHO', 'OUT'];
+    for (let i = 0; i < 10; i++) {
+      const col = i % 5, row = Math.floor(i / 5);
+      const px = ox(12.0 + col * 21.5);
+      const py = oy(22.0 + row * 26.0);
+      addBox(top, px, py, BT, 9.6, 10.6, 6.2, '#1f2937', 1.0);
+      addCylinder(top, px, py, BT + 6.2, 3.4, 5.0, '#94a3b8', 10);
+      if (showKnobs) {
+        addCylinder(top, px, py, BT + 10.5, 7.2, 11.5, row === 0 ? '#111827' : '#1e293b', 14, potLabels[i]);
+        addBox(top, px, py - 3.6, BT + 21.8, 1.4, 4.5, 0.6, '#f8fafc', 1.0);
+      } else {
+        addCylinder(top, px, py, BT + 11.2, 2.8, 8.0, '#cbd5e1', 10, potLabels[i]);
+      }
+    }
+
+    const btnLabels = ['CHAR', 'MOVE', 'DIFF', 'TEXT', 'ALT', 'PRE'];
+    const ledColors = ['#f59e0b', '#06b6d4', '#10b981', '#a855f7', '#3b82f6', '#f43f5e'];
+    for (let i = 0; i < 6; i++) {
+      const sx = ox(12.0 + i * 17.2);
+      const sy = oy(76.0);
+      addBox(top, sx, sy, BT, 6.2, 6.2, 3.6, '#334155', 1.0);
+      addCylinder(top, sx, sy, BT + 3.6, 2.0, 5.5, '#e2e8f0', 10, btnLabels[i]);
+      addCylinder(top, sx, sy - 8.5, BT, 2.5, 7.5, ledColors[i], 10);
+    }
+
+    const dx = ox(79.0), dy = oy(50.0);
+    addBox(bot, dx, dy - 7.62, -8.5, 51.0, 2.54, 8.5, '#111827', 1.0);
+    addBox(bot, dx, dy + 7.62, -8.5, 51.0, 2.54, 8.5, '#111827', 1.0);
+    addBox(bot, dx, dy, -10.5, 51.0, 18.0, 1.6, '#0f172a', 1.0, '#334155', 'DAISY SEED');
+    addBox(bot, dx - 6, dy, -12.3, 12.0, 12.0, 1.8, '#1e293b', 1.0);
+    addBox(bot, dx + 10, dy, -12.0, 9.0, 11.0, 1.5, '#1e293b', 1.0);
+    addBox(bot, dx + 22, dy, -13.4, 7.0, 8.8, 2.9, '#cbd5e1', 1.0);
+
+    addBox(bot, ox(18.0), oy(34.0), -1.8, 4.9, 3.9, 1.8, '#1f2937', 1.0, '#f59e0b', 'U1 OPA');
+    addBox(bot, ox(18.0), oy(48.0), -1.8, 4.9, 3.9, 1.8, '#1f2937', 1.0, '#f59e0b', 'U2 OPA');
+    addBox(bot, ox(34.0), oy(41.0), -1.4, 5.0, 4.4, 1.4, '#1f2937', 1.0, '#f59e0b', 'U4 ADG');
+    addBox(bot, ox(18.0), oy(62.0), -1.8, 4.9, 3.9, 1.8, '#1f2937', 1.0, '#f59e0b', 'U3 OUT');
+    addBox(bot, ox(34.0), oy(18.0), -1.8, 4.9, 3.9, 1.8, '#1f2937', 1.0, '#ef4444', 'LT1054');
+    addBox(bot, ox(79.0), oy(68.0), -1.4, 9.7, 4.4, 1.4, '#1f2937', 1.0, '#38bdf8', 'LP5018');
+
+    addBox(bot, ox(10.0), oy(24.0), -7.0, 7.2, 4.5, 7.0, '#dc2626', 1.0);
+    addBox(bot, ox(10.0), oy(38.0), -7.0, 7.2, 4.5, 7.0, '#dc2626', 1.0);
+    addCylinder(bot, ox(44.0), oy(18.0), -10.0, 4.0, 10.0, '#0f172a', 10);
+    addCylinder(bot, ox(34.0), oy(28.0), -9.0, 3.1, 9.0, '#0f172a', 10);
+    addCylinder(bot, ox(43.0), oy(28.0), -9.0, 3.1, 9.0, '#0f172a', 10);
+
+    addBox(bot, ox(22.0), oy(10.0), -7.0, 17.5, 5.7, 7.0, '#f8fafc', 1.0, '#64748b', 'J_AUD');
+    addBox(bot, ox(55.0), oy(10.0), -7.0, 7.5, 5.7, 7.0, '#f8fafc', 1.0, '#64748b', '9V');
+    addBox(bot, ox(66.0), oy(10.0), -7.0, 7.5, 5.7, 7.0, '#f8fafc', 1.0, '#64748b', 'RLY');
+    addBox(bot, ox(82.0), oy(90.0), -7.0, 7.5, 5.7, 7.0, '#f8fafc', 1.0, '#64748b', 'FS2');
+    addBox(bot, ox(30.0), oy(90.0), -7.0, 7.5, 5.7, 7.0, '#f8fafc', 1.0, '#64748b', 'BYP');
+
+    const sortDepth = (arr) => arr.sort((a, b) => a.depth - b.depth);
+    sortDepth(bot); sortDepth(pcb); sortDepth(top); sortDepth(shell);
+    const shellBack = shell.filter(p => p.depth < 0);
+    const shellFront = shell.filter(p => p.depth >= 0);
+    return pitch >= 0
+      ? [...shellBack, ...bot, ...pcb, ...top, ...shellFront]
+      : [...shellBack, ...top, ...pcb, ...bot, ...shellFront];
+  }
+
+  function render() {
+    const w = stage.clientWidth || 720;
+    const h = stage.clientHeight || 460;
+    ctx.clearRect(0, 0, w, h);
+    const polys = buildScene();
+
+    for (const p of polys) {
+      ctx.save();
+      ctx.globalAlpha = p.alpha;
+      ctx.beginPath();
+      ctx.moveTo(p.pts[0][0], p.pts[0][1]);
+      for (let i = 1; i < p.pts.length; i++) ctx.lineTo(p.pts[i][0], p.pts[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = p.fill;
+      ctx.fill();
+      if (p.stroke) {
+        ctx.strokeStyle = p.stroke;
+        ctx.lineWidth = p.alpha < 1 ? 1.0 : 0.75;
+        ctx.stroke();
+      }
+      if (p.label) {
+        const cx = p.pts.reduce((a, q) => a + q[0], 0) / p.pts.length;
+        const cy = p.pts.reduce((a, q) => a + q[1], 0) / p.pts.length;
+        ctx.globalAlpha = 0.95;
+        ctx.font = 'bold 9px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#0b1120';
+        ctx.fillText(p.label, cx + 0.7, cy + 0.7);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(p.label, cx, cy);
+      }
+      ctx.restore();
+    }
+  }
+
+  resize();
+})();
+</script>
+</body>
+</html>
