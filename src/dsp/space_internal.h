@@ -1,6 +1,7 @@
 #ifndef RETRO_SPACE_INTERNAL_H
 #define RETRO_SPACE_INTERNAL_H
 #include "space.h"
+#include "full_convolution.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
@@ -30,6 +31,10 @@ struct retro_space {
     bool started;
     unsigned type, active_type, ir_capacity, ir_head, ir_valid;
     float *ir_history;
+    rs_full_convolution *full_ir;
+    unsigned full_ir_type;
+    float full_ir_stretch, full_ir_decay, full_ir_gain;
+    bool full_ir_fixed_decay;
     rs_space_ir_tap ir_taps[RS_SPACE_IR_TAPS];
     float ir_stretch, ir_decay, ir_low[2], ir_high[2], ir_low_feed, ir_high_feed;
     float batch[256];

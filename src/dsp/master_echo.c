@@ -8,6 +8,9 @@
 
 static void clear_grains(rs_master_echo *state) {
     memset(state->grains, 0, sizeof(state->grains));
+    memset(state->native_grains.grain, 0, sizeof(state->native_grains.grain));
+    state->native_grains.elapsed = 0;
+    state->return_filled = 0;
     state->grain_elapsed = 0;
     state->grain_mix = 0;
 }
@@ -23,30 +26,42 @@ void rs_master_echo_reset(rs_master_echo *state) {
         uint32_t previous = state->grain_random[i - 1];
         state->grain_random[i] = 1812433253u * (previous ^ (previous >> 30)) + i;
     }
+    memset(&state->native_grains, 0, sizeof(state->native_grains));
+    memcpy(state->native_grains.random, state->grain_random, sizeof(state->grain_random));
+    state->native_grains.random_low = -1; state->native_grains.random_high = 1;
+    state->native_grains.rate = state->rate; state->native_grains.max_delay = 8 * state->rate;
     state->flux_remaining = 0;
     memset(state->scrub_smooth, 0, sizeof(state->scrub_smooth));
     rs_noisegen_reset(&state->drift[0], 17);
     rs_noisegen_reset(&state->drift[1], 18);
     state->initial = true;
     state->throw_hold = state->throw_release = 0;
+    rs_echo_throw_v2_prepare(&state->native_throw,state->rate);
+    state->native_throw_remaining=0;state->native_throw_gate=0;state->native_throw_return=0;
     state->throw_send = 1;
     state->throw_return = state->throw_duck = state->throw_mute = 0;
     state->throw_only = state->throwing = state->clear_held = false;
+    memset(state->throw_window, 0, sizeof(state->throw_window));
     memset(state->cut, 0, sizeof(state->cut));
     memset(state->smooth_peak, 0, sizeof(state->smooth_peak));
     rs_noise_comp_reset(&state->duck);
     rs_master_compressor_prepare(&state->compressor, state->rate);
+    rs_master_dynamics_v2_reset(&state->compressor_v2);
 }
 
 bool rs_master_echo_prepare(rs_master_echo *state, float rate) {
-    const size_t capacity = (size_t)ceilf(8.02f * rate) + 2;
-    float *line = realloc(state->line, 2 * capacity * sizeof(float));
+    size_t capacity = (size_t)ceilf(8.02f * rate) + 2;
+    if (state->native_grain_mode) {
+        size_t rounded = 1; while (rounded < capacity) rounded *= 2; capacity = rounded;
+    }
+    float *line = realloc(state->line, (state->native_grain_mode ? 3 : 2) * capacity * sizeof(float));
     if (!line)
         return false;
     state->line = line;
     state->capacity = capacity;
     state->rate = rate;
     rs_noise_comp_prepare(&state->duck, rate);
+    (void)rs_master_dynamics_v2_prepare(&state->compressor_v2, rate);
     rs_master_echo_reset(state);
     return true;
 }
@@ -79,6 +94,19 @@ static float grain_random(rs_master_echo *state) {
 static void read_grains(rs_master_echo *state, const rs_master_echo_params *params,
                         float playback, unsigned voices, float interval, const float delay[2],
                         float cloud[2]) {
+    if (state->native_grain_mode) {
+        const float seconds = fmaxf(state->delay[0], state->delay[1]) / state->rate;
+        float knob = rs_relation_from_to(seconds, 0, .129f, .09f, .5f, .5f);
+        rs_echo_scheduler_v2 *bank = &state->native_grains;
+        bank->voices = voices; bank->interval = interval;
+        bank->spread_fraction = ((1048576.0f / 48000) * (.001f + .099f * knob)) / 8;
+        bank->invert_probability = params->invert ? .3f : 0;
+        uint32_t unwritten = (uint32_t)(state->capacity - state->filled);
+        rs_echo_ring_v2 l = {state->line, (uint32_t)(state->capacity - 1), (uint32_t)state->head, unwritten};
+        rs_echo_ring_v2 r = {state->line + state->capacity, (uint32_t)(state->capacity - 1), (uint32_t)state->head, unwritten};
+        rs_echo_scheduler_v2_tick(bank, &l, &r, cloud, cloud + 1, delay[0], delay[1], playback);
+        return;
+    }
     const float max_delay = 8 * state->rate;
     for (unsigned i = 0; i < voices; ++i) {
         rs_echo_grain *grain = &state->grains[i];
@@ -150,6 +178,12 @@ static void begin_throw(rs_master_echo *state, const rs_master_echo_params *para
         if (idle) {
             state->throw_only = params->amount == 0;
             state->throw_mute = fmaxf(0, round_trip - .015f);
+            if (state->native_grain_mode) for (unsigned c=0;c<2;++c) {
+                unsigned *w=state->throw_window[c];
+                w[0]=(unsigned)(state->delay[c]+1);w[1]=0;
+                w[2]=(unsigned)(.015f*state->rate);w[3]=(unsigned)(.020f*state->rate);
+                for(unsigned j=2;j<4;++j){if(w[j]>w[0]/3)w[j]=w[0]/3;if(!w[j])w[j]=1;}
+            }
             if (state->throw_only) {
                 state->throw_send = 0;
                 if (state->reset_loop)
@@ -163,12 +197,32 @@ static void begin_throw(rs_master_echo *state, const rs_master_echo_params *para
                 rs_dist_v2_tube_reset(loop_distort);
             }
         }
-        state->throw_hold = 6;
+        state->throw_hold = state->native_grain_mode ? .08f : 6;
         state->throw_release = 0;
     }
     if (!params->throw_gate && state->throwing && state->throw_hold <= 0)
-        state->throw_release = fmaxf(.3f, fminf(16, 1.6f * round_trip));
+        state->throw_release = fmaxf(.3f, fminf(16, (state->native_grain_mode ? 6.0f : 1.6f) * round_trip));
     state->throwing = params->throw_gate;
+}
+
+void rs_master_echo_native_return(rs_master_echo *state,float width,float *left,float *right){
+    const float rate=state->rate;
+            (*left)*=state->native_throw.ret;(*right)*=state->native_throw.ret;
+            const float coefficient=expf((-6.2831854820251465f)*(10/rate));
+            float w=state->native_width*coefficient+(1-coefficient)*width+1e-4f;
+            w=w-1e-4f;if(fabsf(w-width)<1e-5f)w=width;state->native_width=w;
+            float *haas=state->line+2*state->capacity;
+            const size_t h=(state->head+state->capacity-1)%state->capacity;haas[h]=(*left);
+            float delay=fmaxf(0,((w-1)*10)*2)*rate/1000;
+            const size_t whole=(size_t)delay,index=(h+state->capacity-whole)%state->capacity;
+            if (state->return_filled < state->capacity)
+                ++state->return_filled;
+            const float a = whole < state->return_filled ? haas[index] : 0;
+            const float b = whole + 1 < state->return_filled ? haas[index?index-1:state->capacity-1] : 0;
+            (*left)=a+(b-a)*(delay-(float)whole);
+            if(w<1){const float mid=((*left)+(*right))*.5f;
+                const float side=w*((*left)-(*right))*.5f;(*left)=mid+side;(*right)=mid-side;}
+
 }
 
 void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *params,
@@ -187,7 +241,7 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
     const float beat_seconds = (float)(60 / (tempo > 0 ? tempo : 120));
     const float scale_l = params->sync ? beat_seconds : 1;
     const float scale_r = (params->link ? params->sync : params->sync_r) ? beat_seconds : 1;
-    const float compensation = (float)rs_dist_v2_tube_latency(loop_distort);
+    const float compensation = (float)(rs_dist_v2_tube_latency(loop_distort)+state->extra_loop_latency);
     const float left_time = params->time_l;
     const float right_time = params->link ? left_time : params->time_r;
     const float target[] = {
@@ -196,8 +250,11 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
     };
     if (state->initial) {
         memcpy(state->delay, target, sizeof(target));
+        rs_echo_delay_v2_prepare(&state->native_delay[0],rate,left_time*scale_l,compensation);
+        rs_echo_delay_v2_prepare(&state->native_delay[1],rate,right_time*scale_r,compensation);
         for (unsigned c = 0; c < 2; ++c)
             state->scrub_smooth[c][0] = state->scrub_smooth[c][1] = params->scrub * rate;
+        state->native_width=params->width;
         state->initial = false;
     }
     const float delay_feed = 1 - expf(-1 / (.02f * rate));
@@ -222,7 +279,7 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
         return;
     }
     state->clear_held = false;
-    begin_throw(state, params, loop_distort);
+    if (!state->native_grain_mode) begin_throw(state, params, loop_distort);
     const double sample_seconds = 1.0 / rate;
     rs_noise_comp_params duck = rs_noise_comp_defaults();
     duck.enable = params->duck > 0;
@@ -237,11 +294,41 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
     const float cloud_level = rs_relation_from_to(params->grains, 0, 1, 0, 1, .7f);
     const float scrub_feed = 1 - expf(-62.831853f / rate);
     for (size_t i = 0; i < count; ++i) {
-        state->delay[0] += (target[0] - state->delay[0]) * delay_feed;
-        state->delay[1] += (target[1] - state->delay[1]) * delay_feed;
+        if(state->native_grain_mode){
+            /* Original cached postIn is64 frames old and its head is the last
+             * written sample: native taps subtract65. Our inline loop uses
+             * the next write head, so physical delay uses no such adjustment. */
+            state->delay[0]=rs_echo_delay_v2_tick(&state->native_delay[0],left_time*scale_l,compensation)*rate;
+            state->delay[1]=rs_echo_delay_v2_tick(&state->native_delay[1],right_time*scale_r,compensation)*rate;
+        }else{
+            state->delay[0] += (target[0] - state->delay[0]) * delay_feed;
+            state->delay[1] += (target[1] - state->delay[1]) * delay_feed;
+        }
         if (!state->flux_remaining)
             update_scrub(state, params);
         --state->flux_remaining;
+        if (state->native_grain_mode && !state->native_throw_remaining) {
+            rs_echo_throw_v2_control(&state->native_throw,
+                fmaxf(state->delay[0],state->delay[1])/rate,params->throw_gate,
+                &state->native_throw_gate,params->amount==0,2,6,1.6f,1.5f);
+            state->native_throw_remaining=64;
+            const float d=state->native_throw.duck;
+            state->native_throw_return=state->native_throw.active ? fmaxf(.001f,(3-(d+d))*(d*d)) : 0;
+            if(state->native_throw.entered) for(unsigned c=0;c<2;++c){
+                unsigned *w=state->throw_window[c];w[0]=(unsigned)(state->delay[c]+1);w[1]=0;
+                w[2]=(unsigned)(.015f*rate);w[3]=(unsigned)(.020f*rate);
+                for(unsigned j=2;j<4;++j){if(w[j]>w[0]/3)w[j]=w[0]/3;if(!w[j])w[j]=1;}
+            }
+            if(state->native_throw.rising){
+                if(state->reset_loop)state->reset_loop(state->loop_context);
+                state->filled=0;clear_grains(state);
+                memset(state->cut,0,sizeof(state->cut));memset(state->smooth_peak,0,sizeof(state->smooth_peak));
+                rs_noise_comp_reset(&state->duck);rs_master_compressor_prepare(&state->compressor,rate);
+                rs_master_dynamics_v2_reset(&state->compressor_v2);
+                rs_dist_v2_tube_reset(loop_distort);
+            }
+        }
+        if(state->native_grain_mode)--state->native_throw_remaining;
         float tap[2];
         for (unsigned c = 0; c < 2; ++c) {
             float *smooth = state->scrub_smooth[c];
@@ -259,12 +346,22 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
             echo_l += state->grain_mix * (cloud[0] - echo_l);
             echo_r += state->grain_mix * (cloud[1] - echo_r);
         }
+        if (state->native_grain_mode) {
+            float *tap_out[2]={&echo_l,&echo_r};
+            for(unsigned c=0;c<2;++c){unsigned *w=state->throw_window[c];
+                if(w[1]<w[0]){float end=(float)(w[0]-w[1]-1)/(float)w[3];
+                    float start=(float)(w[1]+1)/(float)w[2];++w[1];
+                    float fade=fminf(1,fminf(end,start));
+                    *tap_out[c]*=fade*(.25f-1)+1;
+                }
+            }
+        }
         const float input_l = left[i], input_r = right[i];
         if (state->throw_hold > 0) {
             state->throw_hold -= sample_seconds;
             if (state->throw_hold <= 0 && !params->throw_gate) {
                 const float round_trip = fmaxf(state->delay[0], state->delay[1]) / rate;
-                state->throw_release = fmaxf(.3f, fminf(16, 1.6f * round_trip));
+                state->throw_release = fmaxf(.3f, fminf(16, (state->native_grain_mode ? 6.0f : 1.6f) * round_trip));
             }
         }
         const bool active_throw = params->throw_gate || state->throw_hold > 0 || state->throw_release > 0;
@@ -272,13 +369,20 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
         const bool throw_returning = state->throw_only && state->throw_return > 0;
         const float send_target = held_send ? 2 : active_throw || throw_returning ? 0 : 1;
         state->throw_send = slew(state->throw_send, send_target,
-                                 send_target > state->throw_send ? .002f : .015f, rate);
-        state->throw_duck = slew(state->throw_duck, active_throw && !state->throw_only ? .75f : 0,
+                                 send_target > state->throw_send ?
+                                     (held_send || !state->native_grain_mode ? .002f : .15f) : .015f, rate);
+        state->throw_duck = slew(state->throw_duck, active_throw && !state->throw_only && !state->native_grain_mode ? .75f : 0,
                                  active_throw ? .02f : .5f, rate);
         state->throw_return = slew(state->throw_return, active_throw && state->throw_only ? 1 : 0,
-                                   active_throw ? .03f : 1.5f, rate);
+                                   active_throw ? (state->native_grain_mode ? .02f : .03f) : 1.5f, rate);
         state->throw_release = fmax(0, state->throw_release - sample_seconds);
-        const float feedback = active_throw && state->throw_mute <= 0 ?
+        if(state->native_grain_mode){
+            rs_echo_throw_v2_audio_tick(&state->native_throw);
+            state->throw_send=state->native_throw.send;
+        }
+        const bool feedback_throw=state->native_grain_mode ?
+            state->native_throw.stage!=0&&state->native_throw.mute<=0 : active_throw&&state->throw_mute<=0;
+        const float feedback = feedback_throw ?
             fmaxf(.7f, params->feedback) : params->feedback;
         state->throw_mute = fmaxf(0, state->throw_mute - sample_seconds);
         float send[] = {
@@ -287,8 +391,13 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
             (input_r * (1 - steer_left) + input_l * steer_right) * state->throw_send +
                 feedback * (echo_r + (echo_l - echo_r) * ping) * (1 - state->throw_duck),
         };
-        rs_master_compressor_process(&state->compressor, compress, send, send + 1, 1);
-        rs_dist_v2_tube_process(loop_distort, send, send + 1, 1);
+        if (state->native_grain_mode) {
+            rs_master_dynamics_v2_set(&state->compressor_v2, state->compress_amount);
+            rs_master_dynamics_v2_process1(&state->compressor_v2, send, send + 1);
+        } else {
+            rs_master_compressor_process(&state->compressor, compress, send, send + 1, 1);
+        }
+        if (!state->replace_loop) rs_dist_v2_tube_process(loop_distort, send, send + 1, 1);
         if (state->process_loop)
             state->process_loop(state->loop_context, send, send + 1);
         for (unsigned c = 0; c < 2; ++c) {
@@ -311,9 +420,12 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
             state->line[c * state->capacity + state->head] = fminf(8, fmaxf(-8, x));
         }
         state->head = (state->head + 1) % state->capacity;
-        if (state->filled < state->capacity - 1)
+        if (state->filled < state->capacity)
             ++state->filled;
-        if (params->width < 1) {
+        if (state->native_grain_mode) {
+            if(state->process_return)state->process_return(state->return_context,&echo_l,&echo_r);
+            rs_master_echo_native_return(state,params->width,&echo_l,&echo_r);
+        } else if (params->width < 1) {
             const float mid = (echo_l + echo_r) * .5f;
             echo_l = mid + (echo_l - mid) * params->width;
             echo_r = mid + (echo_r - mid) * params->width;
@@ -325,11 +437,12 @@ void rs_master_echo_process(rs_master_echo *state, const rs_master_echo_params *
             else
                 echo_r += (1 - state->grain_mix) * (wide - delayed(state, 1, tap[1] + 1));
         }
-        if (state->process_return)
+        if (!state->native_grain_mode && state->process_return)
             state->process_return(state->return_context, &echo_l, &echo_r);
         rs_noise_comp_process(&state->duck, &echo_l, &echo_r, &input_l, &input_r, 1);
-        const float level = wet_gain * (active_throw && !state->throw_only ? 1.6f : 1) +
-                            .5011872f * state->throw_return;
+        const float level = state->native_grain_mode ?
+            (wet_gain+.5011872f*state->native_throw_return) :
+            wet_gain * (active_throw && !state->throw_only ? 1.6f : 1) + .5011872f * state->throw_return;
         left[i] = input_l * dry_gain + echo_l * level;
         right[i] = input_r * dry_gain + echo_r * level;
     }

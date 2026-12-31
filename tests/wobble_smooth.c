@@ -1,0 +1,103 @@
+#include "wobble_smooth.h"
+#include "wobble_rate.h"
+#include <assert.h>
+#include <math.h>
+#include <string.h>
+
+int main(void) {
+    retro_wobble_shape_smooth s = {0};
+    retro_wobble_wave_params out = {.shape = {3, 7}};
+    const float warp[2][2] = {{.25f, .75f}, {.5f, .125f}};
+    const float morph[2][2] = {{.125f, .25f}, {.75f, .875f}};
+    retro_wobble_shape_smooth_prepare(&s, 48000);
+    retro_wobble_shape_smooth_reset(&s);
+    assert(retro_wobble_shape_smooth_tick(&s, warp, morph, .5f, &out));
+    assert(out.warp[0][0] == .75f && out.warp[0][1] == .25f);
+    assert(out.warp[1][0] == .5f && out.warp[1][1] == .875f);
+    assert(out.morph[0][0] == .125f && out.morph[1][1] == .875f);
+    assert(out.shape[0] == 3 && out.shape[1] == 7);
+    float previous_left = out.warp[0][0], previous_right = out.warp[1][0];
+    assert(retro_wobble_shape_smooth_tick(&s, warp, morph, .499f, &out));
+    assert(out.warp[0][0] == previous_left);
+    assert(out.warp[1][0] > previous_right && out.warp[1][0] < previous_left);
+    /* Prepare retains the two histories even when their targets now agree. */
+    float right = out.warp[1][0];
+    retro_wobble_shape_smooth_prepare(&s, 96000);
+    assert(s.warp[1][0].value * 6.103515625e-05f == right);
+    retro_wobble_shape_smooth_reset(&s);
+    assert(retro_wobble_shape_smooth_tick(&s, warp, morph, 0, &out));
+    assert(out.warp[0][0] == out.warp[1][0]);
+    assert(out.morph[0][1] == out.morph[1][1]);
+    retro_wobble_shape_smooth saved = s;
+    retro_wobble_wave_params saved_out = out;
+    const float bad[2][2] = {{.5f, .5f}, {NAN, .5f}};
+    assert(!retro_wobble_shape_smooth_tick(&s, bad, morph, 0, &out));
+    assert(!retro_wobble_shape_smooth_tick(&s, warp, morph, INFINITY, &out));
+    assert(memcmp(&saved, &s, sizeof(s)) == 0);
+    assert(memcmp(&saved_out, &out, sizeof(out)) == 0);
+    retro_wobble_level_smooth levels = {0};
+    retro_wobble_level_smooth_prepare(&levels, 48000);
+    retro_wobble_level_smooth_reset(&levels);
+    float level_values[3] = {.25f, .125f, .75f};
+    assert(retro_wobble_level_smooth_tick(&levels, level_values, level_values));
+    assert(level_values[0] == .25f && level_values[1] == .125f && level_values[2] == .75f);
+    retro_wobble_level_smooth saved_levels = levels;
+    float invalid_levels[3] = {.5f, NAN, .5f};
+    float untouched[3] = {2, 3, 4};
+    assert(!retro_wobble_level_smooth_tick(&levels, invalid_levels, untouched));
+    assert(memcmp(&saved_levels, &levels, sizeof(levels)) == 0);
+    assert(untouched[0] == 2 && untouched[1] == 3 && untouched[2] == 4);
+    retro_wobble_level_smooth_reset(&levels);
+    float zeros[3] = {0};
+    assert(retro_wobble_level_smooth_tick(&levels, zeros, level_values));
+    assert(level_values[0] == 0 && level_values[1] == 0 && level_values[2] == 0);
+    retro_wobble_aux_smooth aux = {0};
+    retro_wobble_aux_smooth_prepare(&aux, 48000);
+    retro_wobble_aux_smooth_reset(&aux);
+    float aux_out[4];
+    assert(retro_wobble_aux_smooth_tick(&aux, -.25f, .5f, .2f, 0, 3, aux_out));
+    assert(aux_out[0] == -.25f && aux_out[1] == .5f && aux_out[2] == 1 && aux_out[3] == 3);
+    retro_wobble_aux_smooth saved_aux = aux;
+    float saved_aux_out[4];
+    memcpy(saved_aux_out, aux_out, sizeof(aux_out));
+    assert(!retro_wobble_aux_smooth_tick(&aux, 0, NAN, 0, 0, 3, aux_out));
+    assert(memcmp(&saved_aux, &aux, sizeof(aux)) == 0);
+    assert(memcmp(saved_aux_out, aux_out, sizeof(aux_out)) == 0);
+    retro_wobble_aux_smooth_reset(&aux);
+    assert(retro_wobble_aux_smooth_tick(&aux, 0, 1, 0, 0, 3, aux_out));
+    assert(aux_out[2] == 0 && aux_out[3] == 0);
+    retro_wobble_rate rates = {0};
+    assert(retro_wobble_rate_prepare(&rates, 48000));
+    float normalized[2] = {0, 0}, hz[2];
+    assert(retro_wobble_rate_from_normalized(normalized, hz));
+    assert(hz[0] == .1f && hz[1] == 6);
+    normalized[0] = normalized[1] = .5f;
+    assert(retro_wobble_rate_from_normalized(normalized, hz));
+    assert(fabsf(hz[0] - 1) < 1e-6f && fabsf(hz[1] - 10) < 1e-6f);
+    assert(retro_wobble_rate_apply(&rates, hz, 3));
+    float flutter = rates.increment[0][1];
+    hz[0] = 4; hz[1] = NAN;
+    assert(retro_wobble_rate_apply(&rates, hz, 1));
+    assert(rates.increment[0][0] == (1.0f / 48000) * 4);
+    assert(rates.increment[0][1] == flutter);
+    retro_wobble_rate saved_rates = rates;
+    assert(!retro_wobble_rate_apply(&rates, hz, 3));
+    assert(!retro_wobble_rate_prepare(&rates, 0));
+    assert(memcmp(&rates, &saved_rates, sizeof(rates)) == 0);
+    assert(retro_wobble_rate_prepare(&rates, 96000));
+    assert(rates.increment[0][0] == saved_rates.increment[0][0]);
+    assert(retro_wobble_rate_apply(&rates, hz, 1));
+    assert(rates.increment[0][0] == (1.0f / 96000) * 4);
+    retro_wobble_sync sync;
+    assert(retro_wobble_sync_calculate(0, 0, -.03125, 1, &sync));
+    assert(sync.period == .0625f && sync.rate == 16 && sync.cycle == .5);
+    assert(retro_wobble_sync_calculate(1, 1, -.0625, 1, &sync));
+    assert(sync.period == .125f && sync.rate == 8 && sync.cycle == .5);
+    retro_wobble_sync saved_sync = sync;
+    assert(!retro_wobble_sync_calculate(2, 1, 0, 1, &sync));
+    assert(!retro_wobble_sync_calculate(0, NAN, 0, 1, &sync));
+    assert(!retro_wobble_sync_calculate(0, 1, INFINITY, 1, &sync));
+    assert(!retro_wobble_sync_calculate(0, 1, 0, -1, &sync));
+    assert(sync.rate == saved_sync.rate && sync.cycle == saved_sync.cycle && sync.period == saved_sync.period);
+    return 0;
+}

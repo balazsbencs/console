@@ -1,0 +1,11 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 56,
+  "ticks": 14336,
+  "held_blocks": 4452,
+  "compared_audio_samples": 1835008,
+  "bitwise_equal": true,
+  "disable_reenable_transitions": true,
+  "silence_transitions": true,
+  "limits": "Native Drive and Wobbler with supplied resource-equation targets and explicit initial history; original virtual smoother reset runs on processing restart. Transition mode covers short and complete disable intervals, reversals during re-enable, zero-gain generator advancement and restart after skipped blocks. Silence mode supplies context activity, covers interrupted and exhausted tails plus zero-Wow/nonzero-Flutter gating, and verifies native ring positions, oscillator phases and delay-filter histories freeze after exhaustion. Original relation scheduler, constructor, activity detector, outer host lifecycle and CLAP macro integration excluded."
+}

@@ -1,0 +1,6 @@
+{
+  "archive_sha256": "434d92bb3dc21f7101597bb4a721ca8c594a2894a279b1b9884b79f503776064",
+  "cases": 33,
+  "layout": "One slot and one layer per Noise texture. Whole logical PCM, jump target zero, offset zero, unity pitch, 0 dB clip/OH/room gain.",
+  "original_host_executed": false
+}

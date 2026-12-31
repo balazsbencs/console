@@ -1,0 +1,18 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "sample_rates": [
+    32000,
+    44100,
+    48000,
+    88200,
+    96000,
+    176400,
+    192000
+  ],
+  "ticks": 14336,
+  "compared_band_samples": 1835008,
+  "compared_remainder_samples": 1835008,
+  "soft_resets": 14,
+  "bitwise_equal": true,
+  "limits": "Original hp6/lp6 setter, preparation, soft reset and process execute with synthetic leaf states. Four-stage topology and stereo silence combination follow shipped Lua and native chain disassembly. Covers coefficient slew, endpoint bypass, crossed bands, silent tails, activity return, single-channel input, all leaf histories and bypass flags. Full cPlugChain constructor/parser, cContainer pull graph, Wobbler composition and original host do not run."
+}

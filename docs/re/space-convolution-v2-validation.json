@@ -1,0 +1,93 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": [
+    {
+      "ir_frames": 32,
+      "input": "impulse",
+      "compared_samples": 2112,
+      "max_abs_error": 1.2293854823042238e-09,
+      "original_peak_at": 0
+    },
+    {
+      "ir_frames": 32,
+      "input": "deterministic noise",
+      "compared_samples": 2112,
+      "max_abs_error": 2.2351741790771484e-08,
+      "original_peak_at": 1928
+    },
+    {
+      "ir_frames": 513,
+      "input": "impulse",
+      "compared_samples": 2624,
+      "max_abs_error": 2.9685907065868378e-09,
+      "original_peak_at": 0
+    },
+    {
+      "ir_frames": 513,
+      "input": "deterministic noise",
+      "compared_samples": 2624,
+      "max_abs_error": 2.9802322387695312e-08,
+      "original_peak_at": 876
+    },
+    {
+      "ir_frames": 22049,
+      "input": "impulse",
+      "compared_samples": 24128,
+      "max_abs_error": 2.0954757928848267e-09,
+      "original_peak_at": 0
+    },
+    {
+      "ir_frames": 22049,
+      "input": "deterministic noise",
+      "compared_samples": 24128,
+      "max_abs_error": 3.3527612686157227e-08,
+      "original_peak_at": 1978
+    },
+    {
+      "ir_frames": 22050,
+      "input": "impulse",
+      "compared_samples": 24128,
+      "max_abs_error": 2.3283064365386963e-09,
+      "original_peak_at": 0
+    },
+    {
+      "ir_frames": 22050,
+      "input": "deterministic noise",
+      "compared_samples": 24128,
+      "max_abs_error": 2.60770320892334e-08,
+      "original_peak_at": 1474
+    },
+    {
+      "ir_frames": 263999,
+      "input": "impulse",
+      "compared_samples": 266048,
+      "max_abs_error": 2.561137080192566e-09,
+      "original_peak_at": 0
+    },
+    {
+      "ir_frames": 263999,
+      "input": "deterministic noise",
+      "compared_samples": 266048,
+      "max_abs_error": 3.166496753692627e-08,
+      "original_peak_at": 1248
+    },
+    {
+      "ir_frames": 264000,
+      "input": "impulse",
+      "compared_samples": 266048,
+      "max_abs_error": 2.3283064365386963e-09,
+      "original_peak_at": 0
+    },
+    {
+      "ir_frames": 264000,
+      "input": "deterministic noise",
+      "compared_samples": 266048,
+      "max_abs_error": 2.60770320892334e-08,
+      "original_peak_at": 3276
+    }
+  ],
+  "max_abs_error": 3.3527612686157227e-08,
+  "absolute_tolerance": 2e-06,
+  "passed": true,
+  "scope": "Original worker plan build/publish and convolution 0x12ea3b0 vs C complete FIR using identical prepared mono coefficients. Native 64-frame calls, exact timeline, no fitted gain. Space capture decode, load scheduling, swap, filters and full host excluded."
+}

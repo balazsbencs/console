@@ -1,19 +1,175 @@
 # RC-20 reconstruction status
 
+[Complete-plan execution progress](execution-progress.md) and
+[79-task machine-readable ledger](execution-ledger.json).
+
+Authoritative full backlog: [Complete reconstruction plan](COMPLETION-PLAN.md).
+
+Color Rack Native 0.3.0 now includes selectable Codec and Magnetic Loss
+in the main rack and Echo, independent Echo sync values, selectable Tone
+captures, and state v20.
+All 112 original host automation entries are mapped. Original-host render
+acceptance, live IR swaps and the remaining native module and
+initialization work are tracked in the execution ledger.
+
+## Historical milestones
+
+The sections below describe their named snapshots. Claims about unported kernels,
+probe failures, control counts, state versions and test totals below are historical;
+the complete plan and execution ledger above determine current completion.
+
+Color Rack Native 0.2.1 connects the recovered Noise gain ramp and amount/duck
+gates. The isolated v2 Magnetic core matches 1,032,192 native samples in
+active/free-rate contexts; rack integration and lifecycle cases remain open.
+See [native follow-up](native-followup-v2.md).
+
+[Current remaining-work ledger](remaining-v2.md): implementation, native fixture
+coverage and original-host gaps are tracked separately.
+
 The [RC-20 2.0.1 global audio map](v2-global-audio.md) covers the original
 master routing, sample rate and buffer handling evidence, and Distort CLAP
 host regression coverage.
 
-## Standalone Wobble 0.3.0 waveform controls
+## Color Rack Native 0.2.0: fixed Noise and remaining native evidence
+
+The separate rack now adds fixed pre/post Noise, all 33 local v2 textures,
+independent Flux banks and the corrected v2 Follow threshold. Native fixtures
+match 5,308,416 Tone samples, 3,244,032 Follow gains and 14,336 Flux outputs.
+Revised v2 Loss modulation replaces the earlier macro bridge and matches
+28,672 native Drive outputs plus 7,168 settled resource target cases. Its audio
+still uses the older Magnetic kernel; native v2 cFlutter and Codec FFT remain
+unported. See [Noise](noise-v2.md), [Loss](loss-v2.md) and
+[rack controls and exact scope](color-rack-native.md).
+
+Native graph fixtures now recover gain products, downstream wake propagation,
+port replay/reentrancy and timestamp manager updates. Stable zero wet gain can
+continue pulling active input; it does not establish a frozen wet graph.
+The production adapter retains continuous wet rendering. Full observer/driver
+configuration and constructor ordering remain open. See [graph evidence](graph-wake-v2.md).
+
+An optional complete-capture Space FIR API now passes all 32 full captures
+against direct convolution with zero added buffering latency. It requires
+matching rate, stretch 1 and full decay; it is not installed automatically by
+the rack. Native convolution arithmetic, normalization confirmation,
+resampling, shortened decay and resource/control preparation remain open.
+See [full FIR scope](space-full-ir.md).
+
+All 120 five-slot main/Echo orders remain implemented, with Echo Space outside
+the loop and native anti-click switching. State v16 imports v15 with Noise off.
+The assembled suite now covers 404 renders and 3,309,568 channel samples per
+portable/resource run, including all 33 Noise types and pre/post endpoints.
+All 25 release CTests pass. No complete original-host render is claimed: the
+supplied original v2 target is macOS Mach-O in this Linux workspace, with no
+linked execution environment. Original-host render/reload parity is still blocked.
+
+The original admitted prepare-time model-sync segment now runs in a fixture:
+70 prepare calls and 1,260 following bank outputs pass. The rack primes its
+Wobble banks and fixes a cold/warm Space predelay initialization difference.
+Full constructor/Lua observer ordering remains unresolved; see [startup scope](startup-v2.md).
+
+The original prepare guard now matches 4,608 native cases: reuse requires
+FreeRunningMode plus unchanged rate/channel/offline values. Registration proves
+FreeRunningMode defaults to zero; normal rack activation therefore still fully
+prepares. Stop/start preserves pending batches, and offline mode is exposed
+through the CLAP render extension. Another 48 native cases recover the optional
+file-gated LoadingData observer pump. See [startup follow-up](startup-v2.md#freerunningmode-preparation-guard-011-follow-up).
+
+## Wobble native batching, Focus and activity recovery
+
+The four remaining integration areas now have a
+[code/evidence ledger](wobble-remaining-integration-v2.md). Native model dispatch
+and engine batching are recovered and executed in fixtures; preparation zeros
+its buffers and the shipped resources select sync-before-render every 64 frames.
+The original input detector matches 5,760 classifications. Exact native Focus
+leaves match 1,835,008 band and the same number of complementary-remainder
+samples; the complete Drive/Focus/Wobbler/remainder composition matches another
+1,835,008 samples with silence and disable transitions.
+
+A separate `RetroStudyWobbleNative.clap` 0.1.0 now connects full-batch activity,
+Focus and the v2 silence path with 64 samples reported latency. Its 32 controls
+include Focus Low/High, and state v6 imports v1–v5. Existing Wobble 0.5.1 stays
+compatible. See [adapter behavior](wobble-native-batches.md). Full movable
+main/Echo rack wiring, original observer/startup graph and global wake/suspend
+remain open; the evidence ledger identifies concrete code locations and tests.
+
+## Standalone Wobble 0.5.1 V2 Macro
+
+Control Mode now offers an opt-in V2 Macro using the six-generator main bank,
+resource gain/target wiring and v2-control kernel. State v5 preserves the mode;
+v1–v4 sessions retain Direct/Legacy Macro behavior. Host tests cover disable,
+bypass, reset, stereo and sample-offset automation in free/synced operation.
+See [CLAP behavior and limits](wobble-v2-clap.md). Original model/host lifecycle
+and Color Rack integration remain pending.
+
+V2 Macro now has reversible ten-tick enable fades for both Mix and gain,
+plus the original smoother-reset ordering on processing restart. A further
+917,504 native audio samples match exactly across free/synced disable and
+re-enable cases. See [disable/restart evidence and limits](wobble-v2-lifecycle.md).
+
+## Wobble v2 supplied silence context
+
+The C kernel now accepts explicit input activity and ports native tail drain,
+exhaustion and active-input resume. Two sets of 1,835,008 native audio samples
+match exactly: silence alone and silence combined with disable/re-enable,
+across free/synced rates and normal/zero-Wow controls. Portable tests include
+native anchors and irregular in-place rendering. The original study CLAP retains its
+default active context; the separate Native Batches module now connects the
+recovered activity detector and Focus propagation.
+See [silence behavior and verification](wobble-v2-lifecycle.md#supplied-input-activity-and-silence-tails).
+
+## Wobble v2 Flux bank
+
+The six declared v2 streams (seeds 3/4/5/6/19/20, feedback +100) now have a
+C bank using v2 NoiseGen arithmetic. It matches 43,008 native outputs and all
+generator state bytes through the original Drive loop, with supplied gated
+gains and soft resets. Another 7,168 resource-equation cases now cover gain
+gating, modulation targets and v2 depth curves. See [Flux recovery](wobble-v2-flux.md).
+The composed native Drive/Wobbler path now matches 458,752 stereo audio
+samples exactly using explicit v2 depth metadata and initial histories.
+The C v2-control mode corrects post-warp StereoPhase as well as depth clipping
+and bias. CLAP V2 Macro selection is now available; original notification scheduling
+remains pending. Version 0.5.1 now matches the native kernel enable/disable
+envelope and processing restart; see [lifecycle validation](wobble-v2-lifecycle.md).
+
+## Standalone Wobble 0.4.0 synced audio study
+
+The isolated v2 free-rate cache path is ported and matches 114,688 native
+Hz/increment values with supplied physical rates. See [rate recovery](wobble-v2-rate.md).
+The isolated sync period/rate/fraction calculation also matches 42,400 native
+double values. Latency correction now matches 700 native cases and the full
+waveform-offset search matches 2,160 native cases. Both are integrated into
+the C delay study and CLAP host transport path. See [synced audio scope](wobble-v2-synced-audio.md).
+A complete native v2 kernel fixture now matches 1,748,992 synced audio
+samples exactly across 84 cases, now including simultaneous Mix/Wow-depth/
+Flutter-depth and independent left/right Warp/Morph/shape changes, with
+original native coefficient preparation. Changing supplied LFO-noise/noise-scale
+inputs and the full depth fade are covered; all frames compare with explicitly
+aligned initial histories. The comparison corrected the offset caller
+to pass 10/Hz. Startup, Flux and full model/host parity remain pending.
+
+Static v2 recovery now records fourteen smoother histories, Warp inversion,
+StereoFlux input selection and reset flags. See [smoothing recovery](wobble-v2-smoothing.md).
+The isolated C smoother matches 28,868 native transition ticks at seven rates;
+the eight shape histories are now connected to the synced Shapes audio path.
+An eight-control C shape layer now adds Warp inversion, StereoFlux selection
+and independent histories, with portable reset/transition/validation coverage.
+The composed original shape-control instruction region now matches 114,688
+control values and every smoother history bit for bit with supplied settled
+model inputs. Wow/Flutter depth and LfoNoiseScaler add 43,008 exact native history values.
+StereoPhase, actual Mix and activity add another 43,008 exact histories and
+14,336 exact compensation dB values. All fourteen smoothers are now ported.
+The active kernel loop is confirmed at 64 frames per call; enclosing host
+scheduling and full audio parity remain pending.
 
 All twelve v2 waveform shapes, SineSquare morph and phase warp are ported to
 C and connected through an optional Wobble engine API. Native comparisons
 match 172,704 waveform and 18,504 warp cases exactly. Mixed-buffer and control
 transition CTests pass. See [waveform evidence and limits](wobble-wave-v2.md).
 Standalone CLAP controls now expose Waveform Mode, both shape selectors and
-left/right Warp/Morph. States v1/v2 retain Legacy Sine mode; state v3 saves
-the new controls. The rack editor still has no Wobble integration, and full
-v2 smoothing, depth mapping, sync, Warp/Morph Flux and Focus remain open.
+left/right Warp/Morph plus tempo sync, note periods and latency correction.
+States v1/v2 retain Legacy Sine mode; state v4 saves all thirty controls. The rack editor still has no Wobble integration, and full
+v2 smoothing/depth/delay composition, native sync lifecycle, Warp/Morph Flux
+and Focus remain open.
 
 ## Color Rack 0.27.0: Digital Drive and transitions
 
@@ -179,7 +335,7 @@ routing, with a sidechain-driven compressor in each noise container.
 
 | User-facing effect | Actual block(s) | Implementation status |
 | --- | --- | --- |
-| Noise | cNoiseFX + cSimpleComp, pre/post routing | CLAP plays local NXAC textures with Tone, Follow and Duck. Original stack timing, Flux and pre/post chain pending |
+| Noise | cNoiseFX + cSimpleComp, fixed pre/post | Native rack uses 33 v2 textures, two Flux banks, Tone/Follow/cuts/duck. Original stack timing, random seek, level smoother and whole-graph scheduling remain open |
 | Wobble | cWobbler | Stereo kernel and seeded macro/Flux graph native-tested; original model timing pending |
 | Distortion | cPlugChain + cGain blend | Six character DSP chains with settled Flux; original graph timing pending |
 | Digital | cBitColor | Focus/Cut, curves, LFO, dynamic updates/reset and seeded Flux implemented; full model pending |

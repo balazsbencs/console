@@ -1,0 +1,60 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "native_gain_driver": "0x528000",
+  "native_port_process": "0x4d8fc0",
+  "gain_gate_cases": 120,
+  "gain_expression_cases": 8,
+  "gain_observer_cases": 8,
+  "gain_ramp_batches_bitwise": 105,
+  "port_drive_dedup_checks": 1,
+  "gain_activity_sleep_wake_checks": 4,
+  "stable_zero_gain_upstream_pulls": 3,
+  "stable_zero_manager_original_helper": true,
+  "port_cases": [
+    {
+      "timestamp": 64,
+      "activity": 1.0,
+      "source_calls": 1,
+      "action": 0,
+      "reentrant": false
+    },
+    {
+      "timestamp": 64,
+      "activity": 1.0,
+      "source_calls": 0,
+      "action": 1,
+      "reentrant": false
+    },
+    {
+      "timestamp": 128,
+      "activity": 0.0,
+      "source_calls": 1,
+      "action": 0,
+      "reentrant": false
+    },
+    {
+      "timestamp": 192,
+      "activity": 0.0,
+      "source_calls": 0,
+      "action": 0,
+      "reentrant": false
+    },
+    {
+      "timestamp": 192,
+      "activity": 0.0,
+      "source_calls": 0,
+      "action": 1,
+      "reentrant": false
+    },
+    {
+      "timestamp": 256,
+      "activity": 1.0,
+      "source_calls": 1,
+      "action": 0,
+      "reentrant": true
+    }
+  ],
+  "reentrant_zero_active_checks": 1,
+  "passed": true,
+  "limits": "Synthetic source callbacks and model getter; mark callback substituted except stable-zero and ramp cases, which execute original manager update with a supplied existing map record. Gain driver/process/observer/activity and port process/drive are original instructions. Stable-zero follow-up manually invokes the original timestamp callback as the engine driver list would. No original Store, graph constructor, whole-plugin bypass or wet-state lifetime exercised."
+}

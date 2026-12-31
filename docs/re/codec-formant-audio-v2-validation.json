@@ -1,0 +1,9 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 10,
+  "samples": 81920,
+  "max_abs_error": 2.682209014892578e-07,
+  "absolute_tolerance": 2e-05,
+  "passed": true,
+  "scope": "Original channel vs C STFT+cepstral formant with physical targets; no loss, packet, stereo or host validation."
+}

@@ -1,0 +1,9 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "registration": "0x810df..0x81121",
+  "model": "FreeRunningMode",
+  "model_name_address": "0x1703d4b",
+  "cached_key_offset": "0x4f4",
+  "created_default": 0,
+  "limits": "Static registration identity and zero-default initialization; referenced by the separately executed prepare-entry guard. Complete constructor and Store do not execute in this inspection."
+}

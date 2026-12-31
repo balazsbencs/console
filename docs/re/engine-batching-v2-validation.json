@@ -1,0 +1,79 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "native_procedure": "0x84850",
+  "cases": [
+    {
+      "partitions": [
+        1
+      ],
+      "frames": 2053,
+      "batches": 32,
+      "delay_samples": 64
+    },
+    {
+      "partitions": [
+        7
+      ],
+      "frames": 2053,
+      "batches": 32,
+      "delay_samples": 64
+    },
+    {
+      "partitions": [
+        63
+      ],
+      "frames": 2053,
+      "batches": 32,
+      "delay_samples": 64
+    },
+    {
+      "partitions": [
+        64
+      ],
+      "frames": 2053,
+      "batches": 32,
+      "delay_samples": 64
+    },
+    {
+      "partitions": [
+        65
+      ],
+      "frames": 2053,
+      "batches": 32,
+      "delay_samples": 64
+    },
+    {
+      "partitions": [
+        127
+      ],
+      "frames": 2053,
+      "batches": 32,
+      "delay_samples": 64
+    },
+    {
+      "partitions": [
+        512
+      ],
+      "frames": 2053,
+      "batches": 32,
+      "delay_samples": 64
+    },
+    {
+      "partitions": [
+        1,
+        7,
+        63,
+        64,
+        65,
+        127,
+        512
+      ],
+      "frames": 2053,
+      "batches": 32,
+      "delay_samples": 64
+    }
+  ],
+  "compared_audio_samples": 32848,
+  "passed": true,
+  "limits": "Original host process buffer-copy and control scheduler, synthetic prepared buffers/getters and sync/render callbacks. Initial output memory supplied zero; constructor preparation and real wet graph excluded."
+}

@@ -1,0 +1,8 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "prepare_calls": 70,
+  "audio_ticks": 210,
+  "compared_outputs": 1260,
+  "bitwise_equal": true,
+  "limits": "Original prepare model-sync segment with supplied engine/sync objects; callback executes original six-stream Drive. Proves sample-rate/64 and DriveEnable arguments and bank continuity around admitted prepare/audio ticks. Earlier graph preparation, constructors, Lua observer initialization, complete reactivation lifecycle and original-host execution excluded."
+}

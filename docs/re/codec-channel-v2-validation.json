@@ -1,0 +1,9 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 24,
+  "samples": 196608,
+  "max_abs_error": 3.129243850708008e-07,
+  "absolute_tolerance": 2e-05,
+  "passed": true,
+  "scope": "Composed native channel vs C STFT+formant+lossy tables/threshold/quantize/Blur/motion/hard cut, supplied seed. Soft prefilter/residual path included with supplied .49 clamp; packet/freeze, outer Flux/stereo, rack/host excluded."
+}

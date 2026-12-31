@@ -1,0 +1,9 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 4608,
+  "reused": 120,
+  "gate_model": "FreeRunningMode",
+  "gate_default": 0,
+  "passed": true,
+  "limits": "Original prepare entry, rate fallback and FreeRunningMode-dependent reuse guard execute with synthetic Store values; graph rebuild stopped before side effects. Does not execute constructors, earlier Lua initialization, actual graph preparation, or offline loading wait."
+}

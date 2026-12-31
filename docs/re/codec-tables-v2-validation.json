@@ -1,0 +1,106 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "passed": true,
+  "cases": [
+    {
+      "size": 1024,
+      "rate": 8000,
+      "bands": 59,
+      "masks": 697,
+      "max_scaled_error": 1.1920928955078125e-07
+    },
+    {
+      "size": 1024,
+      "rate": 22050,
+      "bands": 55,
+      "masks": 555,
+      "max_scaled_error": 1.1920928955078125e-07
+    },
+    {
+      "size": 1024,
+      "rate": 44100,
+      "bands": 55,
+      "masks": 533,
+      "max_scaled_error": 1.1920928955078125e-07
+    },
+    {
+      "size": 1024,
+      "rate": 48000,
+      "bands": 53,
+      "masks": 501,
+      "max_scaled_error": 1.7881393432617188e-07
+    },
+    {
+      "size": 1024,
+      "rate": 88200,
+      "bands": 42,
+      "masks": 353,
+      "max_scaled_error": 1.1920928955078125e-07
+    },
+    {
+      "size": 1024,
+      "rate": 96000,
+      "bands": 40,
+      "masks": 328,
+      "max_scaled_error": 1.1920928955078125e-07
+    },
+    {
+      "size": 1024,
+      "rate": 192000,
+      "bands": 30,
+      "masks": 223,
+      "max_scaled_error": 1.1920928955078125e-07
+    },
+    {
+      "size": 2048,
+      "rate": 8000,
+      "bands": 62,
+      "masks": 766,
+      "max_scaled_error": 1.7881393432617188e-07
+    },
+    {
+      "size": 2048,
+      "rate": 22050,
+      "bands": 62,
+      "masks": 690,
+      "max_scaled_error": 1.1920928955078125e-07
+    },
+    {
+      "size": 2048,
+      "rate": 44100,
+      "bands": 57,
+      "masks": 581,
+      "max_scaled_error": 1.1920928955078125e-07
+    },
+    {
+      "size": 2048,
+      "rate": 48000,
+      "bands": 61,
+      "masks": 661,
+      "max_scaled_error": 1.1920928955078125e-07
+    },
+    {
+      "size": 2048,
+      "rate": 88200,
+      "bands": 56,
+      "masks": 545,
+      "max_scaled_error": 1.1920928955078125e-07
+    },
+    {
+      "size": 2048,
+      "rate": 96000,
+      "bands": 54,
+      "masks": 514,
+      "max_scaled_error": 1.7881393432617188e-07
+    },
+    {
+      "size": 2048,
+      "rate": 192000,
+      "bands": 41,
+      "masks": 341,
+      "max_scaled_error": 1.1920928955078125e-07
+    }
+  ],
+  "max_scaled_error": 1.7881393432617188e-07,
+  "scope": "Original prepare0x522950 band boundaries, Bark centers, masking floors, tilt, normalized spreading links. Independent C tables; no original prepared table copied into C."
+}

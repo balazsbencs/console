@@ -1,0 +1,6 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "sample_ticks": 280000,
+  "bitwise_equal": true,
+  "scope": "Original left-channel delay smoother0x4ff45d..0x4ff4d4 with supplied target, coefficients/state and explicit latency context; graph/tap65sample adjustment excluded."
+}

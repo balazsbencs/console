@@ -44,17 +44,17 @@ void rs_noise_follow_set_playing(rs_noise_follow *follow, bool playing) {
         follow->playing = playing;
 }
 
-static void begin_batch(rs_noise_follow *follow) {
+static void begin_batch(rs_noise_follow *follow, bool v2) {
     follow->remaining = FOLLOW_BATCH;
     float amount = follow->requested;
-    follow->bypass = amount == 0 && follow->playing;
+    follow->bypass = (v2 ? amount < .005f : amount == 0) && follow->playing;
     if (follow->bypass) {
         follow->envelope = follow->peak = 1.0001000165939331f;
         return;
     }
 
     float decay = 1.0f;
-    if (amount != 0) {
+    if (v2 ? amount >= .005f : amount != 0) {
         const float curve = .94f;
         float weight = (amount * curve) / (((curve + curve + -1.0f) * amount + 1.0f) - curve);
         decay = weight * (decay_one - decay_zero) + decay_zero;
@@ -89,13 +89,13 @@ static float follow_sample(rs_noise_follow *follow, float sample) {
     return gain < 0 ? 0 : fminf(gain, follow->maximum);
 }
 
-void rs_noise_follow_process(rs_noise_follow *follow, const float *dry_left,
-                             const float *dry_right, float *gains, size_t frames) {
+static void process(rs_noise_follow *follow, const float *dry_left,
+                             const float *dry_right, float *gains, size_t frames, bool v2) {
     if (!follow || !follow->rate || !dry_left || !dry_right || !gains)
         return;
     while (frames) {
         if (!follow->remaining)
-            begin_batch(follow);
+            begin_batch(follow, v2);
         size_t count = follow->remaining < frames ? follow->remaining : frames;
         if (follow->bypass) {
             for (size_t i = 0; i < count; ++i)
@@ -110,4 +110,11 @@ void rs_noise_follow_process(rs_noise_follow *follow, const float *dry_left,
         gains += count;
         frames -= count;
     }
+}
+
+void rs_noise_follow_process(rs_noise_follow *s, const float *l, const float *r, float *g, size_t n) {
+    process(s, l, r, g, n, false);
+}
+void rs_noise_follow_process_v2(rs_noise_follow *s, const float *l, const float *r, float *g, size_t n) {
+    process(s, l, r, g, n, true);
 }

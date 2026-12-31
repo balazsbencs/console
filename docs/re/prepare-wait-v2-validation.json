@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 48,
+  "loading_iterations": 28,
+  "passed": true,
+  "limits": "Original optional offline prepare pump with synthetic filesystem, Store, loading progress and sync callbacks; sleep recorded without waiting. Confirms file gate, observer/idle/sync order, 24-bit tick wrap and loading exit. Real asynchronous loaders, constructor notifications and complete original host excluded."
+}

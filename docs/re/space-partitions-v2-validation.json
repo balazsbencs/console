@@ -1,0 +1,255 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": [
+    {
+      "prepared_frames": 1,
+      "block_lengths": [
+        64,
+        256
+      ],
+      "fft_lengths": [
+        256,
+        512
+      ],
+      "coefficient_spans": [
+        256
+      ],
+      "allocated_partitions": [
+        2,
+        1
+      ]
+    },
+    {
+      "prepared_frames": 63,
+      "block_lengths": [
+        64,
+        256
+      ],
+      "fft_lengths": [
+        256,
+        512
+      ],
+      "coefficient_spans": [
+        256
+      ],
+      "allocated_partitions": [
+        2,
+        1
+      ]
+    },
+    {
+      "prepared_frames": 64,
+      "block_lengths": [
+        64,
+        256
+      ],
+      "fft_lengths": [
+        256,
+        512
+      ],
+      "coefficient_spans": [
+        256
+      ],
+      "allocated_partitions": [
+        2,
+        1
+      ]
+    },
+    {
+      "prepared_frames": 256,
+      "block_lengths": [
+        64,
+        256
+      ],
+      "fft_lengths": [
+        256,
+        512
+      ],
+      "coefficient_spans": [
+        256
+      ],
+      "allocated_partitions": [
+        2,
+        1
+      ]
+    },
+    {
+      "prepared_frames": 22048,
+      "block_lengths": [
+        64,
+        256
+      ],
+      "fft_lengths": [
+        256,
+        512
+      ],
+      "coefficient_spans": [
+        256,
+        21792
+      ],
+      "allocated_partitions": [
+        2,
+        86
+      ]
+    },
+    {
+      "prepared_frames": 22049,
+      "block_lengths": [
+        64,
+        256
+      ],
+      "fft_lengths": [
+        256,
+        512
+      ],
+      "coefficient_spans": [
+        256,
+        21793
+      ],
+      "allocated_partitions": [
+        2,
+        86
+      ]
+    },
+    {
+      "prepared_frames": 22050,
+      "block_lengths": [
+        64,
+        512,
+        2048
+      ],
+      "fft_lengths": [
+        256,
+        1024,
+        4096
+      ],
+      "coefficient_spans": [
+        512,
+        1536,
+        20002
+      ],
+      "allocated_partitions": [
+        3,
+        4,
+        10
+      ]
+    },
+    {
+      "prepared_frames": 22051,
+      "block_lengths": [
+        64,
+        512,
+        2048
+      ],
+      "fft_lengths": [
+        256,
+        1024,
+        4096
+      ],
+      "coefficient_spans": [
+        512,
+        1536,
+        20003
+      ],
+      "allocated_partitions": [
+        3,
+        4,
+        10
+      ]
+    },
+    {
+      "prepared_frames": 264000,
+      "block_lengths": [
+        64,
+        512,
+        4096
+      ],
+      "fft_lengths": [
+        256,
+        1024,
+        8192
+      ],
+      "coefficient_spans": [
+        512,
+        3584,
+        259904
+      ],
+      "allocated_partitions": [
+        3,
+        8,
+        64
+      ]
+    },
+    {
+      "prepared_frames": 263999,
+      "block_lengths": [
+        64,
+        512,
+        2048
+      ],
+      "fft_lengths": [
+        256,
+        1024,
+        4096
+      ],
+      "coefficient_spans": [
+        512,
+        1536,
+        261951
+      ],
+      "allocated_partitions": [
+        3,
+        4,
+        128
+      ]
+    },
+    {
+      "prepared_frames": 264001,
+      "block_lengths": [
+        64,
+        512,
+        4096
+      ],
+      "fft_lengths": [
+        256,
+        1024,
+        8192
+      ],
+      "coefficient_spans": [
+        512,
+        3584,
+        259905
+      ],
+      "allocated_partitions": [
+        3,
+        8,
+        64
+      ]
+    },
+    {
+      "prepared_frames": 800000,
+      "block_lengths": [
+        64,
+        512,
+        4096
+      ],
+      "fft_lengths": [
+        256,
+        1024,
+        8192
+      ],
+      "coefficient_spans": [
+        512,
+        3584,
+        795904
+      ],
+      "allocated_partitions": [
+        3,
+        8,
+        195
+      ]
+    }
+  ],
+  "passed": true,
+  "scope": "Original worker instructions 0x4f7eca through 0x4f7f8a, descriptor initialization 0x12e7c60 and coefficient buffer layout 0x12e8cc0. Supplied prepared length and outer plan wiring; original FFT objects omitted. No partition transforms, runtime audio or graph latency inferred."
+}

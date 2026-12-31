@@ -1,4 +1,5 @@
 #include "space_internal.h"
+#include "space_ir_v2.h"
 #include <math.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -24,6 +25,9 @@ int retro_space_set(retro_space *s, const retro_space_params *p) {
         if ((i == 0 || i == 6 || i == 7 || i == 8 || i == 9 || i == 10) && v[i] != 0 && v[i] != 1)
             return 0;
     }
+    if (s->full_ir && !s->full_ir_fixed_decay && p->decay != s->full_ir_decay &&
+        (s->type == s->full_ir_type || s->active_type == s->full_ir_type))
+        return 0;
     s->p = *p;
     return 1;
 }
@@ -57,6 +61,9 @@ retro_space *retro_space_create(void) {
 int retro_space_set_stretch(retro_space *s, float stretch) {
     if (!s || !isfinite(stretch) || stretch < .5f || stretch > 2)
         return 0;
+    if (s->full_ir && stretch != s->full_ir_stretch &&
+        (s->type == s->full_ir_type || s->active_type == s->full_ir_type))
+        return 0;
     s->stretch = stretch;
     return 1;
 }
@@ -73,6 +80,7 @@ int retro_space_prepare_convolution(retro_space *s) {
         return 0;
     s->ir_history = history;
     s->ir_capacity = capacity;
+    rs_full_convolution_reset(s->full_ir);
     s->ir_head = s->ir_valid = 0;
     return 1;
 }
@@ -80,12 +88,16 @@ int retro_space_prepare_convolution(retro_space *s) {
 int retro_space_set_type(retro_space *s, unsigned type) {
     if (!s || type >= RETRO_SPACE_TYPE_COUNT || (type && !s->ir_capacity))
         return 0;
+    if (s->full_ir && type == s->full_ir_type &&
+        (s->stretch != s->full_ir_stretch || (!s->full_ir_fixed_decay && s->p.decay != s->full_ir_decay)))
+        return 0;
     s->type = type;
     return 1;
 }
 
 static void reset_ir(retro_space *s) {
     s->ir_head = s->ir_valid = 0;
+    rs_full_convolution_reset(s->full_ir);
     memset(s->ir_low, 0, sizeof(s->ir_low));
     memset(s->ir_high, 0, sizeof(s->ir_high));
 }
@@ -101,10 +113,10 @@ static float ir_random(uint32_t *state) {
 static const struct {
     const char *name;
     bool fixed_decay, spring;
-    float onset, duration, damping;
+    float onset, duration, damping, gain_db;
 } space_modes[] = {
 #define SPACE_MODE(name, file, gain, fixed, onset, duration, damping, spring) \
-    {name, fixed, spring, onset, duration, damping},
+    {name, fixed, spring, onset, duration, damping, gain},
 #include "space_modes.inc"
 #undef SPACE_MODE
 };
@@ -117,6 +129,83 @@ const char *retro_space_type_name(unsigned type) {
     if (type >= RETRO_SPACE_TYPE_COUNT)
         return NULL;
     return type ? space_modes[type - 1].name : "Classic";
+}
+
+void retro_space_clear_full_ir(retro_space *s) {
+    if (!s) return;
+    rs_full_convolution_destroy(s->full_ir);
+    s->full_ir = NULL;
+    s->full_ir_type = 0;
+    reset_ir(s);
+}
+
+size_t retro_space_full_ir_length(const retro_space *s, unsigned type) {
+    return s && s->full_ir_type == type ? rs_full_convolution_length(s->full_ir) : 0;
+}
+
+int retro_space_prepare_full_ir(retro_space *s, unsigned type, const float *left,
+                               const float *right, size_t frames, float capture_rate) {
+    if (!s || !s->rate || !s->ir_capacity || !type || type >= RETRO_SPACE_TYPE_COUNT ||
+        !isfinite(capture_rate) || capture_rate != s->rate || s->stretch != 1 ||
+        (!space_modes[type - 1].fixed_decay && s->p.decay != 1))
+        return 0;
+    rs_full_convolution *prepared = rs_full_convolution_create(left, right, frames);
+    if (!prepared) return 0;
+    rs_full_convolution_destroy(s->full_ir);
+    s->full_ir = prepared;
+    s->full_ir_type = type;
+    s->full_ir_gain = 1;
+    s->full_ir_fixed_decay = space_modes[type - 1].fixed_decay;
+    s->full_ir_stretch = s->stretch; s->full_ir_decay = s->p.decay;
+    reset_ir(s);
+    return 1;
+}
+
+static int prepare_native_capture(retro_space *s, unsigned type, const float *left,
+                                  const float *right, size_t frames, bool use_makeup) {
+    if (!s || !s->rate || !s->ir_capacity || !type || type >= RETRO_SPACE_TYPE_COUNT) return 0;
+    float end = space_modes[type - 1].fixed_decay ? 1 : .04f + .96f * s->p.decay;
+    rs_space_ir_v2 capture = {0};
+    if (!rs_space_ir_v2_prepare(&capture, left, right, frames, s->rate, s->stretch, 0, end)) return 0;
+    rs_full_convolution *prepared = rs_full_convolution_create(capture.pcm, capture.pcm + capture.frames, capture.frames);
+    rs_space_ir_v2_clear(&capture);
+    if (!prepared) return 0;
+    rs_full_convolution_destroy(s->full_ir); s->full_ir = prepared; s->full_ir_type = type;
+    s->full_ir_gain = use_makeup ? powf(10, space_modes[type - 1].gain_db * .05f) : 1;
+    s->full_ir_fixed_decay = space_modes[type - 1].fixed_decay;
+    s->full_ir_stretch = s->stretch; s->full_ir_decay = s->p.decay;
+    reset_ir(s); return 1;
+}
+
+int retro_space_prepare_native_ir(retro_space *s, unsigned type, const float *left,
+                                  const float *right, size_t frames) {
+    return prepare_native_capture(s, type, left, right, frames, false);
+}
+
+int retro_space_prepare_native_capture(retro_space *s, unsigned type, const float *left,
+                                       const float *right, size_t frames) {
+    return prepare_native_capture(s, type, left, right, frames, true);
+}
+
+void retro_space_adopt_capture(retro_space *s, retro_space *staging, unsigned type) {
+    rs_full_convolution *old = s->full_ir;
+    s->full_ir = staging->full_ir;
+    staging->full_ir = old;
+    s->full_ir_type = staging->full_ir_type;
+    s->full_ir_fixed_decay = staging->full_ir_fixed_decay;
+    s->full_ir_decay = staging->full_ir_decay;
+    s->full_ir_stretch = staging->full_ir_stretch;
+    s->full_ir_gain = staging->full_ir_gain;
+    s->p.decay = staging->p.decay;
+    s->stretch = staging->stretch;
+    if (!type || !s->active_type)
+        s->started = false;
+    s->type = s->active_type = type;
+    s->type_gain = 1;
+    s->ir_stretch = 0;
+    s->ir_head = s->ir_valid = 0;
+    memset(s->ir_low, 0, sizeof(s->ir_low));
+    memset(s->ir_high, 0, sizeof(s->ir_high));
 }
 
 static void set_ir_taps(retro_space *s) {
@@ -156,26 +245,32 @@ static void set_ir_taps(retro_space *s) {
 
 static void process_ir(retro_space *s, const float input[2], float output[2]) {
     const unsigned head = s->ir_head, capacity = s->ir_capacity;
+    float full[2];
+    const bool use_full = s->full_ir && s->active_type == s->full_ir_type;
+    if (use_full)
+        rs_full_convolution_process(s->full_ir, input, input + 1, full, full + 1, 1);
     for (unsigned c = 0; c < 2; ++c) {
-        float *history = s->ir_history + c * capacity;
-        history[head] = input[c];
-        float sum = 0;
-        for (unsigned i = 0; i < RS_SPACE_IR_TAPS; ++i) {
-            const rs_space_ir_tap *tap = &s->ir_taps[i];
-            const unsigned whole = (unsigned)tap->delay;
-            if (whole > s->ir_valid)
-                break;
-            const float fraction = tap->delay - whole;
-            const unsigned read = head >= whole ? head - whole : head + capacity - whole;
-            const unsigned previous = read ? read - 1 : capacity - 1;
-            const float a = history[read];
-            const float b = whole < s->ir_valid ? history[previous] : 0;
-            sum += tap->gain[c] * (a + fraction * (b - a));
+        float sum = use_full ? full[c] : 0;
+        if (!use_full) {
+            float *history = s->ir_history + c * capacity;
+            history[head] = input[c];
+            for (unsigned i = 0; i < RS_SPACE_IR_TAPS; ++i) {
+                const rs_space_ir_tap *tap = &s->ir_taps[i];
+                const unsigned whole = (unsigned)tap->delay;
+                if (whole > s->ir_valid)
+                    break;
+                const float fraction = tap->delay - whole;
+                const unsigned read = head >= whole ? head - whole : head + capacity - whole;
+                const unsigned previous = read ? read - 1 : capacity - 1;
+                const float a = history[read];
+                const float b = whole < s->ir_valid ? history[previous] : 0;
+                sum += tap->gain[c] * (a + fraction * (b - a));
+            }
         }
         s->ir_low[c] += s->ir_low_feed * (sum - s->ir_low[c]);
         sum -= s->ir_low[c];
         s->ir_high[c] += s->ir_high_feed * (sum - s->ir_high[c]);
-        output[c] = s->ir_high[c];
+        output[c] = use_full ? s->ir_high[c] * s->full_ir_gain : s->ir_high[c];
     }
     if (++s->ir_head == capacity)
         s->ir_head = 0;
@@ -185,6 +280,7 @@ static void process_ir(retro_space *s, const float input[2], float output[2]) {
 
 void retro_space_destroy(retro_space *s) {
     if (s) {
+        rs_full_convolution_destroy(s->full_ir);
         free(s->ir_history);
         rs_space_free_state(s);
         free(s);
@@ -204,6 +300,7 @@ int retro_space_prepare(retro_space *s, float rate) {
     cache(s);
     if (!rs_space_prepare_state(s, rate))
         return 0;
+    retro_space_clear_full_ir(s);
     s->rate = rate;
     s->ir_stretch = 0;
     s->active_type = s->type;

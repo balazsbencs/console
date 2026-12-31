@@ -1,0 +1,16 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "sample_rates": [
+    32000,
+    44100,
+    48000,
+    88200,
+    96000,
+    176400,
+    192000
+  ],
+  "cases": 14336,
+  "compared_cache_values": 114688,
+  "bitwise_equal": true,
+  "limits": "Original free-rate cache writes with supplied physical-Hz getters and per-channel scales. Excludes normalized metadata callback, dirty/sync branch selection, transport and audio."
+}

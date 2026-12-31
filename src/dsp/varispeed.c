@@ -61,10 +61,11 @@ static void start_fade(rs_varispeed *state, double grid_beats) {
         double grid = (floor(state->beat / grid_beats) + 1) * grid_beats;
         if (fabs(grid - state->last_grid) < .5 * grid_beats)
             grid += grid_beats;
-        const double distance = (grid - state->beat) * (60.0 * state->sample_rate / state->tempo);
-        /* Discard host beat timestamp rounding before choosing a fade sample. */
-        const double until = round(distance * 1024) / 1024;
-        if (until >= .5 * fade_frames && until <= fade_frames && state->target_rate < 1 &&
+        const double until = (grid - state->beat) * (60.0 * state->sample_rate / state->tempo);
+        /* Tolerate accumulated beat-clock error at the window boundaries while
+         * retaining the fractional distance for the fade increment. */
+        if (until >= .5 * fade_frames - 1e-7 && until <= fade_frames + 1e-7 &&
+            state->target_rate < 1 &&
             state->rate == state->target_rate && state->rate >= .01f) {
             state->fade_step = 1 / fmaxf(1, (float)until);
             state->last_grid = grid;

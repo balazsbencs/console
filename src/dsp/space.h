@@ -21,6 +21,27 @@ enum {
 };
 const char *retro_space_type_name(unsigned type);
 int retro_space_prepare_convolution(retro_space *s);
+/* Optional complete captured FIR, copied/FFT-prepared outside processing. Requires
+ * prepare + prepare_convolution, matching capture/host rate, stretch 1 and decay 1
+ * (except fixed-decay modes). No native resampling/fade equivalence is implied.
+ * Installs one type; other types retain the existing study path. Prepare clears it.
+ * Changing rate/stretch/decay requires clearing and preparing a new compatible FIR.
+ * No additional convolution latency. Not safe concurrently with processing. */
+int retro_space_prepare_full_ir(retro_space *s, unsigned type, const float *left,
+                               const float *right, size_t frames, float capture_rate);
+/* Native numeric loader preparation from decoded48k stereo samples; applies
+ * current stretch/decay, fade, resampling and normalization before full FIR.
+ * Outside audio only. WAV decoding/makeup/async swaps are caller obligations. */
+int retro_space_prepare_native_ir(retro_space *s, unsigned type, const float *left,
+    const float *right, size_t frames);
+/* Adds the configured capture makeup after native numeric normalization. */
+int retro_space_prepare_native_capture(retro_space *s, unsigned type, const float *left,
+                                      const float *right, size_t frames);
+/* Transfer a fresh capture prepared at the same rate. The staging object owns
+ * the retired convolution after this call and must be destroyed off audio. */
+void retro_space_adopt_capture(retro_space *s, retro_space *staging, unsigned type);
+void retro_space_clear_full_ir(retro_space *s);
+size_t retro_space_full_ir_length(const retro_space *s, unsigned type);
 int retro_space_set_type(retro_space *s, unsigned type);
 int retro_space_set_stretch(retro_space *s, float stretch);
 int retro_space_prepare(retro_space *s,float rate);

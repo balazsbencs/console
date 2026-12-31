@@ -1,0 +1,42 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "library_sha256": "165ddb9e44a5ae70351b8c64cd4b79f72525da7734bfaf3c09c8ddf36e34a2dd",
+  "scope": "Shipped 0x5af6d0 audio and 0x4bff50 clock with supplied model, history, and imports",
+  "runs": {
+    "speed_mix_off": {
+      "cases": 21,
+      "channel_samples": 1236480,
+      "bitwise_equal": true
+    },
+    "magnitude_thresholds": {
+      "cases": 21,
+      "channel_samples": 1935360,
+      "bitwise_equal": true
+    },
+    "sixteenth_note": {
+      "cases": 21,
+      "channel_samples": 1935360,
+      "bitwise_equal": true
+    },
+    "fractional_timing": {
+      "cases": 7,
+      "channel_samples": 645120,
+      "bitwise_equal": true
+    },
+    "clock_reanchors": {
+      "cases": 1,
+      "channel_samples": 98560,
+      "bitwise_equal": true
+    },
+    "unsynced_delay_limit": {
+      "cases": 1,
+      "channel_samples": 716800,
+      "bitwise_equal": true
+    },
+    "all_resync_options": {
+      "cases": 6,
+      "channel_samples": 1996800,
+      "bitwise_equal": true
+    }
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "constants": {
+    "0x1514bdc": 4.999999873689376e-06,
+    "0x14e9738": 0.015625,
+    "0x1514000": 16384.0,
+    "0x1511d34": -3.1415927410125732,
+    "0x14e9ad8": 0.0010000000474974513
+  },
+  "snap_threshold": 0.016383999958634377,
+  "expf_stub": "0x14e3f88",
+  "expf_import_slot": "0x17e79d8",
+  "objects": [
+    {
+      "threshold": "0x15b8",
+      "value": "0x15bc",
+      "feed": "0x15c0",
+      "max_step": "0x15c4",
+      "initial": "0x15c8"
+    },
+    {
+      "threshold": "0x15cc",
+      "value": "0x15d0",
+      "feed": "0x15d4",
+      "max_step": "0x15d8",
+      "initial": "0x15dc"
+    },
+    {
+      "threshold": "0x15e0",
+      "value": "0x15e4",
+      "feed": "0x15e8",
+      "max_step": "0x15ec",
+      "initial": "0x15f0"
+    },
+    {
+      "threshold": "0x15f4",
+      "value": "0x15f8",
+      "feed": "0x15fc",
+      "max_step": "0x1600",
+      "initial": "0x1604"
+    },
+    {
+      "threshold": "0x1608",
+      "value": "0x160c",
+      "feed": "0x1610",
+      "max_step": "0x1614",
+      "initial": "0x1618"
+    },
+    {
+      "threshold": "0x161c",
+      "value": "0x1620",
+      "feed": "0x1624",
+      "max_step": "0x1628",
+      "initial": "0x162c"
+    },
+    {
+      "threshold": "0x1630",
+      "value": "0x1634",
+      "feed": "0x1638",
+      "max_step": "0x163c",
+      "initial": "0x1640"
+    },
+    {
+      "threshold": "0x1644",
+      "value": "0x1648",
+      "feed": "0x164c",
+      "max_step": "0x1650",
+      "initial": "0x1654"
+    },
+    {
+      "threshold": "0x1658",
+      "value": "0x165c",
+      "feed": "0x1660",
+      "max_step": "0x1664",
+      "initial": "0x1668"
+    },
+    {
+      "threshold": "0x166c",
+      "value": "0x1670",
+      "feed": "0x1674",
+      "max_step": "0x1678",
+      "initial": "0x167c"
+    },
+    {
+      "threshold": "0x1680",
+      "value": "0x1684",
+      "feed": "0x1688",
+      "max_step": "0x168c",
+      "initial": "0x1690"
+    },
+    {
+      "threshold": "0x1694",
+      "value": "0x1698",
+      "feed": "0x169c",
+      "max_step": "0x16a0",
+      "initial": "0x16a4"
+    },
+    {
+      "threshold": "0x16a8",
+      "value": "0x16ac",
+      "feed": "0x16b0",
+      "max_step": "0x16b4",
+      "initial": "0x16b8"
+    },
+    {
+      "threshold": "0x16bc",
+      "value": "0x16c0",
+      "feed": "0x16c4",
+      "max_step": "0x16c8",
+      "initial": "0x16cc"
+    }
+  ],
+  "limits": "Static extraction; object semantics require saved process/prepare assembly. No native execution or complete Wobble parity established."
+}

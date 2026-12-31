@@ -15,7 +15,7 @@ production seed indices and full original notification timing remain open.
 See [Wobble fidelity notes](re/wobble-implementation.md) and
 [macro controls](re/wobble-macro-integration.md).
 
-The GitHub Actions workflow builds all six plugins on Linux and macOS. The macOS
+The GitHub Actions workflow builds all nine plugins on Linux and macOS. The macOS
 job builds universal **arm64 + x86_64** bundles, runs host tests, verifies both
 slices and bundle metadata, and uploads ZIPs preserving the `.clap` bundles.
 Download them from the `RetroStudy-macOS-universal` artifact on a successful
@@ -430,3 +430,70 @@ is exposed in standalone Wobble 0.3.0 through Waveform Mode, Wow/Flutter
 Shape and left/right Warp/Morph controls (IDs 2018–2024). Older states retain
 Legacy Sine mode. These controls are not yet integrated into the rack editor.
 See `docs/re/wobble-wave-v2.md` for evidence and remaining v2 work.
+
+
+Standalone Wobble 0.4.0 adds host-driven Wow/Flutter Tempo Sync, physical
+whole-note periods and Latency Before controls (IDs 2025–2029). State v4 loads
+v1–v3 sessions with sync off. See [synced audio behavior and limits](re/wobble-v2-synced-audio.md).
+
+
+Standalone Wobble 0.5.0 adds **Control Mode → V2 Macro** (ID 2010 value 2).
+Use Shapes for the six-stream Warp/Morph modulation. State v5 loads v1–v4
+sessions with their previous mode. [Behavior and supported controls](re/wobble-v2-clap.md).
+
+
+Standalone Wobble 0.5.1 corrects V2 Macro disable/re-enable fades and restart
+smoothing. It matches 917,504 native samples across free/synced transitions;
+Direct/Legacy Macro and state v5 remain compatible. See
+[validation scope](re/wobble-v2-lifecycle.md).
+
+
+`RetroStudyWobbleNative.clap` 0.1.0 is a separate opt-in Wobble build using
+recovered 64-frame engine batching, native input activity, complementary Focus
+and silence-tail propagation. It reports 64 samples latency and adds Focus
+Low/High at IDs 2030/2031. State v6 imports study states v1–v5. See
+[controls and validation limits](re/wobble-native-batches.md) and the
+[four-area recovery ledger](re/wobble-remaining-integration-v2.md).
+
+
+`RetroStudyColorRackNative.clap` 0.1.0 adds an opt-in five-slot movable rack
+and independently ordered Echo copies, native anti-click switching, Wobble
+with upstream latency correction, and a Magnetic Loss study slot. State v15
+imports older Distort states. Existing `RetroStudyDistort.clap` remains 0.27.0.
+The portable artifact is in `build-release`; the local Sounds.xpak-derived
+payload build is in `build-reference-space`. Both pass the assembled host
+suite. See [rack behavior, controls and limits](re/color-rack-native.md).
+
+
+Color Rack Native 0.1.1 exposes realtime/offline render mode, with normal full
+preparation on activation and continuous batch state across stop/start. The
+recovered native preparation reuse guard requires nondefault FreeRunningMode;
+it is not assumed for ordinary host reactivation. State format remains v15.
+See [native preparation/observer evidence](re/startup-v2.md#freerunningmode-preparation-guard-011-follow-up).
+
+
+Color Rack Native 0.2.0 adds fixed pre/post Noise (IDs 7108–7117) and revised
+v2 Magnetic modulation. RSV2 v16 imports v15 with Noise off. Local v2 Noise
+assets are optional and loaded on creation; extract with `tools/prepare_noise_v2.py`
+and set `RETRO_STUDY_NOISE_V2_DIR` before starting the host. See
+[asset setup and remaining Noise gaps](re/noise-v2.md).
+
+The DSP library also exposes optional complete captured Space FIR preparation,
+with zero additional latency at matching rate/stretch 1/full decay. The
+portable rack uses sparse Space captures when no asset bank is configured.
+See [API boundaries](re/space-full-ir.md).
+The graph wake, Loss, full FIR and Noise tests are included in CTest.
+
+
+To use full Space and the selectable Tone captures in Color Rack Native,
+run `tools/prepare_space_ir.py` with `--native-dir` using your local
+`Sounds.xpak`, then launch the host with `RETRO_STUDY_SPACE_V2_DIR` set to
+that directory. You can also install the bank under
+`$XDG_DATA_HOME/RetroStudy/SpaceV2` on Linux, using
+`~/.local/share/RetroStudy/SpaceV2` when `XDG_DATA_HOME` is unset, or under
+`~/Library/Application Support/RetroStudy/SpaceV2` on macOS. An explicit
+`RETRO_STUDY_SPACE_V2_DIR` takes precedence. The bank includes source metadata
+and hashes. The plugin
+loads it off the processing thread at activation and during live swaps. Select Tone Filter 1 IR
+and Tone Filter 2 IR to choose the two captures independently. The command and the
+scope of the original comparisons are in [Space and Tone capture preparation](re/space-full-ir.md).

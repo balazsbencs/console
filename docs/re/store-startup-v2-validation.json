@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 20,
+  "passed": true,
+  "seed_source": "Store+0x204 copies pre-increment global InstanceId counter at image+0x1a23108; Getter0x615240 returns it. Both Noise constructors on same Store receive same seek seed.",
+  "scope": "Original ctor segment0x612f43..0x612f84 and original getter, supplied create/write and OSAtomicIncrement32Barrier callback. Full Store ctor, actual per-plugin Store creation sequence, concurrency and host excluded."
+}

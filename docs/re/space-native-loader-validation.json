@@ -1,0 +1,368 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": [
+    {
+      "source_frames": 8,
+      "output_frames": 3,
+      "rate": 44100,
+      "stretch": 0.5,
+      "energy": [
+        0.0156250037252903,
+        0.0009765627328306437
+      ]
+    },
+    {
+      "source_frames": 8,
+      "output_frames": 7,
+      "rate": 44100,
+      "stretch": 1,
+      "energy": [
+        0.015625,
+        0.0009765625
+      ]
+    },
+    {
+      "source_frames": 8,
+      "output_frames": 14,
+      "rate": 44100,
+      "stretch": 2,
+      "energy": [
+        0.015624999068677425,
+        0.0009765624417923391
+      ]
+    },
+    {
+      "source_frames": 8,
+      "output_frames": 4,
+      "rate": 48000,
+      "stretch": 0.5,
+      "energy": [
+        0.015625,
+        0.0009765625
+      ]
+    },
+    {
+      "source_frames": 8,
+      "output_frames": 8,
+      "rate": 48000,
+      "stretch": 1,
+      "energy": [
+        0.015625,
+        0.0009765625
+      ]
+    },
+    {
+      "source_frames": 8,
+      "output_frames": 16,
+      "rate": 48000,
+      "stretch": 2,
+      "energy": [
+        0.015624999068677425,
+        0.0009765624417923391
+      ]
+    },
+    {
+      "source_frames": 8,
+      "output_frames": 8,
+      "rate": 96000,
+      "stretch": 0.5,
+      "energy": [
+        0.015625,
+        0.0009765625
+      ]
+    },
+    {
+      "source_frames": 8,
+      "output_frames": 16,
+      "rate": 96000,
+      "stretch": 1,
+      "energy": [
+        0.015624999068677425,
+        0.0009765624417923391
+      ]
+    },
+    {
+      "source_frames": 8,
+      "output_frames": 32,
+      "rate": 96000,
+      "stretch": 2,
+      "energy": [
+        0.015625,
+        0.0009765625
+      ]
+    },
+    {
+      "source_frames": 64,
+      "output_frames": 29,
+      "rate": 44100,
+      "stretch": 0.5,
+      "energy": [
+        0.015624999068677425,
+        0.0009765624417923391
+      ]
+    },
+    {
+      "source_frames": 64,
+      "output_frames": 58,
+      "rate": 44100,
+      "stretch": 1,
+      "energy": [
+        0.0156250037252903,
+        0.0009765627328306437
+      ]
+    },
+    {
+      "source_frames": 64,
+      "output_frames": 117,
+      "rate": 44100,
+      "stretch": 2,
+      "energy": [
+        0.015624992549419403,
+        0.0009765620343387127
+      ]
+    },
+    {
+      "source_frames": 64,
+      "output_frames": 32,
+      "rate": 48000,
+      "stretch": 0.5,
+      "energy": [
+        0.015624999068677425,
+        0.0009765624417923391
+      ]
+    },
+    {
+      "source_frames": 64,
+      "output_frames": 64,
+      "rate": 48000,
+      "stretch": 1,
+      "energy": [
+        0.01562500186264515,
+        0.0009765626164153218
+      ]
+    },
+    {
+      "source_frames": 64,
+      "output_frames": 128,
+      "rate": 48000,
+      "stretch": 2,
+      "energy": [
+        0.0156250037252903,
+        0.0009765627328306437
+      ]
+    },
+    {
+      "source_frames": 64,
+      "output_frames": 64,
+      "rate": 96000,
+      "stretch": 0.5,
+      "energy": [
+        0.01562500186264515,
+        0.0009765626164153218
+      ]
+    },
+    {
+      "source_frames": 64,
+      "output_frames": 128,
+      "rate": 96000,
+      "stretch": 1,
+      "energy": [
+        0.0156250037252903,
+        0.0009765627328306437
+      ]
+    },
+    {
+      "source_frames": 64,
+      "output_frames": 256,
+      "rate": 96000,
+      "stretch": 2,
+      "energy": [
+        0.01562500186264515,
+        0.0009765626164153218
+      ]
+    },
+    {
+      "source_frames": 1024,
+      "output_frames": 470,
+      "rate": 44100,
+      "stretch": 0.5,
+      "energy": [
+        0.01562498789280653,
+        0.0009765617433004081
+      ]
+    },
+    {
+      "source_frames": 1024,
+      "output_frames": 940,
+      "rate": 44100,
+      "stretch": 1,
+      "energy": [
+        0.01562502421438694,
+        0.0009765640133991838
+      ]
+    },
+    {
+      "source_frames": 1024,
+      "output_frames": 1881,
+      "rate": 44100,
+      "stretch": 2,
+      "energy": [
+        0.015625013038516045,
+        0.0009765633149072528
+      ]
+    },
+    {
+      "source_frames": 1024,
+      "output_frames": 512,
+      "rate": 48000,
+      "stretch": 0.5,
+      "energy": [
+        0.015624996274709702,
+        0.0009765622671693563
+      ]
+    },
+    {
+      "source_frames": 1024,
+      "output_frames": 1024,
+      "rate": 48000,
+      "stretch": 1,
+      "energy": [
+        0.015624994412064552,
+        0.0009765621507540345
+      ]
+    },
+    {
+      "source_frames": 1024,
+      "output_frames": 2048,
+      "rate": 48000,
+      "stretch": 2,
+      "energy": [
+        0.01562502793967724,
+        0.0009765642462298274
+      ]
+    },
+    {
+      "source_frames": 1024,
+      "output_frames": 1024,
+      "rate": 96000,
+      "stretch": 0.5,
+      "energy": [
+        0.015624994412064552,
+        0.0009765621507540345
+      ]
+    },
+    {
+      "source_frames": 1024,
+      "output_frames": 2048,
+      "rate": 96000,
+      "stretch": 1,
+      "energy": [
+        0.01562502793967724,
+        0.0009765642462298274
+      ]
+    },
+    {
+      "source_frames": 1024,
+      "output_frames": 4096,
+      "rate": 96000,
+      "stretch": 2,
+      "energy": [
+        0.015625,
+        0.0009765625
+      ]
+    },
+    {
+      "source_frames": 10003,
+      "output_frames": 4595,
+      "rate": 44100,
+      "stretch": 0.5,
+      "energy": [
+        0.015625007450580597,
+        0.0009765629656612873
+      ]
+    },
+    {
+      "source_frames": 10003,
+      "output_frames": 9190,
+      "rate": 44100,
+      "stretch": 1,
+      "energy": [
+        0.015625013038516045,
+        0.0009765633149072528
+      ]
+    },
+    {
+      "source_frames": 10003,
+      "output_frames": 18380,
+      "rate": 44100,
+      "stretch": 2,
+      "energy": [
+        0.015625009313225746,
+        0.0009765630820766091
+      ]
+    },
+    {
+      "source_frames": 10003,
+      "output_frames": 5001,
+      "rate": 48000,
+      "stretch": 0.5,
+      "energy": [
+        0.015625005587935448,
+        0.0009765628492459655
+      ]
+    },
+    {
+      "source_frames": 10003,
+      "output_frames": 10003,
+      "rate": 48000,
+      "stretch": 1,
+      "energy": [
+        0.01562502421438694,
+        0.0009765640133991838
+      ]
+    },
+    {
+      "source_frames": 10003,
+      "output_frames": 20006,
+      "rate": 48000,
+      "stretch": 2,
+      "energy": [
+        0.015624940395355225,
+        0.0009765587747097015
+      ]
+    },
+    {
+      "source_frames": 10003,
+      "output_frames": 10003,
+      "rate": 96000,
+      "stretch": 0.5,
+      "energy": [
+        0.01562502421438694,
+        0.0009765640133991838
+      ]
+    },
+    {
+      "source_frames": 10003,
+      "output_frames": 20006,
+      "rate": 96000,
+      "stretch": 1,
+      "energy": [
+        0.015624940395355225,
+        0.0009765587747097015
+      ]
+    },
+    {
+      "source_frames": 10003,
+      "output_frames": 40012,
+      "rate": 96000,
+      "stretch": 2,
+      "energy": [
+        0.015625,
+        0.0009765625
+      ]
+    }
+  ],
+  "passed": true,
+  "source_impulse_delay_at_unit_ratio": 2,
+  "scope": "Original decoded-WAV loader preparation0x4f70eb..0x4f7ec9 with supplied stereo decoded buffers, config, worker and allocator; excludes decoding, FFT creation, swaps and original host. Not C DSP parity."
+}

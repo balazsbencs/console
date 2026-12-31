@@ -1,0 +1,9 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 12,
+  "samples": 24576,
+  "bitwise_equal": true,
+  "outer_blocks": 1440,
+  "coefficient_plans": 140,
+  "scope": "Original0x533d20 full node supplied control getter/smoother, native pre/post coefficient preparation, oversampling disabled: release, stereo link, DC, wet/dry, layers and persistent histories compared bitwise. Also original0x534ab0 complete pre-filter/waveshaper/post-filter core; supplied stable coefficients and physical control values,4layers2channels, all states and output compared. 140 independent complementary-shelf plans compared bitwise; dynamic tilt automation, native model smoothing, oversampling and original host excluded."
+}

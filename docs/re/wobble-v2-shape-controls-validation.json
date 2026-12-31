@@ -1,0 +1,17 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "sample_rates": [
+    32000,
+    44100,
+    48000,
+    88200,
+    96000,
+    176400,
+    192000
+  ],
+  "ticks": 14336,
+  "control_values": 114688,
+  "level_history_values": 43008,
+  "bitwise_state_and_output_equal": true,
+  "limits": "Original shape/depth/noise-scale control instruction region with synthetic settled getters and ABI. Excludes model notifications, Flux generators, scheduler cadence, upstream depth curves, rate mapping, delay and host lifecycle."
+}

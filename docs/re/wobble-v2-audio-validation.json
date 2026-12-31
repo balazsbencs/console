@@ -1,0 +1,8 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 84,
+  "compared_audio_samples": 1748992,
+  "bitwise_equal": true,
+  "max_absolute_error": 0,
+  "limits": "Complete native v2 kernel with synthetic settled getters, metadata and BarSync state; stereo, both layers synced, shape changes and independent left/right Warp/Morph changes with StereoFlux input selection enabled, five initial Mix values and three simultaneous waveform/Mix/Wow-depth/Flutter-depth transitions per case; changing supplied LFO-noise/noise-scale values and explicitly aligned initial fade, previous Mix and gain; long renders cross the complete depth fade at every rate. All rendered frames compared, including first 64; original startup initialization, Flux generators, constructor, full model lifecycle and original host do not run."
+}

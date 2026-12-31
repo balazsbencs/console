@@ -1,0 +1,8 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "permutations": 120,
+  "transition_cases": 21,
+  "compared_gain_samples": 393600,
+  "bitwise_equal": true,
+  "limits": "Original routing apply, anti-click prepare, order/batch callbacks and audio envelope with synthetic Store and identity port pulls. Verifies predecessor/successor maps, delayed rewire, reversals and all gains; full cPortData graph and module audio excluded. Invalid CLAP orders are rejected before this native-style layer; native internal invalid values canonicalize to default."
+}

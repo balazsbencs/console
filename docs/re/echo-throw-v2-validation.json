@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "control_ticks": 168000,
+  "caller_policy_ticks": 16800,
+  "bitwise_equal": true,
+  "scope": "Original0x501df0 control helper with supplied controls and audio-ramp histories; caller gate/control policy tested against native helper; audio ramp branches transcribed, full mixing and original host excluded."
+}

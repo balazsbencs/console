@@ -1,0 +1,6 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "control_ticks": 80000,
+  "bitwise_equal": true,
+  "scope": "Native0x502b10 supplied-context smoother only; caller control mapping and complete Echo audio excluded."
+}

@@ -1,0 +1,93 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": [
+    {
+      "rate": 32000,
+      "fft_size": 1024,
+      "samples": 8192,
+      "max_abs_error": 1.1920928955078125e-07
+    },
+    {
+      "rate": 32000,
+      "fft_size": 2048,
+      "samples": 8192,
+      "max_abs_error": 8.940696716308594e-08
+    },
+    {
+      "rate": 44100,
+      "fft_size": 1024,
+      "samples": 8192,
+      "max_abs_error": 1.1920928955078125e-07
+    },
+    {
+      "rate": 44100,
+      "fft_size": 2048,
+      "samples": 8192,
+      "max_abs_error": 1.1920928955078125e-07
+    },
+    {
+      "rate": 48000,
+      "fft_size": 1024,
+      "samples": 8192,
+      "max_abs_error": 1.1920928955078125e-07
+    },
+    {
+      "rate": 48000,
+      "fft_size": 2048,
+      "samples": 8192,
+      "max_abs_error": 1.043081283569336e-07
+    },
+    {
+      "rate": 88200,
+      "fft_size": 1024,
+      "samples": 8192,
+      "max_abs_error": 1.1920928955078125e-07
+    },
+    {
+      "rate": 88200,
+      "fft_size": 2048,
+      "samples": 8192,
+      "max_abs_error": 8.940696716308594e-08
+    },
+    {
+      "rate": 96000,
+      "fft_size": 1024,
+      "samples": 8192,
+      "max_abs_error": 1.1920928955078125e-07
+    },
+    {
+      "rate": 96000,
+      "fft_size": 2048,
+      "samples": 8192,
+      "max_abs_error": 8.940696716308594e-08
+    },
+    {
+      "rate": 176400,
+      "fft_size": 1024,
+      "samples": 8192,
+      "max_abs_error": 1.1920928955078125e-07
+    },
+    {
+      "rate": 176400,
+      "fft_size": 2048,
+      "samples": 8192,
+      "max_abs_error": 1.1920928955078125e-07
+    },
+    {
+      "rate": 192000,
+      "fft_size": 1024,
+      "samples": 8192,
+      "max_abs_error": 1.1920928955078125e-07
+    },
+    {
+      "rate": 192000,
+      "fft_size": 2048,
+      "samples": 8192,
+      "max_abs_error": 8.940696716308594e-08
+    }
+  ],
+  "max_abs_error": 1.1920928955078125e-07,
+  "absolute_tolerance": 2e-06,
+  "passed": true,
+  "scope": "Original neutral channel analysis/synthesis with supplied targets, native window/FFT/reset and explicit cursor priming; independent C float FFT. No aligned gain/time fit. Full Codec spectral features, startup constructors, automatic FFT-size rule, stereo container, graph and original host excluded."
+}

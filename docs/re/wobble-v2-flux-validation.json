@@ -1,0 +1,30 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "sample_rates": [
+    32000,
+    44100,
+    48000,
+    88200,
+    96000,
+    176400,
+    192000
+  ],
+  "seeds": [
+    3,
+    4,
+    5,
+    6,
+    19,
+    20
+  ],
+  "seed_offsets": [
+    0,
+    100
+  ],
+  "ticks": 7168,
+  "generator_values": 43008,
+  "soft_resets": 42,
+  "bitwise_state_and_output_equal": true,
+  "resource_gain_and_target_cases": 7168,
+  "limits": "Original six-node Drive loop with declared constants/seeds. Gated gains and targets checked against independent resource equations using native outputs. ModelStore notifications and audio/CLAP composition remain excluded."
+}

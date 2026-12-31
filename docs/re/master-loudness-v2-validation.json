@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 28,
+  "channel_samples": 1261568,
+  "bitwise_equal": true,
+  "scope": "Original prepare0x3b20c0 and accumulate0x3b23d0 with supplied numeric state; includes native silent drain0x3b2620 and energy/peak dB readouts0x3b28d0/0x3b2920; excludes model publish cadence, GUI presence-gating, complete Match behavior and original host."
+}

@@ -1,0 +1,9 @@
+{
+  "source": "analysis/rc20-v2.0.1.z8GKU5/LuaSystem/cLoudnessBalance.lua",
+  "source_sha256": "dae297e7cf268ead7f21e28f237927a21d96a188438640e2b42757c5403f121a",
+  "lua_version": "Lua 5.1",
+  "cases": 4096,
+  "max_absolute_error": 3.552713678800501e-15,
+  "tolerance": 1e-12,
+  "scope": "Executes shipped cLoudnessBalance:match against C apply formula, clamps output physical range -18..18, verifies one-shot lock/reset. GUI event helper is source reconstruction; native peak/presence DSP, GUI idle scheduling and envelope smoothing remain integration obligations."
+}

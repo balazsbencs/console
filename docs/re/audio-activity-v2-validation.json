@@ -1,0 +1,10 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 5760,
+  "bitwise_equal": true,
+  "process": "0x4b6670",
+  "threshold": 9.999999717180685e-10,
+  "stride_frames": 4,
+  "frames": 64,
+  "limits": "Original input activity scan and per-channel bitmap, synthetic context and pre-marked links. Downstream dispatch, engine buffering, filter activity propagation and host lifecycle excluded."
+}

@@ -1,0 +1,9 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 48,
+  "ticks": 24576,
+  "gain_blocks": 31104,
+  "prepared_plans": 105,
+  "bitwise_equal": true,
+  "scope": "Original0x4edd90 downward feed-forward gain64: ratios1/1.2/2/4, shapes.25/.5/1,3thresholds3knees, linear/log and pre/post blends, all active histories and readout bitwise. Native0x4f0240 preparation105plans bitwise. Original0x4f18e0 and0x4f1b10 complete single-sample envelope transitions with supplied prepared plans, both attack directions, mixed release paths, adaptive coefficients and bounded overshoot. Upward gate, RMS detector, feedback recursion, full stereo audio wrapper and original host excluded."
+}

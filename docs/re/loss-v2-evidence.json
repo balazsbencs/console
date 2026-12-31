@@ -1,0 +1,60 @@
+{
+  "reference_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "resources": {
+    "Resources/RC20v2_FxModules.lua": "d3ad37dca71ae25aa71d9e86fa490dfb7d1427ec26d27055ad14403714dd62de",
+    "LuaSystem/MacroSetupFunctions.lua": "40f5378abb2fb54f20a346eadacc0b26eb6583cc29471e6354f359330726fcdc",
+    "LuaSystem/ModelSync.lua": "d7939d83872c53223d9ae09c73b23f97e256825b1b4e96be5f584119f27f1e0e",
+    "Resources/RC20v2_AudioConfig.lua": "4f0f051fb17eed7fa06604fb48ad38c80cfdaec2806f586690310641751837b0"
+  },
+  "addresses": {
+    "noisegen_reset": "0x513100",
+    "noisegen_set_params": "0x513130",
+    "noisegen_get_value": "0x513370",
+    "noisegen_drive": "0x3b39b0",
+    "relations_object_changed": "0x3cba90",
+    "relations_add_clamp_case": "0x3cbb51",
+    "flutter_rtti_name": "0x1514c68",
+    "flutter_typeinfo": "0x1804548",
+    "flutter_vtable": "0x18044a8",
+    "flutter_constructor": "0x5148d0",
+    "flutter_prepare": "0x515ce0",
+    "flutter_reset_smoothing": "0x516170",
+    "flutter_process": "0x516200",
+    "codec_rtti_name": "0x1514e88",
+    "codec_typeinfo": "0x1804840",
+    "codec_vtable": "0x1804770",
+    "codec_constructor": "0x51d080",
+    "codec_prepare": "0x51e590",
+    "codec_observer": "0x51fb20",
+    "codec_process": "0x51fd30",
+    "codec_channel_process": "0x520770",
+    "codec_spectral_envelope": "0x523b30",
+    "codec_freeze_helper": "0x524000",
+    "codec_fft_forward": "0x137a30",
+    "codec_fft_inverse": "0x391e50",
+    "codec_reset": "0x51f5d0",
+    "flutter_phase_reset": "0x5161d0"
+  },
+  "rea": {
+    "v2-flutter-process": {
+      "evidence_id": "ev_2779dde64830891b8556eefffd415839ac02f08b44c589416ea48ccf531c382d",
+      "saved_response": "analysis/toolchain/v2-flutter-process-rea.json",
+      "extracted_image_sha256": "b9b1cc08ebf2a6f678df36cd2c582ab741ee38fd3650a902ff6f15f2031b7d42"
+    },
+    "v2-codec-process": {
+      "evidence_id": "ev_f6f376a4fd18400b3a68934c77d9e69f4872e986d83422a9d6815cefe970331f",
+      "saved_response": "analysis/toolchain/v2-codec-process-rea.json",
+      "extracted_image_sha256": "b9b1cc08ebf2a6f678df36cd2c582ab741ee38fd3650a902ff6f15f2031b7d42"
+    },
+    "v2-codec-fft": {
+      "evidence_id": "ev_ac52f306aa9f62763586ff1ed26901a14967527479e8343a939cc4c7d61341ea",
+      "saved_response": "analysis/toolchain/v2-codec-fft-rea.json",
+      "extracted_image_sha256": "b9b1cc08ebf2a6f678df36cd2c582ab741ee38fd3650a902ff6f15f2031b7d42"
+    },
+    "v2-codec-channel": {
+      "evidence_id": "ev_8a95d755b6dfcff4444749c02252226dc3d750c920eaba7b8ff0cf5af3e0a110",
+      "saved_response": "analysis/toolchain/v2-codec-channel-rea.json",
+      "extracted_image_sha256": "c5015e608be11975f7a310c0d8a04de8e6bbbdf1ddb012fa195c41657d6e0006"
+    }
+  }
+}

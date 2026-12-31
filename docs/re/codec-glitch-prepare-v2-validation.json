@@ -1,0 +1,6 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 42,
+  "passed": true,
+  "scope": "Original cGlitch audio prepare vs C frame/fade/envelope/seed formulas; supplied normalized clamps .49, range max1000ms and seed model33/34; bitwise."
+}

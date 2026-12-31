@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 2160,
+  "latency_cases": 700,
+  "bitwise_equal": true,
+  "limits": "Original complete waveform-offset function with original waveform callbacks and Linux expf; plus isolated native latency correction; excludes cache invalidation, oscillator integration and audio."
+}

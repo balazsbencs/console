@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 252,
+  "compared_channel_samples": 1032192,
+  "bitwise_equal": true,
+  "limits": "Original cFlutter audio with supplied physical metadata caches, activity and aligned deterministic initial histories. Constructor/graph/Focus and whole original host excluded."
+}

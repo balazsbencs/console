@@ -1,0 +1,8 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 12,
+  "samples": 786432,
+  "max_abs_error": 0,
+  "passed": true,
+  "scope": "Original cGlitch repeat audio vs C, supplied physical getters, frame/crossfade size and envelope coefficients; transient sensitivity0/.5, native64 contexts, irregular C partitions and midstream reset; model-advance callback stubbed with fixed params."
+}

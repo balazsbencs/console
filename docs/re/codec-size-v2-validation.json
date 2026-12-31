@@ -1,0 +1,14 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 344,
+  "selected_sizes": {
+    "1024": 189,
+    "2048": 34,
+    "4096": 35,
+    "8192": 34,
+    "16384": 33,
+    "32768": 19
+  },
+  "exact": true,
+  "scope": "Original size-selection instructions 0x51e6b0\u20130x51e6e1 with system log2f/lroundf; includes neighboring float values around rate transitions. Allocation, preparation and full host excluded."
+}

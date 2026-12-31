@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "grain_reader_cases": 20000,
+  "logically_cleared_ring_cases": 10000,
+  "bitwise_equal": true,
+  "scope": "Original0x503130 full grain reader and phase termination with supplied grain/ring state. Scheduler RNG, graph, Echo dynamics, tap changing and original host excluded."
+}

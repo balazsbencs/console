@@ -1,0 +1,8 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "blocks": 3360,
+  "cases": 21,
+  "materialized_silent_blocks": 1804,
+  "bitwise_equal": true,
+  "scope": "Original0x530440 meter-node numeric block, original core helpers, supplied integration-model getter and publication callbacks. Every block emits one float publication and commit; graph activity markers, zero materialization, drain/floor and live integration changes covered. Does not establish GUI Match, presence node, model observer ordering or host behavior."
+}

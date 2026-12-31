@@ -1,0 +1,16 @@
+{
+  "linux_clang": "19.1.7",
+  "linux_clang_release_tests": 32,
+  "linux_clang_full_resource_renders": 500,
+  "linux_extracted_package_host_renders": 413,
+  "macos_cross_compile_architectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "macos_host_executed": false,
+  "artifacts": {
+    "RetroStudy-Linux-x86_64.tar.gz": "750464adda9cf4664079c709b41876a7d482a1afc1e83da35dddb739034db88c",
+    "RetroStudyColorRackNative-macOS-universal.zip": "c2d63e661e60bf3d4d3434ef65fd361ab55075e5ed22f5d897fa0641b539e067",
+    "RetroStudyWobbleNative-macOS-universal.zip": "b5c5f207f838e68418a2718058008c6a7641db167bc1bd10de67cf4733d71a0b"
+  }
+}

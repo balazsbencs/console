@@ -1,0 +1,23 @@
+{
+  "sdk": "v3.8.1_build_84",
+  "architecture": "Linux x86_64",
+  "plugin": "Steinberg SDK Sync Delay example",
+  "scenarios": [
+    {
+      "bpm": 60,
+      "echo_sample": 6000,
+      "reported_latency_samples": 0
+    },
+    {
+      "bpm": 120,
+      "echo_sample": 3000,
+      "reported_latency_samples": 0
+    },
+    {
+      "bpm": 240,
+      "echo_sample": 1500,
+      "reported_latency_samples": 0
+    }
+  ],
+  "original_rc20_executed": false
+}

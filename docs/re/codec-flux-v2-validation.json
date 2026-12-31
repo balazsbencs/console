@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "ticks": 7168,
+  "generator_values": 14336,
+  "bitwise_state_and_output_equal": true,
+  "scope": "Original native NoiseGen Drive with two settled Codec nodes seeds15/16 and115/116 vs C. Resource gain/gate equations supplied independently; original observer order, target scaling and rack/host excluded."
+}

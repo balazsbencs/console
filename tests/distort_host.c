@@ -182,7 +182,7 @@ static void check_convolution(void) {
     assert(positive[0] != 0 && positive[0] != 1);
     for (unsigned i = 1; i < FRAMES; ++i)
         assert(positive[i] == -negative[i]);
-    free(conv.storage);
+    rs_tone_convolution_clear(&conv);
 }
 
 static void check_native_grain_fixture(void) {

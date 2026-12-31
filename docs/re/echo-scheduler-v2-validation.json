@@ -1,0 +1,6 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "scheduler_ticks": 45000,
+  "bitwise_equal": true,
+  "scope": "Original scheduler0x5020c0 and grain reader with supplied rings/control context. Complete Echo delay/Throw/dynamics/host excluded."
+}

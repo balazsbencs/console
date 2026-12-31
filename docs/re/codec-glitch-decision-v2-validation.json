@@ -1,0 +1,6 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "decisions": 30000,
+  "passed": true,
+  "scope": "Original cGlitch decision0x52a240 vs C, supplied physical getters .5/.7; exact state/RNG/repeat length. Packet audio/transient extraction excluded."
+}

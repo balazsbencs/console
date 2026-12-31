@@ -134,17 +134,32 @@ state during bypass remains open.
 - Shipped resources `RC20v2_BlockSystemConfig.lua` define signal routing,
   `RC20v2_Config.lua` defines control mappings, `RC20v2_LatencyConfig.lua`
   defines latency accounting, and `RC20v2_GUIBoot.lua` defines loudness match.
-- Varispeed runs before Distort. The recovered preparation at `0x5af130`
-  sizes a stereo history for eight seconds. Processing at `0x5af6d0`
-  chooses whole-octave targets under Magnitude, slews the tape speed, and
-  reads the delay with linear interpolation below one sample and four-point
-  cubic interpolation farther back. Its beat-grid and return-to-Off fades
-  blend the delayed head into the live signal. REA evidence is
+- Varispeed runs immediately upstream of the movable PatchBay. The shipped
+  control list maps Speed, Resync Rate and Mix to CLAP IDs 7026–7028.
+  Magnitude feeds the internal Amount control, and CurrentRate is feedback.
+  The block configuration provides internal lab controls for slowdown, speedup
+  and crossfade with defaults of 0.4 s, 0.4 s and 2 ms. The CLAP uses those
+  defaults.
+- Preparation at `0x5af130` sizes an eight-second stereo history. The kernel at
+  `0x5af6d0` snaps the target to whole octaves under Magnitude, slews the tape
+  speed, and interpolates the delay linearly below one sample and cubically
+  farther back. Its clock at `0x4bff50` feeds the resync grid. REA evidence is
   `ev_d980a6384a0a955f4ead7987760186c79db5fd231792f60f3eff26d8bc34d7f2`.
-  The isolated native comparison passed bit-exact for all three active
-  speeds across seven rates, including speed and mix changes (1,236,480
-  samples) and a straight 120 BPM sixteenth-note grid (1,935,360 samples).
-  Full-original host seek and tempo-ramp behavior still needs comparison.
+- The stereo C path matches 8,564,480 output samples bitwise across 78 native
+  fixture cases. These cover the three active speeds, Magnitude thresholds,
+  Mix and Off transitions, all six resync intervals, fractional timing at
+  seven rates, discrete clock reanchors and return from the eight-second delay
+  limit. The fade keeps its fractional grid distance, and the standalone
+  Distort CLAP preserves continuous timestamps across callback partitions.
+  The fixture supplies model values and initial state. Original-host tempo
+  ramps, startup and whole-graph clock delivery remain open.
+  [Native comparison report](varispeed-v2-validation.json)
+
+  ```sh
+  python3 tools/compare_native_varispeed_v2.py /path/to/rc20-v2-x86_64.macho \
+    build-release/libretro_dsp.so --output docs/re/varispeed-v2-validation.json
+  ```
+
 - Compress follows the shipped three-stage routing and parameter curves.
   The native compressor and maximizer process entries are `0x4ecce0` and
   `0x533d20`. The C envelope and limiter remain a study implementation

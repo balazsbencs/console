@@ -1,0 +1,278 @@
+{
+  "source_sha256": {
+    "src/dsp/full_convolution.c": "ce84dc9413328b2928e346a3cbaedfa75027e47614a32d7531f650de03b7c73c",
+    "src/dsp/full_convolution.h": "adc56f04d7e389cc0b457afc917a6bbc509304b84b2afadcaf279f23931bba6b",
+    "tools/prepare_space_ir.py": "541ae33bc80870e7fd8850158c058fdd1441435831332ea23db7a0017d940980",
+    "tools/prepare_tone_ir.py": "a26dbdb8d9e4035019ff8f607d7b022a372f47115e06c46cdb981dc13ca0f23f",
+    "tools/validate_full_space_ir.py": "1291d2c29714503b447848891017d3c114393ac2d551339eed9d417632bc741d"
+  },
+  "library_sha256": "0736d9c04af2a25fe34547a6eac1fee54084c653489290e87121f7d2accf10c9",
+  "boundary": "complete normalized capture FIR vs direct convolution",
+  "native_kernel_comparison": false,
+  "archive_sha256": "434d92bb3dc21f7101597bb4a721ca8c594a2894a279b1b9884b79f503776064",
+  "normalization": "0.125 * 10^(makeup_db/20) / sqrt(sum(raw_signed24_pcm^2)/2)",
+  "limits": [
+    "Same-rate complete captured FIR only; no native FFT arithmetic comparison",
+    "Study normalization shared with existing Tone capture tool; no new native loader fixture",
+    "No native sample-rate/stretch resampler or shortened decay envelope equivalence",
+    "No full-rack automatic full-IR selection or original host validation"
+  ],
+  "captures": [
+    {
+      "type": 1,
+      "frames": 116202,
+      "rate": 48000,
+      "capture_sha256": "a8fdc0a9614317410cb4663fd430dd48d27dcbc24aff3de44c6ec09d8d873208",
+      "impulse_max_abs_error": 3.725290298461914e-09,
+      "random_selected_max_abs_error": 5.7303068921876754e-09
+    },
+    {
+      "type": 2,
+      "frames": 115176,
+      "rate": 48000,
+      "capture_sha256": "616e90c9a756d6fc2d3f7e2353357fa0a2ea52f03e68c8be675d3fed8b7a2e82",
+      "impulse_max_abs_error": 3.725290298461914e-09,
+      "random_selected_max_abs_error": 5.9708365057753454e-09
+    },
+    {
+      "type": 3,
+      "frames": 157018,
+      "rate": 48000,
+      "capture_sha256": "b3329fb5867a88efdbc5f4b290e7758028a49a8597654ef49932f2bb00bb4266",
+      "impulse_max_abs_error": 2.7939677238464355e-09,
+      "random_selected_max_abs_error": 5.103982299303755e-09
+    },
+    {
+      "type": 4,
+      "frames": 27982,
+      "rate": 44100,
+      "capture_sha256": "aa34caa816264ee80bfcffe4bc1e5edf50ff5b330857bdb966599491d52d07db",
+      "impulse_max_abs_error": 2.2351741790771484e-08,
+      "random_selected_max_abs_error": 5.134135092066394e-08
+    },
+    {
+      "type": 5,
+      "frames": 44755,
+      "rate": 48000,
+      "capture_sha256": "0ec2abdfc64c2b6d3168d0afa134ce7c0372f2c07c39318fdbd5ce06bdd7a732",
+      "impulse_max_abs_error": 1.4901161193847656e-08,
+      "random_selected_max_abs_error": 2.5318346627556387e-08
+    },
+    {
+      "type": 6,
+      "frames": 37976,
+      "rate": 48000,
+      "capture_sha256": "55d83127ef46110d1f6a399f226a9029af7281492512b1887acfae08cbd26e99",
+      "impulse_max_abs_error": 2.9802322387695312e-08,
+      "random_selected_max_abs_error": 3.2102142610845874e-08
+    },
+    {
+      "type": 7,
+      "frames": 40774,
+      "rate": 48000,
+      "capture_sha256": "fa47e831d2d3d6d6636cd463df342537f2387ef7cdba440320576d1b3033f144",
+      "impulse_max_abs_error": 7.450580596923828e-09,
+      "random_selected_max_abs_error": 8.486095603998933e-09
+    },
+    {
+      "type": 8,
+      "frames": 51146,
+      "rate": 48000,
+      "capture_sha256": "36738aa055dc01ede72fe28a54658b2fd56d3133f41d912cd2a0d6c8d4b3badf",
+      "impulse_max_abs_error": 2.9802322387695312e-08,
+      "random_selected_max_abs_error": 1.0093824942547514e-08
+    },
+    {
+      "type": 9,
+      "frames": 65837,
+      "rate": 48000,
+      "capture_sha256": "bf74985094febb0a4675f404eb16d925a09add4daac43431186a9611ca87d8ec",
+      "impulse_max_abs_error": 3.725290298461914e-09,
+      "random_selected_max_abs_error": 8.333947587590984e-09
+    },
+    {
+      "type": 10,
+      "frames": 59126,
+      "rate": 48000,
+      "capture_sha256": "f4270a1f624228da730b5d5267c8dd66af64d3e08e97432d2df7c2bea9681eee",
+      "impulse_max_abs_error": 8.614733815193176e-09,
+      "random_selected_max_abs_error": 1.4089344468892762e-08
+    },
+    {
+      "type": 11,
+      "frames": 80182,
+      "rate": 48000,
+      "capture_sha256": "943008a8d420ace2526be6f24a31487601fee94367df95bbdaa503858c80e3db",
+      "impulse_max_abs_error": 7.450580596923828e-09,
+      "random_selected_max_abs_error": 1.1859506293676603e-08
+    },
+    {
+      "type": 12,
+      "frames": 58946,
+      "rate": 48000,
+      "capture_sha256": "1ec6a45a4ebf061a36ca4626fe03a21089834243ac51da5a1d70ca859ea6d865",
+      "impulse_max_abs_error": 1.4901161193847656e-08,
+      "random_selected_max_abs_error": 1.9195800241011973e-08
+    },
+    {
+      "type": 13,
+      "frames": 73798,
+      "rate": 48000,
+      "capture_sha256": "2eacec2177f2f04e3f010ad576c911d9ca2a3b95f57e33709301a20970bfdfd3",
+      "impulse_max_abs_error": 7.450580596923828e-09,
+      "random_selected_max_abs_error": 2.0092686695005746e-08
+    },
+    {
+      "type": 14,
+      "frames": 36865,
+      "rate": 48000,
+      "capture_sha256": "f83d55ef5b1a4e3edd488a8270e65689266b293f7391d0aca23a685f9faaae27",
+      "impulse_max_abs_error": 3.725290298461914e-09,
+      "random_selected_max_abs_error": 4.856297067257209e-08
+    },
+    {
+      "type": 15,
+      "frames": 33714,
+      "rate": 48000,
+      "capture_sha256": "e202d9e29dc013d27cf0b591d4236e46560c22224222baef97b086010b80ef86",
+      "impulse_max_abs_error": 4.6566128730773926e-09,
+      "random_selected_max_abs_error": 4.445493925753219e-08
+    },
+    {
+      "type": 16,
+      "frames": 31446,
+      "rate": 48000,
+      "capture_sha256": "da22316335566745b34c35c2b5f85f62fde84da467157740ced0e3ad7f77eb26",
+      "impulse_max_abs_error": 4.6566128730773926e-09,
+      "random_selected_max_abs_error": 7.97376812494699e-09
+    },
+    {
+      "type": 17,
+      "frames": 40055,
+      "rate": 48000,
+      "capture_sha256": "3faa2141135c84ed19a7e818a4ba762bff197fe49a3be302c215b3008703e8a0",
+      "impulse_max_abs_error": 5.587935447692871e-09,
+      "random_selected_max_abs_error": 1.602222400066966e-08
+    },
+    {
+      "type": 18,
+      "frames": 123909,
+      "rate": 48000,
+      "capture_sha256": "6d9d2a9757a35b4cfae9a8fb8a7d4b74d5cf72f78ffd4946c0eab07f58f291b7",
+      "impulse_max_abs_error": 5.587935447692871e-09,
+      "random_selected_max_abs_error": 4.659889875227932e-09
+    },
+    {
+      "type": 19,
+      "frames": 175657,
+      "rate": 48000,
+      "capture_sha256": "9466be55845ef5b57ce1935d5c5636fd674394e75aff387bcccfce916576f148",
+      "impulse_max_abs_error": 9.313225746154785e-09,
+      "random_selected_max_abs_error": 5.473622718271676e-09
+    },
+    {
+      "type": 20,
+      "frames": 99463,
+      "rate": 48000,
+      "capture_sha256": "629d4d949b358062c420b220a60ef279d222e86ead13f0ad71dc47f4975a8a28",
+      "impulse_max_abs_error": 3.725290298461914e-09,
+      "random_selected_max_abs_error": 4.502642208734087e-09
+    },
+    {
+      "type": 21,
+      "frames": 112184,
+      "rate": 48000,
+      "capture_sha256": "6ff8de1c98f0f9bfc26d8925cefcabd6491a470ccfc2de5b47239f558538ba2e",
+      "impulse_max_abs_error": 4.190951585769653e-09,
+      "random_selected_max_abs_error": 6.200397950281711e-09
+    },
+    {
+      "type": 22,
+      "frames": 54013,
+      "rate": 48000,
+      "capture_sha256": "4b6bc9fa7962a239b9abf5fb6ab8078d725bbc6945e32d03e915bafdf2b459d8",
+      "impulse_max_abs_error": 5.587935447692871e-09,
+      "random_selected_max_abs_error": 1.0799445015335918e-08
+    },
+    {
+      "type": 23,
+      "frames": 64071,
+      "rate": 48000,
+      "capture_sha256": "aeb4f2dfe56559ffb6639730786d19a07a904773800baadc3147c8824bdc0da4",
+      "impulse_max_abs_error": 1.4901161193847656e-08,
+      "random_selected_max_abs_error": 8.41479259666364e-09
+    },
+    {
+      "type": 24,
+      "frames": 83964,
+      "rate": 48000,
+      "capture_sha256": "b91f6a25025084b2e9a096bc45f163cf41a69715cd96deed0ab54500cf3631d8",
+      "impulse_max_abs_error": 7.450580596923828e-09,
+      "random_selected_max_abs_error": 7.005777600405105e-09
+    },
+    {
+      "type": 25,
+      "frames": 59810,
+      "rate": 48000,
+      "capture_sha256": "97470eb645514f784e39366095fcb57358af04e2b3a02e7650a5d8a159fdb6fe",
+      "impulse_max_abs_error": 3.725290298461914e-09,
+      "random_selected_max_abs_error": 1.0036152048309432e-08
+    },
+    {
+      "type": 26,
+      "frames": 87731,
+      "rate": 48000,
+      "capture_sha256": "80ba1dd4348f66ed92e7d19ed7d75f40d1ab5308e1ea990afc9220578a40fb7b",
+      "impulse_max_abs_error": 4.6566128730773926e-09,
+      "random_selected_max_abs_error": 3.038912137209859e-08
+    },
+    {
+      "type": 27,
+      "frames": 129004,
+      "rate": 48000,
+      "capture_sha256": "2052e5aeabd1194bbcb0f7d2654ebd323f616f3ee709fd816dc1acaf6cc370a5",
+      "impulse_max_abs_error": 2.7939677238464355e-09,
+      "random_selected_max_abs_error": 6.398756826481167e-09
+    },
+    {
+      "type": 28,
+      "frames": 138299,
+      "rate": 48000,
+      "capture_sha256": "f120c8d4ab8b52faed3c7ceebf023e9cb0508e00382ffa6dc351aa931c085fdb",
+      "impulse_max_abs_error": 3.725290298461914e-09,
+      "random_selected_max_abs_error": 7.816770182522692e-09
+    },
+    {
+      "type": 29,
+      "frames": 134890,
+      "rate": 48000,
+      "capture_sha256": "2a0a109b3bb849ee75ed5de16831ffd474f3a4c8e7fa6572facf6048cd24918b",
+      "impulse_max_abs_error": 1.1641532182693481e-09,
+      "random_selected_max_abs_error": 2.795855329369712e-09
+    },
+    {
+      "type": 30,
+      "frames": 117045,
+      "rate": 48000,
+      "capture_sha256": "27cabb50ea0286a00bdde335788e70f88a3aea00af24ca01e52cb5f8c2882ec5",
+      "impulse_max_abs_error": 3.725290298461914e-09,
+      "random_selected_max_abs_error": 6.961947822924086e-09
+    },
+    {
+      "type": 31,
+      "frames": 110400,
+      "rate": 48000,
+      "capture_sha256": "c78a741857be71f3739e4aa5a8944370921fcea83ae2292a30a237a0c68290ae",
+      "impulse_max_abs_error": 2.7939677238464355e-09,
+      "random_selected_max_abs_error": 8.36267400466939e-09
+    },
+    {
+      "type": 32,
+      "frames": 115200,
+      "rate": 48000,
+      "capture_sha256": "d3364764330c731dc3a64079c2192834ef432100130e0cfc141663c97f918f91",
+      "impulse_max_abs_error": 1.6298145055770874e-09,
+      "random_selected_max_abs_error": 2.5794424235447977e-09
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 240,
+  "calls": 19200,
+  "seeks": 1200,
+  "compared_channel_samples": 1073280,
+  "bitwise_equal": true,
+  "scope": "Original 0x569410 and 0x569b00 with lazy metadata preparation, seek prefill, supplied rates/speed, loop flag and short-read decoded stereo callbacks. Output, phase, counters and ring histories match. Real start seed, stack ownership and whole original host are outside this fixture."
+}

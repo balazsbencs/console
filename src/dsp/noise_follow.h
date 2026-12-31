@@ -24,4 +24,8 @@ void rs_noise_follow_reset(rs_noise_follow *follow);
 void rs_noise_follow_process(rs_noise_follow *follow, const float *dry_left,
                              const float *dry_right, float *gains, size_t frames);
 
+/* v2 uses a normalized .005 threshold for playing bypass and the default
+ * release path. Keep a given state on one version between resets. */
+void rs_noise_follow_process_v2(rs_noise_follow *follow, const float *dry_left,
+    const float *dry_right, float *gains, size_t frames);
 #endif

@@ -1,0 +1,15 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "sample_rates": [
+    32000,
+    44100,
+    48000,
+    88200,
+    96000,
+    176400,
+    192000
+  ],
+  "ticks": 28868,
+  "bitwise_state_equal": true,
+  "limits": "Isolated native prepare and first Warp smoother; synthetic ABI/state and Linux expf. Excludes scheduler, other mappings, delay, and host lifecycle."
+}

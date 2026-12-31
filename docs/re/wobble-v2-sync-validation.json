@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 21200,
+  "double_values": 42400,
+  "bitwise_equal": true,
+  "limits": "Original period clamp, divisions and floor/fraction extraction with supplied BarSync position and rate numerator. Excludes host transport mapping, latency correction, waveform offset/cache, oscillator writes and audio."
+}

@@ -1,0 +1,344 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "native_procedure": "0x3b3810",
+  "cases": [
+    {
+      "handlers": 0,
+      "drive_enabled": false,
+      "pending_passes": 0,
+      "drives": 0,
+      "flushes": 1
+    },
+    {
+      "handlers": 0,
+      "drive_enabled": false,
+      "pending_passes": 1,
+      "drives": 0,
+      "flushes": 2
+    },
+    {
+      "handlers": 0,
+      "drive_enabled": false,
+      "pending_passes": 3,
+      "drives": 0,
+      "flushes": 4
+    },
+    {
+      "handlers": 0,
+      "drive_enabled": false,
+      "pending_passes": 15,
+      "drives": 0,
+      "flushes": 16
+    },
+    {
+      "handlers": 0,
+      "drive_enabled": false,
+      "pending_passes": 19,
+      "drives": 0,
+      "flushes": 20
+    },
+    {
+      "handlers": 0,
+      "drive_enabled": false,
+      "pending_passes": 25,
+      "drives": 0,
+      "flushes": 20
+    },
+    {
+      "handlers": 0,
+      "drive_enabled": true,
+      "pending_passes": 0,
+      "drives": 0,
+      "flushes": 1
+    },
+    {
+      "handlers": 0,
+      "drive_enabled": true,
+      "pending_passes": 1,
+      "drives": 0,
+      "flushes": 2
+    },
+    {
+      "handlers": 0,
+      "drive_enabled": true,
+      "pending_passes": 3,
+      "drives": 0,
+      "flushes": 4
+    },
+    {
+      "handlers": 0,
+      "drive_enabled": true,
+      "pending_passes": 15,
+      "drives": 0,
+      "flushes": 16
+    },
+    {
+      "handlers": 0,
+      "drive_enabled": true,
+      "pending_passes": 19,
+      "drives": 0,
+      "flushes": 20
+    },
+    {
+      "handlers": 0,
+      "drive_enabled": true,
+      "pending_passes": 25,
+      "drives": 0,
+      "flushes": 20
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": false,
+      "pending_passes": 0,
+      "drives": 0,
+      "flushes": 1
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": false,
+      "pending_passes": 1,
+      "drives": 0,
+      "flushes": 2
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": false,
+      "pending_passes": 3,
+      "drives": 0,
+      "flushes": 4
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": false,
+      "pending_passes": 15,
+      "drives": 0,
+      "flushes": 16
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": false,
+      "pending_passes": 19,
+      "drives": 0,
+      "flushes": 20
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": false,
+      "pending_passes": 25,
+      "drives": 0,
+      "flushes": 20
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": true,
+      "pending_passes": 0,
+      "drives": 1,
+      "flushes": 1
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": true,
+      "pending_passes": 1,
+      "drives": 1,
+      "flushes": 2
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": true,
+      "pending_passes": 3,
+      "drives": 1,
+      "flushes": 4
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": true,
+      "pending_passes": 15,
+      "drives": 1,
+      "flushes": 16
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": true,
+      "pending_passes": 19,
+      "drives": 1,
+      "flushes": 20
+    },
+    {
+      "handlers": 1,
+      "drive_enabled": true,
+      "pending_passes": 25,
+      "drives": 1,
+      "flushes": 20
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": false,
+      "pending_passes": 0,
+      "drives": 0,
+      "flushes": 1
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": false,
+      "pending_passes": 1,
+      "drives": 0,
+      "flushes": 2
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": false,
+      "pending_passes": 3,
+      "drives": 0,
+      "flushes": 4
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": false,
+      "pending_passes": 15,
+      "drives": 0,
+      "flushes": 16
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": false,
+      "pending_passes": 19,
+      "drives": 0,
+      "flushes": 20
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": false,
+      "pending_passes": 25,
+      "drives": 0,
+      "flushes": 20
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": true,
+      "pending_passes": 0,
+      "drives": 6,
+      "flushes": 1
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": true,
+      "pending_passes": 1,
+      "drives": 6,
+      "flushes": 2
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": true,
+      "pending_passes": 3,
+      "drives": 6,
+      "flushes": 4
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": true,
+      "pending_passes": 15,
+      "drives": 6,
+      "flushes": 16
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": true,
+      "pending_passes": 19,
+      "drives": 6,
+      "flushes": 20
+    },
+    {
+      "handlers": 6,
+      "drive_enabled": true,
+      "pending_passes": 25,
+      "drives": 6,
+      "flushes": 20
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": false,
+      "pending_passes": 0,
+      "drives": 0,
+      "flushes": 1
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": false,
+      "pending_passes": 1,
+      "drives": 0,
+      "flushes": 2
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": false,
+      "pending_passes": 3,
+      "drives": 0,
+      "flushes": 4
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": false,
+      "pending_passes": 15,
+      "drives": 0,
+      "flushes": 16
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": false,
+      "pending_passes": 19,
+      "drives": 0,
+      "flushes": 20
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": false,
+      "pending_passes": 25,
+      "drives": 0,
+      "flushes": 20
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": true,
+      "pending_passes": 0,
+      "drives": 16,
+      "flushes": 1
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": true,
+      "pending_passes": 1,
+      "drives": 16,
+      "flushes": 2
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": true,
+      "pending_passes": 3,
+      "drives": 16,
+      "flushes": 4
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": true,
+      "pending_passes": 15,
+      "drives": 16,
+      "flushes": 16
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": true,
+      "pending_passes": 19,
+      "drives": 16,
+      "flushes": 20
+    },
+    {
+      "handlers": 16,
+      "drive_enabled": true,
+      "pending_passes": 25,
+      "drives": 16,
+      "flushes": 20
+    }
+  ],
+  "passed": true,
+  "limits": "Original doSync loop with synthetic Drive and Store callbacks; logging/time helper calls replaced. Verifies handler ordering, drive gate, first-invalid termination and flush cap, not relation arithmetic or real observer scheduling."
+}

@@ -1,0 +1,876 @@
+{
+  "plan": "COMPLETION-PLAN.md",
+  "tasks": [
+    {
+      "id": "A01",
+      "description": "Produce a machine-readable inventory of every shipped audio mode, control, option, default, range, curve, units, enable/mode gate and main/Echo copy. Use FxModules, Config, AutomationConfig, BlockSystemConfig and LatencyConfig, including controls omitted from the original host automation list.",
+      "implementation": "implemented",
+      "validation": "validated",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": [
+        "v2-feature-inventory.json"
+      ]
+    },
+    {
+      "id": "A02",
+      "description": "Map that inventory to C APIs, CLAP IDs, persistence, implementation and evidence. Mark absent controls, hard-coded defaults, approximations and untested contexts individually. Keep legacy-v1 evidence distinct from v2.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": [
+        "v2-control-coverage.json"
+      ]
+    },
+    {
+      "id": "A03",
+      "description": "Consolidate stale ledgers: remove claims that Magnetic is still the old rack kernel or Noise gain smoothing is unported. Identify historical sections.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "STATUS.md",
+        "execution-progress.md"
+      ]
+    },
+    {
+      "id": "A04",
+      "description": "Replace ad hoc native image mapping with a reusable segment-aware fixture: virtual sizes/zero-fill, rebasing, imports, alignment, ownership and teardown. The current hard-coded 0x1b00000 reservation is a repair, not a complete loader.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": [
+        "space-native-loader-validation.json"
+      ]
+    },
+    {
+      "id": "A05",
+      "description": "Repair Codec's supplied channel state/ABI until a neutral input produces the expected nonzero delayed output. Zero output is currently a failed probe.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": [
+        "codec-neutral-v2-validation.json"
+      ]
+    },
+    {
+      "id": "A06",
+      "description": "Repair Space loader's supplied WAV/config/worker state until a 1024-frame capture produces the correct prepared length. One zero frame is currently wrong.",
+      "implementation": "implemented",
+      "validation": "validated",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": [
+        "space-native-loader-validation.json"
+      ]
+    },
+    {
+      "id": "A07",
+      "description": "Define comparison contracts before acceptance: exact bits for proven exact paths; explicitly justified numerical error bounds where FFT/platform arithmetic differs. Record alignment and latency separately; prohibit fitted gain/offsets from concealing unexplained discrepancies.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": [
+        "comparison-contract-v2.md"
+      ]
+    },
+    {
+      "id": "B01",
+      "description": "Recover engine, Store, block/container and model-wrapper constructor defaults and side effects, including Store+0x204 seed initialization.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": [
+        "store-startup-v2-validation.json"
+      ]
+    },
+    {
+      "id": "B02",
+      "description": "Establish actual Lua include/boot, parameter creation, block construction, metadata registration and observer registration order. Lua pairs does not prove a total order; measure the relevant runtime or original iteration implementation.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "B03",
+      "description": "Recover relation attachment and first notification/flush ordering, including StaticAudioMakros, AmountGatedEnables and the complete dependency graph.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "B04",
+      "description": "Determine pre-audio NoiseGen ticks, seed resets and the initial LFO, smoother, filter, ring, gain and wet/dry histories for every main/Echo instance.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "B05",
+      "description": "Implement a deterministic C initialization/control transaction layer matching the observed externally relevant ordering; reproducing Lua itself is optional.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "B06",
+      "description": "Validate cold create/activate, warm reset, stop/start, deactivate/reactivate, state/preset load before and during activation, rate/channel/offline changes.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "B07",
+      "description": "Complete FreeRunningMode reuse behavior and actual loader readiness semantics if supported; preserve default normal full preparation and existing wait evidence.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "prepare-cache-v2-validation.json",
+        "prepare-wait-v2-validation.json"
+      ]
+    },
+    {
+      "id": "B08",
+      "description": "Validate first rendered samples against unmodified initial histories rather than manually aligning native and C states to convenient shared values.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "C01",
+      "description": "Connect recovered port/gain wake primitives to actual graph traversal, timestamp driver records and per-link activity/cached buffer ownership.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "graph-wake-v2-validation.json"
+      ]
+    },
+    {
+      "id": "C02",
+      "description": "Complete port merge/channel conversion, repeated timestamp caching, reentrancy, silence/tail exhaustion and wake propagation for all relevant nodes.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "graph-wake-v2-validation.json"
+      ]
+    },
+    {
+      "id": "C03",
+      "description": "Include real root taps/visualization/measurement drivers when they influence processing lifetime; resolve all registration and manager ordering effects.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "C04",
+      "description": "Reproduce global/module bypass gain ramps, continued processing versus suspension and state resumption. Zero final gain alone does not mean freeze.",
+      "implementation": "implemented",
+      "validation": "validated",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "graph-wake-v2-validation.json",
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "C05",
+      "description": "Match 64-frame model synchronization and parameter latching at arbitrary host event offsets, including pulses and multiple events within one batch.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "C06",
+      "description": "Verify transport stop/start, seeks, loops, discontinuities, tempo changes, supported tempo ramps and offline processing across the assembled graph.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "C07",
+      "description": "Complete dynamic latency propagation for Codec, oversampling and every rack order, including Wobble phase correction, post Noise, Echo and global dry bypass.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "C08",
+      "description": "Compare rack rewires during tails, repeated/reversed requests and simultaneous mode/oversampling changes; preserve already verified PatchBay behavior.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "D01",
+      "description": "Verify original whole-plugin Store allocation and RandomSeekEnable transitions. The rack shares one instance seed across both paths and uses the default seek rule.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "store-startup-v2-validation.json",
+        "noise-playback-v2-validation.json"
+      ]
+    },
+    {
+      "id": "D02",
+      "description": "Port stack selection, supplier/refill/resampling history and exact loop/seam behavior; validate native v2 full playback, not just cubic interpolation.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "noise-supplier-v2-validation.json",
+        "noise-loop-v2-validation.json",
+        "noise-stack-v2-validation.json"
+      ]
+    },
+    {
+      "id": "D03",
+      "description": "Validate type change, unavailable/loading capture, reset, seek, enable and silent/stopped transport behavior without invented playback advancement.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "D04",
+      "description": "Verify native sample/stack makeup, amplitude ramp application and the exact ordering of sample gain, Tone and Follow multiplication.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": [
+        "noise-stack-v2-validation.json",
+        "noise-v2.md"
+      ]
+    },
+    {
+      "id": "D05",
+      "description": "Compare complete pre/post Noise, cuts, ducking, amount/Flux gates and post latency compensation, with the original graph and independent modulation banks.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "D06",
+      "description": "Confirm asset bank installation/discovery, missing/corrupt resource handling, immutable audio-thread access and predictable asset readiness.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "noise-v2.md",
+        "noise-v2-assets-validation.json"
+      ]
+    },
+    {
+      "id": "E01",
+      "description": "Validate native tempo sync, note periods, seeks, latency correction and phase offsets across all shapes; extend current active/free-rate audio comparison.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "magnetic-v2-sync-validation.json",
+        "magnetic-v2-transitions-validation.json"
+      ]
+    },
+    {
+      "id": "E02",
+      "description": "Validate silence, zero-depth but nonzero wear, disable/re-enable, filter tails and smoother restart; remove reliance on supplied always-active context.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "magnetic-v2-transitions-validation.json"
+      ]
+    },
+    {
+      "id": "E03",
+      "description": "Expose/connect shape, warp, morph, Volume/Filter, filter minimum/resonance, sync and note period, in addition to current Amount/Balance/Flux/Rate/Stereo.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-native.md",
+        "v2-control-coverage.json"
+      ]
+    },
+    {
+      "id": "E04",
+      "description": "Wire surrounding Focus split/remainder, shared Loss cutoffs and mode gates, plus main/Echo copies and their latency/context differences.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-native.md"
+      ]
+    },
+    {
+      "id": "E05",
+      "description": "Validate resource conversions, constructor defaults and dynamic combined controls with the Flux bank; cover full stereo and wear/dropout extremes.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "F01",
+      "description": "Establish native FFT size rule, window, hop, normalization, queue/overlap-add arithmetic and exact startup/tail latency after A05 repairs the fixture.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "codec-size-v2-validation.json",
+        "codec-prepared-channel-v2-validation.json"
+      ]
+    },
+    {
+      "id": "F02",
+      "description": "Implement and compare neutral analysis/synthesis and reset/drain behavior.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": [
+        "codec-neutral-v2-validation.json"
+      ]
+    },
+    {
+      "id": "F03",
+      "description": "Port lossy threshold, mask/tilt, magnitude quantization, envelope extraction, formant shift and stretch, including all native limits and conversions.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "codec-lossy-v2-validation.json",
+        "codec-tables-v2-validation.json",
+        "codec-formant-v2-validation.json",
+        "codec-formant-audio-v2-validation.json",
+        "codec-prepared-channel-v2-validation.json"
+      ]
+    },
+    {
+      "id": "F04",
+      "description": "Port hard-bin cutoff and soft prefilter modes with their histories.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "codec-channel-v2-validation.json",
+        "codec-prepared-channel-v2-validation.json"
+      ]
+    },
+    {
+      "id": "F05",
+      "description": "Port Blur phase/random-motion history and deterministic RNG call order.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "codec-lossy-v2-validation.json",
+        "codec-channel-v2-validation.json",
+        "codec-prepared-channel-v2-validation.json"
+      ]
+    },
+    {
+      "id": "F06",
+      "description": "Port packet-repeat Glitch, packet size/variance/transient behavior, FFT freeze alternative and concealment/interpolation histories with channel-specific seeds.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "codec-prepared-freeze-v2-validation.json",
+        "codec-glitch-audio-v2-validation.json",
+        "codec-glitch-prepare-v2-validation.json"
+      ]
+    },
+    {
+      "id": "F07",
+      "description": "Implement Codec Flux seeds15/16, gating, triangle allocation, makeup, Mix, parameter smoothing and main/Echo copies.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "codec-flux-v2-validation.json",
+        "color-rack-native.md"
+      ]
+    },
+    {
+      "id": "F08",
+      "description": "Add Loss Mode switching/default Codec selection, aligned bypass/dry path, shared proxy controls, Focus/Cut, tails and latency-preserving transitions.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-native.md"
+      ]
+    },
+    {
+      "id": "F09",
+      "description": "Add every Codec control to the public DSP API, CLAP and persisted state.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "v2-control-coverage.json"
+      ]
+    },
+    {
+      "id": "G01",
+      "description": "Compare original WAV decode, numeric normalization and ReverbGain publication. Full capture paths use native normalization and apply the shipped makeup after convolution.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "space-raw-captures-v2-validation.json",
+        "tone-raw-captures-v2-validation.json",
+        "space-full-ir.md"
+      ]
+    },
+    {
+      "id": "G02",
+      "description": "Recover stretch and rate conversion, interpolation, sample count/rounding and edge samples; repair/validate the loader before adopting provisional formulas.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "space-ir-v2-validation.json",
+        "space-full-ir.md",
+        "space-raw-captures-v2-validation.json"
+      ]
+    },
+    {
+      "id": "G03",
+      "description": "Recover FadeStart/FadeEnd/decay, fixed-decay options, truncation and operation order relative to resampling and normalization.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "space-ir-v2-validation.json",
+        "space-full-ir.md",
+        "space-raw-captures-v2-validation.json"
+      ]
+    },
+    {
+      "id": "G04",
+      "description": "Compare native partitioning, FFT arithmetic and convolution latency; decide whether the full-FIR helper meets A07 or requires a native arithmetic port.",
+      "implementation": "implemented",
+      "validation": "validated",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "space-partitions-v2-validation.json",
+        "space-convolution-v2-validation.json"
+      ]
+    },
+    {
+      "id": "G05",
+      "description": "Prepare/load all 32 full captures safely for the rack, replace sparse tables in the fidelity build and support supported rates/stretch/decay combinations.",
+      "implementation": "partial",
+      "validation": "validated",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "G06",
+      "description": "Space and Tone swap live using main-thread preparation and batch-boundary adoption. Verify the original worker schedule, fade/tail behavior and resource transitions in a paired host.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "G07",
+      "description": "Validate complete Space Classic and convolution paths, Flux, predelay, filters, pan/width, ducking and independent Echo return under transitions.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "G08",
+      "description": "Both Tone slots select all shipped captures with verified decode and IR preparation. Verify original polarity/crossfades and tail-preserving changes.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "tone-raw-captures-v2-validation.json",
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "H01",
+      "description": "Integrate native Wobble activity/Focus/silence behavior into the rack; the separate Native Batches module currently has coverage the rack does not inherit.",
+      "implementation": "implemented",
+      "validation": "validated",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "wobble-focus-audio-v2-validation.json",
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "H02",
+      "description": "Close Wobble full model/startup and transport transitions, main/Echo rates, simultaneous modulation/shape changes and upstream Codec latency correction.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "H03",
+      "description": "Audit all nine Distort characters and their complete v2 controls/gain/Flux/ filter/oversampling paths. Extend isolated or v1 comparisons to dynamic full-v2 main/Echo compositions wherever evidence is incomplete.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "H04",
+      "description": "Verify Digital rate/bits, drive, smoothing/sputter, Focus/Cut, Mix and Flux as a complete v2 module through history/reset/enable/automation transitions.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "H05",
+      "description": "Resolve each discrepancy found by A02; retain exact proven primitives and avoid treating missing integration coverage as a requirement to rewrite them.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "I01",
+      "description": "Compare/port complete native Echo taps/interpolation and changing delay times, tempo-sync/link rules, Scrub smoothing, feedback and latency compensation.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "echo-delay-v2-validation.json",
+        "echo-caller-v2.md"
+      ]
+    },
+    {
+      "id": "I02",
+      "description": "Validate grain scheduler/reader, pitch/reverse/inversion probabilities, voice limits, seeds, overlap behavior and simultaneous grain/Flux controls.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "echo-grain-v2-validation.json",
+        "echo-scheduler-v2-validation.json"
+      ]
+    },
+    {
+      "id": "I03",
+      "description": "Validate Throw/Clear gates, hold/release ramps, ducking, wet solo, stereo width/ping-pong, loop effects/order and independent Space return together.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "echo-throw-v2-validation.json",
+        "echo-smoothing-v2-validation.json",
+        "echo-return-v2-validation.json",
+        "echo-caller-v2.md",
+        "echo-grain-v2-validation.json"
+      ]
+    },
+    {
+      "id": "I04",
+      "description": "Replace or validate study compressor/maximizer against native processes 0x4ecce0/0x533d20; cover input/output placement and Noise sidechain/mix ordering.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "master-compressor-v2-validation.json",
+        "master-maximizer-v2-validation.json",
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "I05",
+      "description": "Recover/validate native loudness/presence meter integration, gating, publish cadence, Match hold/reset and output-gain correction.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "master-meter-block-v2-validation.json",
+        "master-match-v2-validation.json",
+        "master-loudness-v2.md",
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "I06",
+      "description": "Compare complete Varispeed/tape slowdown/resync/mix/transitions and histories; expose missing shipping controls identified by A02.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "varispeed-v2-validation.json",
+        "v2-global-audio.md",
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "I07",
+      "description": "Verify complete master EQ, cut slopes/Tone modes, gain/width smoothing, SoftClip and its bypass/delay, across stereo and supported rate/OS combinations.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "J01",
+      "description": "Expose every missing audio mode/control from A02 with correct enum/text, units, logarithmic/fit curves, defaults, gates and main/Echo fan-out. Include independent Echo sync values, extended Magnetic and all Codec controls.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "v2-control-coverage.json"
+      ]
+    },
+    {
+      "id": "J02",
+      "description": "Preserve stable existing CLAP IDs; version new state, migrate old study sessions deliberately, and document changes in reconstructed DSP behavior.",
+      "implementation": "implemented",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-native.md"
+      ]
+    },
+    {
+      "id": "J03",
+      "description": "Restore all persistent audio-relevant state and define intentional transient commands; test malformed/partial loads and load-versus-processing ordering.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-host-validation.json",
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "J04",
+      "description": "Implement compatible preset semantics and required version migrations, snapshot/reset behavior and asset references. Original DAW project identity compatibility with a different plugin format/ID is not presumed.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "J05",
+      "description": "Finish original functional feature parity for preset/randomization, MIDI or modulation bindings only where shipped inventory establishes audio requirements; UI-only conveniences are tracked separately below.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "J06",
+      "description": "Audit CLAP threading, events, in-place/constant buffers, supported audio configurations, tail/activity reporting and render/latency restart behavior.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-full-space-host-validation.json"
+      ]
+    },
+    {
+      "id": "J07",
+      "description": "Guarantee no audio-thread allocation, file access or locking across enabled modes and asynchronous resource changes; bound memory/CPU and feedback behavior.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-full-space-host-validation.json",
+        "../../tools/audit_rack_realtime.sh",
+        "echo-grain-v2-validation.json"
+      ]
+    },
+    {
+      "id": "J08",
+      "description": "Run official CLAP validator and real-host lifecycle/state/automation checks; harden build/install resource discovery and error handling.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "integrated",
+      "acceptance": "open",
+      "evidence": [
+        "color-rack-clap-validator.json"
+      ]
+    },
+    {
+      "id": "J09",
+      "description": "Produce and verify supported Linux/macOS architectures and any promised Windows target; test C compiler differences, sanitizers and release packaging.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "release-packaging-validation.json"
+      ]
+    },
+    {
+      "id": "J10",
+      "description": "Refresh the reference-resource build and validation reports after DSP changes; identify which captures require locally supplied assets and package accordingly.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "partial",
+      "acceptance": "open",
+      "evidence": [
+        "release-packaging-validation.json"
+      ]
+    },
+    {
+      "id": "K01",
+      "description": "Obtain an execution environment able to load this exact original macOS v2 target. Current Linux-only environment has no linked macOS host. This blocks whole-plugin acceptance, not local implementation or numerical fixtures.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "K02",
+      "description": "Build a paired original/C render harness that sets identical physical controls, transport, resets/seeds, sample rate and input; capture actual reported latency.",
+      "implementation": "partial",
+      "validation": "partial",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": [
+        "comparison-contract-v2.md",
+        "vst3-host-smoke-v2.json",
+        "paired-transport-host-validation.json"
+      ]
+    },
+    {
+      "id": "K03",
+      "description": "Render isolated modules/modes, combined rack orders, all main/Echo paths, automation, bypass, state/preset reload, rate/offline and transport transitions.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "K04",
+      "description": "Cover impulses, noise, tones, sweeps, transients, silence, stereo/antiphase, real audio and long feedback/reverb tails with bounded peak/energy checks.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "K05",
+      "description": "Investigate every residual using earlier ledgers; add regression cases and repeat affected comparisons until all completion criteria pass.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    },
+    {
+      "id": "K06",
+      "description": "Publish final per-feature evidence matrix, known numerical/platform limits, resource/setup instructions and release artifact hashes. Do not mark the plugin complete while required inventory rows or original-host comparisons remain open.",
+      "implementation": "open",
+      "validation": "open",
+      "integration": "open",
+      "acceptance": "open",
+      "evidence": []
+    }
+  ],
+  "original_host_blocker": "No linked macOS environment; final K acceptance blocked",
+  "counts_note": "Task states are evidence-scoped; no percentage completion inferred."
+}

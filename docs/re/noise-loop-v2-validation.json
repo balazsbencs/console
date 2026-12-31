@@ -1,0 +1,13 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "textures": 33,
+  "contexts": 198,
+  "read_calls": 6930,
+  "seeks": 495,
+  "seams": 495,
+  "channel_samples": 695772,
+  "decoded_channel_samples": 37684352,
+  "decoded_table_coefficients": 512,
+  "bitwise_equal": true,
+  "scope": "Native supplier, LoopedSample vtable and NXAC stereo decoder with preloaded cluster records. Includes aligned seeks, stereo history, and physical seams within the 0x20000000-frame virtual source."
+}

@@ -1,0 +1,62 @@
+{
+  "rate": 48000,
+  "frames": 32000,
+  "transport_updates": [
+    {
+      "sample": 7001,
+      "tempo": 120,
+      "start_beats": 0.29170833333333335,
+      "start_seconds": 0.14585416666666667,
+      "playing": false
+    },
+    {
+      "sample": 9003,
+      "tempo": 240,
+      "start_beats": 37,
+      "start_seconds": 17,
+      "playing": true
+    },
+    {
+      "sample": 15033,
+      "tempo": 60,
+      "start_beats": 37.5025,
+      "start_seconds": 17.125625,
+      "playing": true
+    },
+    {
+      "sample": 23027,
+      "tempo": 60,
+      "start_beats": -2,
+      "start_seconds": -2,
+      "playing": true
+    }
+  ],
+  "vst3": {
+    "renders": 2,
+    "partitions": [
+      64,
+      127
+    ],
+    "partition_bitwise_equal": true,
+    "latency_samples": 0,
+    "output_sha256": "463148c03f0435bd2a41ae6a71ca16601224531d68c3b0fd50d3beac3c811649",
+    "expected_echo_frames": [
+      3000,
+      11500,
+      22000,
+      30000
+    ]
+  },
+  "clap": {
+    "renders": 2,
+    "partitions": [
+      64,
+      127
+    ],
+    "partition_bitwise_equal": true,
+    "latency_samples": 64,
+    "output_sha256": "b69444fe02d25f9375277507fecd27297000fa71eb92b84953c475d69afc1990",
+    "scripted_transport_changes_audio": true
+  },
+  "original_rc20_executed": false
+}

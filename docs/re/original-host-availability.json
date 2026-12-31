@@ -1,0 +1,10 @@
+{
+  "platform": "Linux",
+  "machine": "x86_64",
+  "original_binary": "analysis/rc20-v2.0.1.z8GKU5/rc20-v2-x86_64.macho",
+  "original_library_load": "analysis/rc20-v2.0.1.z8GKU5/rc20-v2-x86_64.macho: invalid ELF header",
+  "wine_available": false,
+  "original_v2_host_render_executed": false,
+  "limits": "The supplied v2 target is a macOS Mach-O slice; this Linux loader cannot execute the original full plugin/host. Native numerical fixtures and reconstructed CLAP host tests remain separate evidence.",
+  "linked_execution_environments": 0
+}

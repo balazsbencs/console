@@ -1,0 +1,8 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 30,
+  "max_abs_error": 1.52587890625e-05,
+  "absolute_tolerance": 0.0002,
+  "passed": true,
+  "scope": "Original 0x523b30 cepstral envelope versus C for 1024/2048, five smoothing values, random/silence/impulse spectra. Formant remapping and full channel excluded."
+}

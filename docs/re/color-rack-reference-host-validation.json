@@ -1,0 +1,9 @@
+{
+  "sample_rates": 7,
+  "permutations": 120,
+  "partition_schedules": 7,
+  "renders": 413,
+  "rendered_stereo_channel_samples": 3383296,
+  "passed": true,
+  "original_plugin_host_executed": false
+}

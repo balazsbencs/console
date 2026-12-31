@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "samples": 224000,
+  "bitwise_equal": true,
+  "max_error": 0,
+  "scope": "Original return/width stage0x500f10 with original prologue/epilogue and supplied model getter, buffers, ring and controls; graph/cache/meter/full Echo excluded."
+}

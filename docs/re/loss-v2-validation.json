@@ -1,0 +1,29 @@
+{
+  "native_add_and_clamp_cases": 1004,
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "sample_rates": [
+    32000,
+    44100,
+    48000,
+    88200,
+    96000,
+    176400,
+    192000
+  ],
+  "seed_offsets": [
+    0,
+    100
+  ],
+  "seeds": [
+    11,
+    12,
+    13,
+    14
+  ],
+  "ticks": 7168,
+  "generator_values": 28672,
+  "soft_resets": 42,
+  "bitwise_state_and_output_equal": true,
+  "resource_settings_and_target_cases": 7168,
+  "limitations": "Synthetic four-node ModelStore, settled resource equations; original observer order, cFlutter v2 audio and CLAP integration excluded."
+}

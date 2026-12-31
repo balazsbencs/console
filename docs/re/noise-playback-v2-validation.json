@@ -1,0 +1,7 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "gain_ticks": 36864,
+  "seek_cases": 1233,
+  "bitwise_equal": true,
+  "scope": "Original gain0x558d85..0x558eef and seek0x558c14..0x558d84; supplied seed, frame-count and seek callbacks. Full constructor, source refill, stack loop and original host excluded."
+}

@@ -9,10 +9,14 @@ from io import BytesIO
 from unpack_xpak import catalog, decode_stream
 
 
-def read_stereo_capture(data, entries, filename, makeup):
+def read_capture_bytes(data, entries, filename):
     entry = next(item for item in entries if Path(item['name']).name == filename)
     offset = entry['offset']
-    payload = decode_stream(data[offset:offset + entry['size']])
+    return decode_stream(data[offset:offset + entry['size']])
+
+
+def read_stereo_pcm24(data, entries, filename):
+    payload = read_capture_bytes(data, entries, filename)
     with wave.open(BytesIO(payload)) as wav:
         rate = wav.getframerate()
         if (wav.getnchannels(), wav.getsampwidth()) != (2, 3):
@@ -20,6 +24,11 @@ def read_stereo_capture(data, entries, filename, makeup):
         pcm = wav.readframes(wav.getnframes())
     channels = [[int.from_bytes(pcm[i:i + 3], 'little', signed=True)
                  for i in range(c * 3, len(pcm), 6)] for c in range(2)]
+    return rate, channels
+
+
+def read_stereo_capture(data, entries, filename, makeup):
+    rate, channels = read_stereo_pcm24(data, entries, filename)
     energy = sum(x * x for channel in channels for x in channel) / 2
     gain = .125 * 10 ** (makeup / 20) / math.sqrt(energy)
     return rate, [[x * gain for x in channel] for channel in channels]

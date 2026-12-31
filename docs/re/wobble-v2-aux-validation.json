@@ -1,0 +1,8 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "ticks": 14336,
+  "history_values": 43008,
+  "gain_db_values": 14336,
+  "bitwise_equal": true,
+  "limits": "Isolated stereo and Mix/activity native instructions with supplied model values and depth locals. Excludes exp10, rate mapping, phase reset integration, audio and host lifecycle."
+}

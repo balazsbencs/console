@@ -1,0 +1,8 @@
+{
+  "binary_sha256": "6d74a315f4ccb55ce5aafb100586718a4b2283443a635475e7c43909f7a34f02",
+  "cases": 144,
+  "max_abs_error": 0,
+  "absolute_tolerance": 3e-05,
+  "passed": true,
+  "scope": "Original0x524000 and C spectral helper; supplied native-prepared bands/mask/phases, random packed spectra. Native table construction, envelope/formant, STFT composition, freeze/packet and host excluded."
+}

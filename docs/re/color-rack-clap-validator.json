@@ -1,0 +1,15 @@
+{
+  "validator": "free-audio/clap-validator 0.4.1",
+  "source": "https://github.com/free-audio/clap-validator/releases/tag/0.4.1",
+  "plugin_sha256": "e0e51f69fdbd8acc22a0097fd6e7dd9b8086ffa483b782e3d6e07f4cb9eff425",
+  "counts": {
+    "success": 33,
+    "skipped": 11
+  },
+  "original_host_executed": false,
+  "details": "analysis/toolchain/color-rack-validator-0.4.1.json",
+  "full_space_counts": {
+    "success": 33,
+    "skipped": 11
+  }
+}

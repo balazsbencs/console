@@ -64,3 +64,7 @@ waveform additions at their defaults and Legacy Sine enabled. Named shape
 values round-trip through host text conversion. Host tests compare CLAP and C
 renders with waveform changes, bypass and disable events at sample offsets,
 with fixed/irregular partitions and in-place processing at five sample rates.
+
+
+Standalone 0.4.0 appends synced audio controls and state v4; the earlier
+waveform IDs are unchanged. See [synced audio integration](wobble-v2-synced-audio.md).
