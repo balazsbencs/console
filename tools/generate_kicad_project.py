@@ -512,8 +512,10 @@ def write_bom(path: str) -> None:
         ["D_CLAMP1,D_CLAMP2", 2, "BAT54S", "SOT-23", "BAT54S", "Dual Schottky ADC protection clamp to 3V3A/AGND"],
         ["FB1", 1, "220R @ 100MHz", "0805", "BLM21PG221SN1D", "2A ferrite bead isolating Daisy VIN"],
         ["RV1-RV10", 10, "10kB Linear", "Alpha 9mm Vertical", "RD901F-40-15F-B10K", "10 panel potentiometers (D15-D24)"],
-        ["SW1-SW6", 6, "Tactile 6x6mm", "THT 6x6mm", "B3F-1000 / Omron 6mm", "4 slot buttons + ALT + PRE (D0-D5)"],
-        ["D1-D6", 6, "RGB Common Anode", "5mm 4-pin THT", "5mm Diffused CA RGB", "Anodes to +5V_LED, cathodes to LP5018 OUT0-17"],
+        ["SW1-SW6", 6, "Tactile 6x6mm Tall", "THT 6x6mm", "Omron B3F-1052", "7.3mm tall projected-stem tact for B32 cap (D0-D5)"],
+        ["CAP1-CAP6", 6, "6mm Round Cap", "Snap-on 6mm", "Omron B32-1010", "Snap-on round cap (~13mm total height -> ~4.5mm above 1590XX lid; 6.5mm drill)"],
+        ["D1-D6", 6, "RGB Common Anode", "5mm 4-pin THT", "5mm Diffused CA RGB", "Anodes to +5V_LED, cathodes to LP5018 OUT0-17; solder at ~8.5mm height into 5mm bezels"],
+        ["BZ1-BZ6", 6, "5mm LED Bezel", "Panel 8mm", "Musikding 5mm Chrome/Black Bezel", "Panel mount bezels for D1-D6 (8.0mm drill, 8.5mm above SW1-SW6)"],
         ["C_IN_L,C_IN_R", 2, "1uF / 50V Film", "5mm Pitch Film", "WIMA MKS2 1uF", "Input DC blocking (0.16 Hz HPF with 1M)"],
         ["C_OUT_L,C_OUT_R", 2, "10uF / 25V NP", "Radial 5mm", "Nichicon UES1E100MEM", "Output DC blocking (non-polar)"],
         ["C_BULK1", 1, "220uF / 25V", "Radial 8mm", "Panasonic FR 220uF", "Main 9V bulk reservoir"],
@@ -828,7 +830,7 @@ def write_schematic_pdf(path: str) -> None:
     pdf.color_fill(0.15, 0.2, 0.15)
     pdf.text(816, 624, "- Stackup: L1 Sig/Controls | L2 Solid GND | L3 Power | L4 Sig/ICs/Daisy", size=6.9)
     pdf.text(816, 636, "- Pot Grid: 2x5 Alpha 9mm, 21.5mm X pitch, 26mm Y pitch (centered)", size=6.9)
-    pdf.text(816, 648, "- Row 3: 6x Tactile SW + 6x 5mm RGB LEDs (17.2mm pitch, 8.5mm above SW)", size=6.9)
+    pdf.text(816, 648, "- Row 3: 6x Omron B3F-1052 + B32-1010 cap (13mm H, 6.5mm drill) + 5mm RGB LEDs", size=6.9)
     pdf.text(816, 660, "- Stack Height: 10mm pot + 1.6mm PCB + 14.5mm Daisy = ~26mm (<34mm ID)", size=6.9)
     pdf.text(816, 672, "- Top Clearance: ~19mm for 4x 1/4\" jacks + DC | Bottom: ~27mm FS1/FS2/Relay", size=6.9)
     pdf.text(816, 684, "- Partition: Analog Top-Left (U1-U4, LT1054) | Digital Bottom-Right (Daisy, U5)", size=6.9)

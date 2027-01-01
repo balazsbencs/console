@@ -11,8 +11,10 @@ D_TVS,1,SMBJ15A,SMB,SMBJ15A,Input ESD / overvoltage protection
 "D_CLAMP1,D_CLAMP2",2,BAT54S,SOT-23,BAT54S,Dual Schottky ADC protection clamp to 3V3A/AGND
 FB1,1,220R @ 100MHz,0805,BLM21PG221SN1D,2A ferrite bead isolating Daisy VIN
 RV1-RV10,10,10kB Linear,Alpha 9mm Vertical,RD901F-40-15F-B10K,10 panel potentiometers (D15-D24)
-SW1-SW6,6,Tactile 6x6mm,THT 6x6mm,B3F-1000 / Omron 6mm,4 slot buttons + ALT + PRE (D0-D5)
-D1-D6,6,RGB Common Anode,5mm 4-pin THT,5mm Diffused CA RGB,"Anodes to +5V_LED, cathodes to LP5018 OUT0-17"
+SW1-SW6,6,Tactile 6x6mm Tall,THT 6x6mm,Omron B3F-1052,7.3mm tall projected-stem tact for B32 cap (D0-D5)
+CAP1-CAP6,6,6mm Round Cap,Snap-on 6mm,Omron B32-1010,Snap-on round cap (~13mm total height -> ~4.5mm above 1590XX lid; 6.5mm drill)
+D1-D6,6,RGB Common Anode,5mm 4-pin THT,5mm Diffused CA RGB,"Anodes to +5V_LED, cathodes to LP5018 OUT0-17; solder at ~8.5mm height into 5mm bezels"
+BZ1-BZ6,6,5mm LED Bezel,Panel 8mm,Musikding 5mm Chrome/Black Bezel,"Panel mount bezels for D1-D6 (8.0mm drill, 8.5mm above SW1-SW6)"
 "C_IN_L,C_IN_R",2,1uF / 50V Film,5mm Pitch Film,WIMA MKS2 1uF,Input DC blocking (0.16 Hz HPF with 1M)
 "C_OUT_L,C_OUT_R",2,10uF / 25V NP,Radial 5mm,Nichicon UES1E100MEM,Output DC blocking (non-polar)
 C_BULK1,1,220uF / 25V,Radial 8mm,Panasonic FR 220uF,Main 9V bulk reservoir

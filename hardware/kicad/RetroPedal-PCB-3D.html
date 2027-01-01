@@ -309,14 +309,18 @@
       }
     }
 
+    // 4. TOP SIDE: Row 3 — 6x Omron B3F-1052 + B32-1010 6mm round cap (13.0mm total H) + 5mm RGB LEDs
     const btnLabels = ['CHAR', 'MOVE', 'DIFF', 'TEXT', 'ALT', 'PRE'];
     const ledColors = ['#f59e0b', '#06b6d4', '#10b981', '#a855f7', '#3b82f6', '#f43f5e'];
     for (let i = 0; i < 6; i++) {
       const sx = ox(12.0 + i * 17.2);
       const sy = oy(76.0);
-      addBox(top, sx, sy, BT, 6.2, 6.2, 3.6, '#334155', 1.0);
-      addCylinder(top, sx, sy, BT + 3.6, 2.0, 5.5, '#e2e8f0', 10, btnLabels[i]);
-      addCylinder(top, sx, sy - 8.5, BT, 2.5, 7.5, ledColors[i], 10);
+      addBox(top, sx, sy, BT, 6.0, 6.0, 4.3, '#334155', 1.0);
+      addBox(top, sx, sy, BT + 4.3, 3.2, 3.2, 3.0, '#64748b', 1.0);
+      addCylinder(top, sx, sy, BT + 7.3, 3.0, 5.7, '#e2e8f0', 12, btnLabels[i]);
+      // 5mm RGB LED + bezel 8.5 mm above switch (~10.5 mm height to reach faceplate bezel)
+      addCylinder(top, sx, sy - 8.5, BT, 1.4, 4.5, '#94a3b8', 8);
+      addCylinder(top, sx, sy - 8.5, BT + 4.5, 2.5, 6.0, ledColors[i], 10);
     }
 
     const dx = ox(79.0), dy = oy(50.0);
