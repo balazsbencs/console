@@ -141,6 +141,7 @@ void rs_pedal_controls_tick(rs_pedal_controls *c,
             c->params.pad_alt = c->hardware_pad_active ? 1.0f : 0.0f;
             c->calibrating_pad = false;
             c->save_flash_ticks = 25;
+            c->preset_dirty = true;
         }
     }
 
@@ -202,6 +203,7 @@ void rs_pedal_controls_tick(rs_pedal_controls *c,
                 c->presets[c->active_preset] = c->params;
                 c->save_flash_ticks = 30;
                 c->btn_consumed[RS_BTN_PRE] = true;
+                c->preset_dirty = true;
             }
         } else if (was_down && !c->btn_consumed[RS_BTN_PRE]) {
             c->active_preset = (uint8_t)((c->active_preset + 1u) % RS_CTRL_PRESET_COUNT);

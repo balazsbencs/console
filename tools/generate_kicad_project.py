@@ -447,9 +447,9 @@ def write_kicad_pcb(path: str) -> None:
     ]
     for i, lbl in enumerate(btn_labels):
         sx = bx0 + 12.0 + i * 17.2
-        sy = by0 + 76.0
+        sy = by0 + 78.5
         add_fp("Button_Switch_THT:SW_PUSH_6mm", f"SW{i + 1}", lbl, sx, sy, "F.Cu", sw_pads)
-        add_fp("LED_THT:LED_D5.0mm-4_RGB", f"D{i + 1}", f"RGB_{lbl}", sx, sy - 8.5, "F.Cu", rgb_pads)
+        add_fp("LED_THT:LED_D5.0mm-4_RGB", f"D{i + 1}", f"RGB_{lbl}", sx, sy - 13.0, "F.Cu", rgb_pads)
 
     # Bottom Side: Daisy Seed 2x20-pin 2.54 mm headers (15.24 mm row spacing, 50.8 mm long)
     daisy_pads = []
@@ -839,6 +839,113 @@ def write_schematic_pdf(path: str) -> None:
     pdf.save(path)
 
 
+def write_drill_template_pdf(path: str) -> None:
+    """True 1:1 scale A4 portrait drill template PDF for Musikding 1590XX (121 x 145 mm)."""
+    MM = 72.0 / 25.4  # exact PDF points per millimeter
+    pdf = VectorPDF(width=210.0 * MM, height=297.0 * MM)
+
+    def circle(cx_pt, cy_pt, r_pt):
+        # 4-segment cubic Bezier circle approximation
+        k = 0.55228475 * r_pt
+        x, y = cx_pt, pdf._y(cy_pt)
+        pdf.cmds.append(
+            f"{x + r_pt:.2f} {y:.2f} m "
+            f"{x + r_pt:.2f} {y + k:.2f} {x + k:.2f} {y + r_pt:.2f} {x:.2f} {y + r_pt:.2f} c "
+            f"{x - k:.2f} {y + r_pt:.2f} {x - r_pt:.2f} {y + k:.2f} {x - r_pt:.2f} {y:.2f} c "
+            f"{x - r_pt:.2f} {y - k:.2f} {x - k:.2f} {y - r_pt:.2f} {x:.2f} {y - r_pt:.2f} c "
+            f"{x + k:.2f} {y - r_pt:.2f} {x + r_pt:.2f} {y - k:.2f} {x + r_pt:.2f} {y:.2f} c S"
+        )
+
+    def hole(origin_x_mm, origin_y_mm, x_mm, y_mm, dia_mm, label, label_above=False):
+        cx = (origin_x_mm + x_mm) * MM
+        cy = (origin_y_mm + y_mm) * MM
+        r = (dia_mm * 0.5) * MM
+        pdf.color_stroke(0.1, 0.1, 0.1)
+        pdf.line_width(0.8)
+        circle(cx, cy, r)
+        # Center-punch crosshair
+        pdf.color_stroke(0.8, 0.1, 0.1)
+        pdf.line_width(0.5)
+        cr = r + 2.2 * MM
+        pdf.line(cx - cr, cy, cx + cr, cy)
+        pdf.line(cx, cy - cr, cx, cy + cr)
+        pdf.color_fill(0.1, 0.1, 0.15)
+        ly = cy - r - 2.2 * MM if label_above else cy + r + 3.2 * MM
+        pdf.text(cx, ly, label, size=6.2, font="F2", align="center")
+
+    # White page
+    pdf.color_fill(1, 1, 1)
+    pdf.rect(0, 0, pdf.w, pdf.h, fill=True, stroke=False)
+
+    # Header
+    pdf.color_fill(0.1, 0.14, 0.22)
+    pdf.text(15 * MM, 14 * MM, "RETROPEDAL - MUSIKDING 1590XX TRUE 1:1 DRILL TEMPLATE (PRINT AT 100% / NO SCALING)", size=10.0, font="F2")
+    pdf.text(15 * MM, 20 * MM, "Enclosure: 121 x 145 x 39 mm | PCB: 110 x 98 mm centered horizontally, top edge 19.5 mm from north wall", size=7.8, font="F1")
+
+    # 50 mm Print Scale Calibration Ruler
+    rx, ry = 145 * MM, 25 * MM
+    pdf.color_stroke(0.0, 0.0, 0.0)
+    pdf.line_width(1.0)
+    pdf.line(rx, ry, rx + 50 * MM, ry)
+    for tick_mm in range(0, 51, 10):
+        tx = rx + tick_mm * MM
+        pdf.line(tx, ry - 2.5 * MM, tx, ry + 2.5 * MM)
+    pdf.color_fill(0.0, 0.0, 0.0)
+    pdf.text(rx + 25 * MM, ry + 5.8 * MM, "VERIFY SCALE: EXACTLY 50.0 mm", size=7.0, font="F2", align="center")
+
+    # --- TOP FACE (121 x 145 mm) centered horizontally on A4 (210 mm) ---
+    ox, oy = (210.0 - 121.0) / 2.0, 36.0
+    pdf.color_stroke(0.0, 0.0, 0.0)
+    pdf.line_width(1.2)
+    pdf.rect(ox * MM, oy * MM, 121.0 * MM, 145.0 * MM)
+    # Dashed PCB outline (110 x 98 mm, centered X -> +5.5 mm, Y -> +19.5 mm from top)
+    pcb_x, pcb_y = ox + 5.5, oy + 19.5
+    pdf.color_stroke(0.45, 0.55, 0.65)
+    pdf.line_width(0.5)
+    pdf.rect(pcb_x * MM, pcb_y * MM, 110.0 * MM, 98.0 * MM)
+    pdf.color_fill(0.35, 0.45, 0.55)
+    pdf.text((pcb_x + 2) * MM, (pcb_y + 4) * MM, "PCB OUTLINE (110 x 98 mm)", size=6.0, font="F1")
+
+    # 10x Alpha 9mm Pots (7.2 mm drill) — exact KiCad coords relative to PCB origin
+    pot_labels = ["CHAR", "MOVE", "DIFF", "TEXT", "MIX", "TILT", "DRIFT", "SENS", "ECHO", "OUT"]
+    for i, lbl in enumerate(pot_labels):
+        col, row = i % 5, i // 5
+        hole(pcb_x, pcb_y, 12.0 + col * 21.5, 22.0 + row * 26.0, 7.2, f"{lbl} (7.2)")
+
+    # 6x Omron B32-1010 Button Caps (6.5 mm drill) + 6x 5mm LED Bezels (8.0 mm drill, 13.0 mm above SW)
+    btn_labels = ["CHAR", "MOVE", "DIFF", "TEXT", "ALT", "PRE"]
+    for i, lbl in enumerate(btn_labels):
+        sx = 12.0 + i * 17.2
+        hole(pcb_x, pcb_y, sx, 78.5, 6.5, f"SW:{lbl} (6.5)")
+        hole(pcb_x, pcb_y, sx, 65.5, 8.0, "LED (8.0)", label_above=True)
+
+    # 2x Footswitches (12.2 mm drill) centered in bottom 27.5 mm clearance
+    hole(ox, oy, 121.0 / 2.0 - 28.0, 129.0, 12.2, "FS1 BYPASS (12.2)")
+    hole(ox, oy, 121.0 / 2.0 + 28.0, 129.0, 12.2, "FS2 CAPTURE (12.2)")
+
+    # --- NORTH / TOP WALL (121 x 35 mm) for 4x 1/4" Jacks + 9V DC ---
+    nx, ny = ox, 198.0
+    pdf.color_fill(0.1, 0.14, 0.22)
+    pdf.text(nx * MM, (ny - 3.5) * MM, "NORTH WALL (TOP EDGE - 121 x 35 mm): 4x 1/4\" JACKS + 9V DC", size=8.0, font="F2")
+    pdf.color_stroke(0.0, 0.0, 0.0)
+    pdf.line_width(1.2)
+    pdf.rect(nx * MM, ny * MM, 121.0 * MM, 35.0 * MM)
+    for jx, jlbl in [(18.5, "IN L (9.5)"), (38.5, "IN R (9.5)"), (82.5, "OUT L (9.5)"), (102.5, "OUT R (9.5)")]:
+        hole(nx, ny, jx, 18.0, 9.5, jlbl)
+    hole(nx, ny, 60.5, 18.0, 12.0, "9V DC (12.0)")
+
+    # Drill Bit Legend
+    ly = 248.0
+    pdf.color_fill(0.1, 0.14, 0.22)
+    pdf.text(15 * MM, ly * MM, "DRILL BIT SUMMARY (MM):", size=8.0, font="F2")
+    pdf.text(15 * MM, (ly + 5.5) * MM, "- 6.5 mm (6x): Omron B32-1010 6mm button caps (SW1-SW6)        - 9.5 mm (4x): 1/4\" stereo audio jacks (top wall)", size=7.2, font="F1")
+    pdf.text(15 * MM, (ly + 10.5) * MM, "- 7.2 mm (10x): Alpha 9mm vertical pots (RV1-RV10)             - 12.0 mm (1x): 9V DC barrel jack (top wall)", size=7.2, font="F1")
+    pdf.text(15 * MM, (ly + 15.5) * MM, "- 8.0 mm (6x): 5mm panel LED bezels (D1-D6, 13.0mm above SW)   - 12.2 mm (2x): Footswitches FS1 & FS2", size=7.2, font="F1")
+    pdf.text(15 * MM, (ly + 22.0) * MM, "Tip: Drill a 2.5 mm pilot hole at every red crosshair first, then step-drill to final diameter.", size=7.2, font="F2")
+
+    pdf.save(path)
+
+
 def write_readme(path: str) -> None:
     text = """# RetroPedal — KiCad 8/9 Hardware Project
 
@@ -870,6 +977,7 @@ def main():
     write_kicad_pcb(os.path.join(OUT_DIR, "RetroPedal.kicad_pcb"))
     write_bom(os.path.join(OUT_DIR, "RetroPedal-BOM.csv"))
     write_schematic_pdf(os.path.join(OUT_DIR, "RetroPedal-Schematic.pdf"))
+    write_drill_template_pdf(os.path.join(OUT_DIR, "RetroPedal-1590XX-Drill-Template.pdf"))
     write_readme(os.path.join(OUT_DIR, "README.md"))
     print("Generated KiCad project and schematic PDF in:", OUT_DIR)
 

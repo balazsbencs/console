@@ -75,6 +75,7 @@ typedef struct {
     uint8_t order_flash_ticks;
     uint8_t save_flash_ticks;
     uint16_t tick_counter;
+    bool preset_dirty; /* Set when a preset or pad calibration should be saved to QSPI */
 } rs_pedal_controls;
 
 void rs_pedal_controls_init(rs_pedal_controls *c);

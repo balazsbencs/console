@@ -1,5 +1,6 @@
 #include "daisy_seed.h"
 #include "lp5018.h"
+#include "util/PersistentStorage.h"
 
 extern "C" {
 #include "pedal_controls.h"
@@ -17,7 +18,22 @@ namespace {
 constexpr size_t kBlockSize = 64;
 constexpr float kSampleRate = 48000.0f;
 
+struct PresetFlashData {
+    uint32_t magic;
+    uint8_t active_preset;
+    uint8_t hardware_pad_active;
+    uint8_t reserved[2];
+    rs_pedal_params presets[RS_CTRL_PRESET_COUNT];
+
+    bool operator!=(const PresetFlashData &other) const {
+        return std::memcmp(this, &other, sizeof(*this)) != 0;
+    }
+};
+
+constexpr uint32_t kPresetMagic = 0x52504431u; /* "RPD1" */
+
 DaisySeed hw;
+PersistentStorage<PresetFlashData> g_storage(hw.qspi);
 I2CHandle i2c1;
 Lp5018Driver leds;
 GPIO pad_sel_gpio;
@@ -158,6 +174,24 @@ int main(void) {
     }
 
     rs_pedal_controls_init(&g_ctrl);
+
+    /* Load saved presets & pad calibration from Daisy QSPI Flash (offset 4 MB) */
+    PresetFlashData defaults{};
+    defaults.magic = kPresetMagic;
+    defaults.active_preset = 0;
+    defaults.hardware_pad_active = 0;
+    std::memcpy(defaults.presets, g_ctrl.presets, sizeof(defaults.presets));
+    g_storage.Init(defaults, 0x400000u);
+    const PresetFlashData &saved = g_storage.GetSettings();
+    if (saved.magic == kPresetMagic && saved.active_preset < RS_CTRL_PRESET_COUNT) {
+        std::memcpy(g_ctrl.presets, saved.presets, sizeof(g_ctrl.presets));
+        g_ctrl.active_preset = saved.active_preset;
+        g_ctrl.params = g_ctrl.presets[g_ctrl.active_preset];
+        g_ctrl.hardware_pad_active = saved.hardware_pad_active != 0;
+        g_ctrl.params.pad_alt = g_ctrl.hardware_pad_active ? 1.0f : 0.0f;
+        pad_sel_gpio.Write(g_ctrl.hardware_pad_active);
+    }
+
     g_param_slots[0] = g_ctrl.params;
     g_param_slots[1] = g_ctrl.params;
     g_active_slot.store(0, std::memory_order_release);
@@ -190,6 +224,17 @@ int main(void) {
 
             /* Drive ADG1436 hardware -12 dB line pad on D8 */
             pad_sel_gpio.Write(g_ctrl.hardware_pad_active);
+
+            /* Persist presets / pad state to QSPI Flash outside audio ISR */
+            if (g_ctrl.preset_dirty) {
+                g_ctrl.preset_dirty = false;
+                PresetFlashData &slot = g_storage.GetSettings();
+                slot.magic = kPresetMagic;
+                slot.active_preset = g_ctrl.active_preset;
+                slot.hardware_pad_active = g_ctrl.hardware_pad_active ? 1 : 0;
+                std::memcpy(slot.presets, g_ctrl.presets, sizeof(slot.presets));
+                g_storage.Save();
+            }
 
             /* Publish updated DSP params lock-free to audio callback */
             const int next_slot = 1 - g_active_slot.load(std::memory_order_relaxed);

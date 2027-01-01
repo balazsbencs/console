@@ -72,6 +72,7 @@ int main(void) {
     assert(!c.calibrating_pad);
     assert(c.hardware_pad_active);
     assert(c.params.pad_alt >= 0.5f);
+    assert(c.preset_dirty);
 
     /* 6. LED palette sanity */
     rs_rgb leds[6];

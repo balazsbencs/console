@@ -193,7 +193,7 @@ Wire the Daisy Seed 2×20-pin female headers in KiCad 1:1 to this table:
   * Vertical pitch between Row 1 and Row 2: **26 mm**
 * **Row 3 (Buttons + RGB LEDs, 22 mm below Row 2, 17.2 mm pitch):**
   * **Switches (`SW1–SW6`):** **Omron `B3F-1052`** (6×6 mm THT projected-stem) + **Omron `B32-1010`** 6 mm round snap-on cap → **13.0 mm** total height above PCB (pokes ~4.5 mm cleanly above the 1590XX lid; drill **6.5 mm** holes).
-  * **RGB LEDs (`D1–D6`):** 5 mm diffused common-anode RGB LEDs centered **8.5 mm** above each button, soldered at ~8.5 mm standoff into 5 mm panel bezels (**8.0 mm** drill).
+  * **RGB LEDs (`D1–D6`):** 5 mm diffused common-anode RGB LEDs centered **13.0 mm** above each button (5.75 mm solid aluminum bridge between 8.0 mm bezel hole and 6.5 mm cap hole), soldered at ~8.5 mm standoff into 5 mm panel bezels (**8.0 mm** drill).
 * **Clearances inside 1590XX (145 × 121 mm external, ~139 × 115 mm internal):**
   * Top margin: ~18–20 mm for 4× 1/4" jacks + 9V DC jack
   * Bottom margin: ~26–28 mm for `FS1` (Relay Bypass), `FS2` (`CAPTURE`), and your separate relay bypass module
