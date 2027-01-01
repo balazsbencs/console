@@ -177,10 +177,11 @@ void rs_pedal_destroy(rs_pedal_engine *e) {
     free(e);
 }
 
-static void apply_module_params(rs_pedal_engine *e) {
+static bool apply_module_params(rs_pedal_engine *e) {
     const rs_pedal_params *p = &e->params;
     const float drift = p->drift;
     const float drift_mod = e->drift_value * drift;
+    bool ok = true;
 
     /* 1. Character (Distort v2) */
     {
@@ -212,9 +213,9 @@ static void apply_module_params(rs_pedal_engine *e) {
             .enabled = p->char_mode != RS_PEDAL_CHAR_OFF && p->char_amount > 0.001f,
             .cut = false,
         };
-        (void)rs_dist_v2_tube_set_model(e->dist, model, drift * 0.5f);
-        (void)rs_dist_v2_tube_set_overload(e->dist, p->char_mode == RS_PEDAL_CHAR_HEAVY ? 0.65f : 0.2f);
-        (void)rs_dist_v2_tube_set(e->dist, &dp);
+        ok &= rs_dist_v2_tube_set_model(e->dist, model, drift * 0.5f);
+        ok &= rs_dist_v2_tube_set_overload(e->dist, p->char_mode == RS_PEDAL_CHAR_HEAVY ? 0.65f : 0.2f);
+        ok &= rs_dist_v2_tube_set(e->dist, &dp);
     }
 
     /* 2. Movement (Wobble / Doubler / Warped; Tremolo runs separately) */
@@ -222,8 +223,8 @@ static void apply_module_params(rs_pedal_engine *e) {
         retro_wobble_params wp = retro_wobble_defaults();
         wp.enable = (p->move_mode >= RS_PEDAL_MOVE_WOW && p->move_mode <= RS_PEDAL_MOVE_WARPED &&
                      p->move_amount > 0.001f) ? 1.0f : 0.0f;
-        wp.lfo_noise = e->drift_value;
-        wp.noise_scale = drift * 0.6f;
+        wp.lfo_noise = clampf(e->drift_value, -1.0f, 1.0f);
+        wp.noise_scale = clampf(drift * 0.6f, 0.0f, 1.0f);
 
         if (p->move_mode == RS_PEDAL_MOVE_WOW) {
             wp.wow_depth = p->move_amount * 0.55f;
@@ -265,7 +266,7 @@ static void apply_module_params(rs_pedal_engine *e) {
             };
             (void)retro_wobble_set_waveform(e->wobble, &wave);
         }
-        (void)retro_wobble_set(e->wobble, &wp);
+        ok &= retro_wobble_set(e->wobble, &wp) != 0;
     }
 
     /* 3. Diffusion (Space algorithmic reverb; Echo runs in process_slot) */
@@ -280,19 +281,21 @@ static void apply_module_params(rs_pedal_engine *e) {
             sp.dampen_hz = 2500.0f + (1.0f - p->tilt) * 4500.0f;
             sp.soften_hz = 6000.0f;
             sp.pre_delay_ms = p->echo_time * 60.0f;
-            sp.stereo_detune = 0.25f + drift * 0.45f;
-            sp.allpass = 0.55f;
+            sp.stereo_detune = clampf(0.25f + drift * 0.45f, 0.0f, 1.0f);
+            sp.allpass = 0.0f; /* Tighter room diffusion */
+            sp.reverb_mode = 0.0f;
         } else {
             sp.decay = 0.45f + p->diff_alt * 0.50f;
             sp.dampen_hz = 1800.0f + (1.0f - p->tilt) * 5000.0f;
             sp.soften_hz = 4500.0f;
             sp.pre_delay_ms = 15.0f + p->echo_time * 120.0f;
-            sp.stereo_detune = 0.55f + drift * 0.40f;
-            sp.allpass = 0.78f;
+            sp.stereo_detune = clampf(0.55f + drift * 0.40f, 0.0f, 1.0f);
+            sp.allpass = 1.0f; /* Lush hall allpass diffusion */
+            sp.reverb_mode = 1.0f;
         }
-        sp.pre_wobble_amount = drift * 0.35f;
-        sp.pre_wobble_noise = e->drift_value;
-        (void)retro_space_set(e->space, &sp);
+        sp.pre_wobble_amount = clampf(drift * 0.35f, 0.0f, 1.0f);
+        sp.pre_wobble_noise = clampf(e->drift_value, -1.0f, 1.0f);
+        ok &= retro_space_set(e->space, &sp) != 0;
     }
 
     /* 4. Texture (Magnetic v2 / Bitcolor) */
@@ -306,62 +309,68 @@ static void apply_module_params(rs_pedal_engine *e) {
         mp.warp = 0.5f;
         mp.morph = 0.0f;
         if (p->text_mode == RS_PEDAL_TEXT_CASSETTE) {
-            /* Warm aging cassette: subtle flutter, dynamic HF wear roll-off, gentle stereo drift */
-            mp.depth = p->text_amount * 0.14f;
-            mp.depth_steer = clampf(e->drift_value * 0.65f, -1.0f, 1.0f);
-            mp.rate_hz = 1.2f + p->text_alt * 4.5f;
+            /* Warm aging cassette: mostly dynamic HF head-wear (filter_xfade ~0.85),
+               subtle stereo drift, minimal volume tremolo, rare soft dropouts */
+            mp.depth = p->text_amount * 0.08f;
+            mp.depth_steer = clampf(e->drift_value * 0.70f, -1.0f, 1.0f);
+            mp.rate_hz = 1.0f + p->text_alt * 3.5f;
             mp.stereo_phase = 0.25f;
-            mp.wear_depth = p->text_amount * 0.55f;
+            mp.wear_depth = p->text_amount * 0.60f;
             mp.wear_gain = clampf(e->wear_value * (0.45f + p->text_amount * 0.45f), -1.0f, 1.0f);
-            mp.wear_pan = clampf(e->drift_value * 0.55f, -1.0f, 1.0f);
-            mp.dropout_amount = p->text_amount * 0.20f + drift * 0.15f;
-            mp.dropout_steer = clampf(0.5f + 0.5f * e->drop_value, 0.0f, 1.0f);
+            mp.wear_pan = clampf(e->drift_value * 0.50f, -1.0f, 1.0f);
+            mp.dropout_amount = p->text_amount * 0.25f;
+            /* Higher dropout_amount pushes random dips closer to dropout_max threshold */
+            mp.dropout_steer = clampf(1.0f - (p->text_amount * 0.55f + drift * 0.25f) * fabsf(e->drop_value), 0.0f, 1.0f);
             mp.dropout_min = 0.06f;
             mp.dropout_max = 0.22f;
-            mp.filter_xfade = 0.35f + p->text_amount * 0.45f;
-            mp.min_hz = 900.0f + (1.0f - p->text_alt) * 2400.0f;
+            mp.filter_xfade = 0.75f + p->text_amount * 0.20f;
+            mp.min_hz = 1000.0f + (1.0f - p->text_alt) * 2800.0f;
             mp.q = 0.707f;
         } else if (p->text_mode == RS_PEDAL_TEXT_BROKEN) {
-            /* Malfunctioning tape: deeper random dropouts, heavy HF wear & erratic stereo skew */
-            mp.depth = p->text_amount * 0.28f;
+            /* Malfunctioning tape: sporadic deeper dropouts, murky HF loss, stereo skew */
+            mp.depth = p->text_amount * 0.18f;
             mp.depth_steer = clampf(e->drift_value * 0.85f, -1.0f, 1.0f);
-            mp.rate_hz = 2.0f + p->text_alt * 9.0f;
+            mp.rate_hz = 1.5f + p->text_alt * 6.5f;
             mp.stereo_phase = 0.40f;
             mp.wear_depth = p->text_amount * 0.85f;
-            mp.wear_gain = clampf(e->wear_value * (0.65f + p->text_amount * 0.35f), -1.0f, 1.0f);
+            mp.wear_gain = clampf(e->wear_value * (0.60f + p->text_amount * 0.40f), -1.0f, 1.0f);
             mp.wear_pan = clampf(e->drift_value * 0.90f, -1.0f, 1.0f);
-            mp.dropout_amount = clampf(0.25f + p->text_amount * 0.65f + drift * 0.10f, 0.0f, 1.0f);
-            mp.dropout_steer = clampf(0.5f + 0.5f * e->drop_value, 0.0f, 1.0f);
+            mp.dropout_amount = clampf(0.15f + p->text_amount * 0.75f + drift * 0.10f, 0.0f, 1.0f);
+            mp.dropout_steer = clampf(1.0f - (0.35f + p->text_amount * 0.65f) * fabsf(e->drop_value), 0.0f, 1.0f);
             mp.dropout_min = 0.04f;
-            mp.dropout_max = 0.35f;
-            mp.filter_xfade = 0.55f + p->text_amount * 0.40f;
+            mp.dropout_max = 0.38f;
+            mp.filter_xfade = 0.55f + p->text_amount * 0.30f;
             mp.min_hz = 450.0f + (1.0f - p->text_alt) * 1600.0f;
             mp.q = 0.85f;
         }
-        (void)rs_magnetic_v2_set(e->magnetic, &mp);
+        ok &= rs_magnetic_v2_set(e->magnetic, &mp) != 0;
 
         retro_digital_params dig = retro_digital_defaults();
         dig.normalized = 1.0f;
+        dig.bits = 0.0f;
+        dig.rate = 0.0f;
         if (p->text_mode == RS_PEDAL_TEXT_BITCOLOR) {
-            dig.bits = clampf(p->text_amount * 0.85f, 0.0f, 1.0f);
-            dig.rate = clampf(p->text_amount * (0.35f + p->text_alt * 0.60f), 0.0f, 1.0f);
-            dig.smooth = 0.20f + (1.0f - p->text_alt) * 0.45f;
-            dig.mix = p->text_amount > 0.001f ? 1.0f : 0.0f;
+            /* Smooth musical sweep: 0=clean 24b/44.1k, 1=gritty ~4b/~400Hz */
+            dig.bits = clampf(p->text_amount * 0.72f, 0.0f, 1.0f);
+            dig.rate = clampf(p->text_amount * (0.12f + p->text_alt * 0.42f), 0.0f, 1.0f);
+            dig.smooth = 0.20f + (1.0f - p->text_alt) * 0.50f;
+            dig.mix = p->text_amount > 0.001f ? clampf(0.25f + p->text_amount * 0.75f, 0.0f, 1.0f) : 0.0f;
             dig.feedback = 0.0f;
             dig.stereo = 0.5f;
         } else if (p->text_mode == RS_PEDAL_TEXT_INTERFERENCE) {
-            dig.bits = clampf(0.35f + p->text_amount * 0.55f, 0.0f, 1.0f);
-            dig.rate = clampf(0.45f + p->text_amount * 0.50f, 0.0f, 1.0f);
-            dig.smooth = 0.05f;
+            /* Glitchy aliased digital interference that scales smoothly from 0% */
+            dig.bits = clampf(p->text_amount * 0.65f, 0.0f, 1.0f);
+            dig.rate = clampf(p->text_amount * (0.18f + p->text_alt * 0.45f), 0.0f, 1.0f);
+            dig.smooth = 0.05f + (1.0f - p->text_alt) * 0.15f;
             dig.mix = p->text_amount;
-            dig.feedback = 0.25f + p->text_alt * 0.45f;
-            dig.mod_rate = 0.3f + p->text_alt * 0.6f;
-            dig.mod_depth = 0.25f + drift * 0.65f;
+            dig.feedback = clampf(p->text_amount * (0.20f + p->text_alt * 0.45f), 0.0f, 1.0f);
+            dig.mod_rate = 0.25f + p->text_alt * 0.65f;
+            dig.mod_depth = clampf(p->text_amount * (0.25f + drift * 0.60f), 0.0f, 1.0f);
             dig.stereo = 0.85f;
         } else {
             dig.mix = 0.0f;
         }
-        (void)retro_digital_set(&e->digital, &dig);
+        ok &= retro_digital_set(&e->digital, &dig) != 0;
     }
 
     /* 5. Master EQ (Tilt + HP/LP sweep) & Dynamics & Width */
@@ -391,6 +400,7 @@ static void apply_module_params(rs_pedal_engine *e) {
         rs_master_dynamics_v2_set(&e->dynamics, p->squash_alt);
         e->width.target = p->width_alt * 2.0f;
     }
+    return ok;
 }
 
 bool rs_pedal_prepare(rs_pedal_engine *e, float sample_rate, bool oversampling) {
@@ -519,7 +529,7 @@ bool rs_pedal_set(rs_pedal_engine *e, const rs_pedal_params *params) {
 
     e->params = p;
     if (e->prepared) {
-        apply_module_params(e);
+        return apply_module_params(e);
     }
     return true;
 }

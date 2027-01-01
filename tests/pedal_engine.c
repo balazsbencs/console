@@ -70,12 +70,18 @@ static void test_dsp_modes(void) {
         assert(rms_stereo(out_l, out_r, N) > 0.01f);
     }
     for (unsigned m = 1; m < RS_PEDAL_TEXT_COUNT; ++m) {
-        p = rs_pedal_defaults();
-        p.char_mode = 0; p.move_mode = 0; p.diff_mode = 0;
-        p.text_mode = m; p.text_amount = 0.6f;
-        assert(rs_pedal_set(e, &p));
-        rs_pedal_process(e, in_l, in_r, out_l, out_r, N);
-        assert(rms_stereo(out_l, out_r, N) > 0.01f);
+        const float corners[3] = {0.0f, 0.5f, 1.0f};
+        for (int c = 0; c < 3; ++c) {
+            p = rs_pedal_defaults();
+            p.char_mode = 0; p.move_mode = 0; p.diff_mode = 0;
+            p.text_mode = m;
+            p.text_amount = corners[c];
+            p.text_alt = corners[2 - c];
+            p.drift = corners[c];
+            assert(rs_pedal_set(e, &p));
+            rs_pedal_process(e, in_l, in_r, out_l, out_r, N);
+            assert(rms_stereo(out_l, out_r, N) > 0.005f);
+        }
     }
 
     /* Test all 24 reorderings + Capture freeze */
