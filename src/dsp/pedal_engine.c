@@ -66,7 +66,11 @@ struct rs_pedal_engine {
     float vinyl_hp[2];
     float vinyl_env;
     rs_noisegen drift_gen;
+    rs_noisegen wear_gen;
+    rs_noisegen drop_gen;
     float drift_value;
+    float wear_value;
+    float drop_value;
 
     /* Order-switch anti-click fade */
     unsigned active_order;
@@ -297,20 +301,42 @@ static void apply_module_params(rs_pedal_engine *e) {
         bool use_mag = (p->text_mode == RS_PEDAL_TEXT_CASSETTE || p->text_mode == RS_PEDAL_TEXT_BROKEN) &&
                        p->text_amount > 0.001f;
         mp.enabled = use_mag ? 1.0f : 0.0f;
+        mp.wear_stereo = 1.0f;
+        mp.shape = 0; /* Smooth sine for subtle flutter */
+        mp.warp = 0.5f;
+        mp.morph = 0.0f;
         if (p->text_mode == RS_PEDAL_TEXT_CASSETTE) {
-            mp.depth = p->text_amount * 0.45f;
-            mp.rate_hz = 0.4f + p->text_alt * 2.8f;
-            mp.wear_depth = p->text_amount * 0.65f;
-            mp.wear_gain = 0.35f + p->text_alt * 0.45f;
-            mp.wear_stereo = 0.4f;
-            mp.dropout_amount = p->text_amount * 0.25f + drift * 0.15f;
-        } else {
-            mp.depth = p->text_amount * 0.80f;
-            mp.rate_hz = 0.8f + p->text_alt * 5.0f;
-            mp.wear_depth = p->text_amount * 0.90f;
-            mp.wear_gain = 0.65f;
-            mp.wear_stereo = 0.75f;
-            mp.dropout_amount = clampf(p->text_amount * 0.75f + drift * 0.25f, 0.0f, 1.0f);
+            /* Warm aging cassette: subtle flutter, dynamic HF wear roll-off, gentle stereo drift */
+            mp.depth = p->text_amount * 0.14f;
+            mp.depth_steer = clampf(e->drift_value * 0.65f, -1.0f, 1.0f);
+            mp.rate_hz = 1.2f + p->text_alt * 4.5f;
+            mp.stereo_phase = 0.25f;
+            mp.wear_depth = p->text_amount * 0.55f;
+            mp.wear_gain = clampf(e->wear_value * (0.45f + p->text_amount * 0.45f), -1.0f, 1.0f);
+            mp.wear_pan = clampf(e->drift_value * 0.55f, -1.0f, 1.0f);
+            mp.dropout_amount = p->text_amount * 0.20f + drift * 0.15f;
+            mp.dropout_steer = clampf(0.5f + 0.5f * e->drop_value, 0.0f, 1.0f);
+            mp.dropout_min = 0.06f;
+            mp.dropout_max = 0.22f;
+            mp.filter_xfade = 0.35f + p->text_amount * 0.45f;
+            mp.min_hz = 900.0f + (1.0f - p->text_alt) * 2400.0f;
+            mp.q = 0.707f;
+        } else if (p->text_mode == RS_PEDAL_TEXT_BROKEN) {
+            /* Malfunctioning tape: deeper random dropouts, heavy HF wear & erratic stereo skew */
+            mp.depth = p->text_amount * 0.28f;
+            mp.depth_steer = clampf(e->drift_value * 0.85f, -1.0f, 1.0f);
+            mp.rate_hz = 2.0f + p->text_alt * 9.0f;
+            mp.stereo_phase = 0.40f;
+            mp.wear_depth = p->text_amount * 0.85f;
+            mp.wear_gain = clampf(e->wear_value * (0.65f + p->text_amount * 0.35f), -1.0f, 1.0f);
+            mp.wear_pan = clampf(e->drift_value * 0.90f, -1.0f, 1.0f);
+            mp.dropout_amount = clampf(0.25f + p->text_amount * 0.65f + drift * 0.10f, 0.0f, 1.0f);
+            mp.dropout_steer = clampf(0.5f + 0.5f * e->drop_value, 0.0f, 1.0f);
+            mp.dropout_min = 0.04f;
+            mp.dropout_max = 0.35f;
+            mp.filter_xfade = 0.55f + p->text_amount * 0.40f;
+            mp.min_hz = 450.0f + (1.0f - p->text_alt) * 1600.0f;
+            mp.q = 0.85f;
         }
         (void)rs_magnetic_v2_set(e->magnetic, &mp);
 
@@ -412,6 +438,8 @@ bool rs_pedal_prepare(rs_pedal_engine *e, float sample_rate, bool oversampling) 
     if (e->fade_length < 64) e->fade_length = 64;
 
     rs_noisegen_set_params(&e->drift_gen, 1.0f, 0.55f, 0.85f, 0.5f, true, sample_rate / (float)PEDAL_BLOCK);
+    rs_noisegen_set_params(&e->wear_gen,  1.0f, 0.45f, 0.70f, 0.4f, true, sample_rate / (float)PEDAL_BLOCK);
+    rs_noisegen_set_params(&e->drop_gen,  1.0f, 0.75f, 0.35f, 0.25f, true, sample_rate / (float)PEDAL_BLOCK);
     e->prepared = true;
     rs_pedal_reset(e);
     apply_module_params(e);
@@ -432,7 +460,11 @@ void rs_pedal_reset(rs_pedal_engine *e) {
     rs_master_clip_reset(&e->clip);
     rs_stereo_width_reset(&e->width);
     rs_noisegen_reset(&e->drift_gen, 0x51a7);
+    rs_noisegen_reset(&e->wear_gen,  0x2b91);
+    rs_noisegen_reset(&e->drop_gen,  0x7c3d);
     e->drift_value = 0.0f;
+    e->wear_value = 0.0f;
+    e->drop_value = 0.0f;
     e->trem_phase = 0.0f;
     e->vinyl_lp[0] = e->vinyl_lp[1] = 0.0f;
     e->vinyl_hp[0] = e->vinyl_hp[1] = 0.0f;
@@ -692,8 +724,10 @@ void rs_pedal_process(rs_pedal_engine *e,
         size_t n = frames - offset;
         if (n > PEDAL_BLOCK) n = PEDAL_BLOCK;
 
-        /* Advance global drift LFO once per 64-frame block */
+        /* Advance global drift & organic tape wear/dropout LFOs once per 64-frame block */
         e->drift_value = rs_noisegen_get_value(&e->drift_gen);
+        e->wear_value = rs_noisegen_get_value(&e->wear_gen);
+        e->drop_value = rs_noisegen_get_value(&e->drop_gen);
         apply_module_params(e);
 
         for (size_t i = 0; i < n; ++i) {
