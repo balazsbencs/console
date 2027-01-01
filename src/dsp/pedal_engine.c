@@ -58,6 +58,7 @@ struct rs_pedal_engine {
     rs_master_dynamics_v2 dynamics;
     rs_master_clip clip;
     rs_stereo_width width;
+    rs_dist_delay dry_delay;
 
     /* Lightweight built-in extras (Tremolo, Vinyl noise, Drift LFO) */
     float trem_phase;
@@ -398,7 +399,8 @@ static bool apply_module_params(rs_pedal_engine *e) {
         };
         rs_master_eq_set(&e->eq, &eqp);
         rs_master_dynamics_v2_set(&e->dynamics, p->squash_alt);
-        e->width.target = p->width_alt * 2.0f;
+        e->width.target = p->width_alt;
+        e->clip.target = 0.75f;
     }
     return ok;
 }
@@ -469,6 +471,7 @@ void rs_pedal_reset(rs_pedal_engine *e) {
     rs_master_dynamics_v2_reset(&e->dynamics);
     rs_master_clip_reset(&e->clip);
     rs_stereo_width_reset(&e->width);
+    e->dry_delay = (rs_dist_delay){0};
     rs_noisegen_reset(&e->drift_gen, 0x51a7);
     rs_noisegen_reset(&e->wear_gen,  0x2b91);
     rs_noisegen_reset(&e->drop_gen,  0x7c3d);
@@ -615,7 +618,9 @@ static void process_slot(rs_pedal_engine *e, unsigned slot, float *left, float *
                     .high = 3200.0f + p->tilt * 10000.0f,
                     .scrub = 0.0f,
                     .flux_scale = p->drift * 0.6f,
-                    .grains = p->diff_mode == RS_PEDAL_DIFF_COLLAGE ? (0.25f + p->grain_alt * 0.75f) : 0.0f,
+                    .grains = p->diff_mode == RS_PEDAL_DIFF_COLLAGE
+                                  ? (0.25f + p->grain_alt * 0.75f)
+                                  : (p->diff_mode == RS_PEDAL_DIFF_REVERSE ? 0.85f : 0.0f),
                     .pitch = p->diff_mode == RS_PEDAL_DIFF_COLLAGE ? ((p->grain_alt - 0.5f) * 12.0f) : 0.0f,
                     .reverse = p->diff_mode == RS_PEDAL_DIFF_REVERSE,
                     .invert = false,
@@ -790,6 +795,15 @@ void rs_pedal_process(rs_pedal_engine *e,
             }
         }
         rs_master_clip_process(&e->clip, true, wet_l, wet_r, n);
+
+        /* Dry/Wet latency alignment (prevents comb filtering when oversampling + mix < 100%) */
+        unsigned wet_latency = e->clip.oversampling.latency;
+        if (e->params.char_mode != RS_PEDAL_CHAR_OFF && e->params.char_amount > 0.001f) {
+            wet_latency += rs_dist_v2_tube_latency(e->dist);
+        }
+        if (wet_latency > 0) {
+            rs_dist_delay_process(&e->dry_delay, wet_latency, dry_l, dry_r, n);
+        }
 
         /* Dry/Wet Mix + Master Output Level */
         const float mix = e->params.mix;
