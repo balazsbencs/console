@@ -186,14 +186,14 @@ Wire the Daisy Seed 2×20-pin female headers in KiCad 1:1 to this table:
 
 ## 5. 1590XX PCB Mechanical & Layout Checklist
 
-* **PCB Dimensions:** `110 mm × 98 mm`, 1.6 mm FR-4, **4-layer** (`Sig / GND / PWR / Sig`).
+* **PCB Dimensions:** `98 mm × 92 mm` (`≤ 100 × 100 mm` JLCPCB $2 4-layer tier), 1.6 mm FR-4, **4-layer** (`Sig / GND / PWR / Sig`).
 * **Knob Grid (Top Side):**
   * 2 rows × 5 columns of **Alpha 9 mm vertical 10kB pots**
-  * Horizontal pitch: **21.5 mm** (spans 86 mm centered on 110 mm PCB — fits up to 17–19 mm knobs comfortably)
-  * Vertical pitch between Row 1 and Row 2: **26 mm**
-* **Row 3 (Buttons + RGB LEDs, 22 mm below Row 2, 17.2 mm pitch):**
-  * **Switches (`SW1–SW6`):** **Omron `B3F-1052`** (6×6 mm THT projected-stem) + **Omron `B32-1010`** 6 mm round snap-on cap → **13.0 mm** total height above PCB (pokes ~4.5 mm cleanly above the 1590XX lid; drill **6.5 mm** holes).
-  * **RGB LEDs (`D1–D6`):** 5 mm diffused common-anode RGB LEDs centered **13.0 mm** above each button (5.75 mm solid aluminum bridge between 8.0 mm bezel hole and 6.5 mm cap hole), soldered at ~8.5 mm standoff into 5 mm panel bezels (**8.0 mm** drill).
+  * Horizontal pitch: **19.5 mm** (spans 78 mm centered on 98 mm PCB — fits 15–16 mm knobs comfortably)
+  * Vertical pitch between Row 1 (`Y = 20 mm`) and Row 2 (`Y = 44 mm`): **24 mm** (leaves a clean corridor for the bottom-side Daisy Seed 2×20 socket at `Y = 32 mm` with 4.38 mm clearance on both sides!)
+* **Row 3 (Buttons + RGB LEDs, `15.6 mm` pitch):**
+  * **Switches (`SW1–SW6` at `Y = 74.5 mm`):** **Omron `B3F-1052`** (6×6 mm THT projected-stem) + **Omron `B32-1010`** 6 mm round snap-on cap → **13.0 mm** total height above PCB (pokes ~4.5 mm cleanly above the 1590XX lid; drill **6.5 mm** holes).
+  * **RGB LEDs (`D1–D6` at `Y = 62.0 mm`):** 5 mm diffused common-anode RGB LEDs centered **12.5 mm** above each button (5.25 mm solid aluminum bridge between 8.0 mm bezel hole and 6.5 mm cap hole), soldered at ~8.5 mm standoff into 5 mm panel bezels (**8.0 mm** drill).
 * **Clearances inside 1590XX (145 × 121 mm external, ~139 × 115 mm internal):**
   * Top margin: ~18–20 mm for 4× 1/4" jacks + 9V DC jack
   * Bottom margin: ~26–28 mm for `FS1` (Relay Bypass), `FS2` (`CAPTURE`), and your separate relay bypass module

@@ -355,11 +355,11 @@ def write_kicad_sch(path: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3. KiCad 8/9 4-Layer PCB (.kicad_pcb) — 110 x 98 mm for 1590XX
+# 3. KiCad 8/9 4-Layer PCB (.kicad_pcb) — 98 x 92 mm (<=100x100 JLCPCB tier) for 1590XX
 # ---------------------------------------------------------------------------
 def write_kicad_pcb(path: str) -> None:
-    # Board origin at (50, 50) mm -> spans X: 50..160 (110 mm), Y: 50..148 (98 mm)
-    bx0, by0, bw, bh = 50.0, 50.0, 110.0, 98.0
+    # Board origin at (50, 50) mm -> spans X: 50..148 (98 mm), Y: 50..142 (92 mm)
+    bx0, by0, bw, bh = 50.0, 50.0, 98.0, 92.0
     lines = [
         '(kicad_pcb (version 20240108) (generator "RetroPedalGenerator") (generator_version "1.0")',
         '  (general (thickness 1.6) (legacy_teardrops no))',
@@ -387,13 +387,13 @@ def write_kicad_pcb(path: str) -> None:
         '  (net 6 "+5V_LED")',
         '  (net 7 "3V3D")',
         '  (net 8 "3V3A")',
-        # Board outline (110 x 98 mm)
+        # Board outline (98 x 92 mm)
         f'  (gr_rect (start {bx0:.2f} {by0:.2f}) (end {bx0 + bw:.2f} {by0 + bh:.2f}) (stroke (width 0.15) (type solid)) (fill none) (layer "Edge.Cuts") (uuid "{uid("edge_rect")}"))',
         # Analog / Digital partition guide on F.Fab
-        f'  (gr_line (start {bx0 + 48.0:.2f} {by0 + 2.0:.2f}) (end {bx0 + 48.0:.2f} {by0 + bh - 2.0:.2f}) (stroke (width 0.2) (type dash)) (layer "F.Fab") (uuid "{uid("zone_div")}"))',
-        f'  (gr_text "ANALOG ZONE (L/R +/-9VA)" (at {bx0 + 24.0:.2f} {by0 + 5.0:.2f} 0) (layer "F.Fab") (uuid "{uid("z_ana")}") (effects (font (size 1.5 1.5) (thickness 0.25))))',
-        f'  (gr_text "DIGITAL ZONE (DAISY + LEDs)" (at {bx0 + 79.0:.2f} {by0 + 5.0:.2f} 0) (layer "F.Fab") (uuid "{uid("z_dig")}") (effects (font (size 1.5 1.5) (thickness 0.25))))',
-        f'  (gr_text "RetroPedal v1.0 (1590XX 110x98mm)" (at {bx0 + 55.0:.2f} {by0 + bh - 4.0:.2f} 0) (layer "B.SilkS") (uuid "{uid("title_b")}") (effects (font (size 1.8 1.8) (thickness 0.3)) (justify mirror)))',
+        f'  (gr_line (start {bx0 + 38.0:.2f} {by0 + 2.0:.2f}) (end {bx0 + 38.0:.2f} {by0 + bh - 2.0:.2f}) (stroke (width 0.2) (type dash)) (layer "F.Fab") (uuid "{uid("zone_div")}"))',
+        f'  (gr_text "ANALOG (+/-9VA)" (at {bx0 + 19.0:.2f} {by0 + 3.5:.2f} 0) (layer "F.Fab") (uuid "{uid("z_ana")}") (effects (font (size 1.4 1.4) (thickness 0.22))))',
+        f'  (gr_text "DIGITAL (DAISY + LP5018)" (at {bx0 + 68.0:.2f} {by0 + 3.5:.2f} 0) (layer "F.Fab") (uuid "{uid("z_dig")}") (effects (font (size 1.4 1.4) (thickness 0.22))))',
+        f'  (gr_text "RetroPedal v1.0 (98x92mm)" (at {bx0 + 49.0:.2f} {by0 + bh - 3.5:.2f} 0) (layer "B.SilkS") (uuid "{uid("title_b")}") (effects (font (size 1.6 1.6) (thickness 0.28)) (justify mirror)))',
     ]
 
     def add_fp(fp_name, ref, val, x, y, layer, pads, rot=0):
@@ -408,15 +408,15 @@ def write_kicad_pcb(path: str) -> None:
                 lines.append(f'    (pad "{pnum}" smd {shape} (at {px:.2f} {py:.2f}) (size {sx:.2f} {sy:.2f}) (layers {mlayer}) (uuid "{uid(f"pad_{ref}_{pnum}")}"))')
         lines.append('  )')
 
-    # 4x M3 Mounting Holes (4.5 mm inset from corners)
+    # 4x M3 Mounting Holes (4.0 mm inset from corners)
     for idx, (mx, my) in enumerate([
-        (bx0 + 4.5, by0 + 4.5), (bx0 + bw - 4.5, by0 + 4.5),
-        (bx0 + 4.5, by0 + bh - 4.5), (bx0 + bw - 4.5, by0 + bh - 4.5),
+        (bx0 + 4.0, by0 + 4.0), (bx0 + bw - 4.0, by0 + 4.0),
+        (bx0 + 4.0, by0 + bh - 4.0), (bx0 + bw - 4.0, by0 + bh - 4.0),
     ], start=1):
         add_fp("MountingHole:MountingHole_3.2mm_M3", f"H{idx}", "M3", mx, my, "F.Cu",
-               [("1", "thru_hole", "circle", 0, 0, 5.5, 5.5, 3.2)])
+               [("1", "thru_hole", "circle", 0, 0, 5.2, 5.2, 3.2)])
 
-    # 10x Alpha 9mm Vertical Pots (Top Side — 2 rows x 5 cols, 21.5 mm X pitch, 26 mm Y pitch)
+    # 10x Alpha 9mm Vertical Pots (Top Side — 2 rows x 5 cols, 19.5 mm X pitch, 24.0 mm Y pitch)
     pot_labels = ["CHAR", "MOVE", "DIFF", "TEXT", "MIX", "TILT", "DRIFT", "SENS", "ECHO", "OUT"]
     pot_pads = [
         ("1", "thru_hole", "circle", -2.5, 0, 1.7, 1.7, 1.0),
@@ -426,12 +426,12 @@ def write_kicad_pcb(path: str) -> None:
     for i, lbl in enumerate(pot_labels):
         col = i % 5
         row = i // 5
-        px = bx0 + 12.0 + col * 21.5
-        py = by0 + 22.0 + row * 26.0
+        px = bx0 + 10.0 + col * 19.5
+        py = by0 + 20.0 + row * 24.0
         add_fp("Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical",
                f"RV{i + 1}", lbl, px, py, "F.Cu", pot_pads)
 
-    # Row 3: 6x Tactile Switches + 6x Common-Anode RGB LEDs (Top Side)
+    # Row 3: 6x Omron B3F-1052 + 6x Common-Anode RGB LEDs (15.6 mm X pitch, 12.5 mm LED-to-SW)
     btn_labels = ["CHAR", "MOVE", "DIFF", "TEXT", "ALT", "PRE"]
     sw_pads = [
         ("1", "thru_hole", "circle", -3.25, -2.25, 1.8, 1.8, 1.0),
@@ -440,27 +440,27 @@ def write_kicad_pcb(path: str) -> None:
         ("4", "thru_hole", "circle", 3.25, 2.25, 1.8, 1.8, 1.0),
     ]
     rgb_pads = [
-        ("1", "thru_hole", "rect", -1.905, 0, 1.4, 1.4, 0.8),
-        ("2", "thru_hole", "circle", -0.635, 0, 1.4, 1.4, 0.8),
-        ("3", "thru_hole", "circle", 0.635, 0, 1.4, 1.4, 0.8),
-        ("4", "thru_hole", "circle", 1.905, 0, 1.4, 1.4, 0.8),
+        ("1", "thru_hole", "rect", -1.905, 0, 0.95, 1.6, 0.65),
+        ("2", "thru_hole", "oval", -0.635, 0, 0.95, 1.6, 0.65),
+        ("3", "thru_hole", "oval", 0.635, 0, 0.95, 1.6, 0.65),
+        ("4", "thru_hole", "oval", 1.905, 0, 0.95, 1.6, 0.65),
     ]
     for i, lbl in enumerate(btn_labels):
-        sx = bx0 + 12.0 + i * 17.2
-        sy = by0 + 78.5
+        sx = bx0 + 10.0 + i * 15.6
+        sy = by0 + 74.5
         add_fp("Button_Switch_THT:SW_PUSH_6mm", f"SW{i + 1}", lbl, sx, sy, "F.Cu", sw_pads)
-        add_fp("LED_THT:LED_D5.0mm-4_RGB", f"D{i + 1}", f"RGB_{lbl}", sx, sy - 13.0, "F.Cu", rgb_pads)
+        add_fp("LED_THT:LED_D5.0mm-4_RGB", f"D{i + 1}", f"RGB_{lbl}", sx, sy - 12.5, "F.Cu", rgb_pads)
 
-    # Bottom Side: Daisy Seed 2x20-pin 2.54 mm headers (15.24 mm row spacing, 50.8 mm long)
+    # Bottom Side: Daisy Seed 2x20-pin 2.54 mm headers — centered in the clear corridor between Row 1 (Y=20) & Row 2 (Y=44)!
     daisy_pads = []
     for p in range(20):
         px = -24.13 + p * 2.54
         daisy_pads.append((str(p + 1), "thru_hole", "circle", px, -7.62, 1.7, 1.7, 1.0))
         daisy_pads.append((str(40 - p), "thru_hole", "circle", px, 7.62, 1.7, 1.7, 1.0))
     add_fp("Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical",
-           "U_DAISY", "Daisy_Seed_Rev7", bx0 + 79.0, by0 + 50.0, "B.Cu", daisy_pads)
+           "U_DAISY", "Daisy_Seed_Rev7", bx0 + 66.0, by0 + 32.0, "B.Cu", daisy_pads)
 
-    # Bottom Side: Analog ICs (Top-Left Zone) & LED Driver (Bottom-Right Zone)
+    # Bottom Side: Analog ICs & LED Driver — placed strictly in clear open corridors (ZERO THT/SMD overlap)
     soic8 = [
         (str(i + 1), "smd", "roundrect", -2.7, -1.905 + i * 1.27, 1.5, 0.6, 0) for i in range(4)
     ] + [
@@ -471,23 +471,23 @@ def write_kicad_pcb(path: str) -> None:
     ] + [
         (str(16 - i), "smd", "roundrect", 2.9, -2.275 + i * 0.65, 1.4, 0.4, 0) for i in range(8)
     ]
-    add_fp("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "U1", "OPA1656_L", bx0 + 18.0, by0 + 34.0, "B.Cu", soic8)
-    add_fp("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "U2", "OPA1656_R", bx0 + 18.0, by0 + 48.0, "B.Cu", soic8)
-    add_fp("Package_SO:TSSOP-16_4.4x5mm_P0.65mm", "U4", "ADG1436", bx0 + 34.0, by0 + 41.0, "B.Cu", tssop16)
-    add_fp("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "U3", "OPA1656_OUT", bx0 + 18.0, by0 + 62.0, "B.Cu", soic8)
-    add_fp("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "U_NEG", "LT1054", bx0 + 34.0, by0 + 18.0, "B.Cu", soic8)
-    add_fp("Package_SO:TSSOP-16_4.4x5mm_P0.65mm", "U5", "LP5018", bx0 + 79.0, by0 + 68.0, "B.Cu", tssop16)
+    add_fp("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "U1", "OPA1656_L", bx0 + 18.0, by0 + 32.0, "B.Cu", soic8)
+    add_fp("Package_SO:TSSOP-16_4.4x5mm_P0.65mm", "U4", "ADG1436", bx0 + 31.0, by0 + 32.0, "B.Cu", tssop16)
+    add_fp("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "U2", "OPA1656_R", bx0 + 18.0, by0 + 53.0, "B.Cu", soic8)
+    add_fp("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "U3", "OPA1656_OUT", bx0 + 31.0, by0 + 53.0, "B.Cu", soic8)
+    add_fp("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "U_NEG", "LT1054", bx0 + 39.0, by0 + 10.5, "B.Cu", soic8)
+    add_fp("Package_SO:TSSOP-16_4.4x5mm_P0.65mm", "U5", "LP5018", bx0 + 64.0, by0 + 53.0, "B.Cu", tssop16)
 
-    # Bottom Side: JST-XH Headers (Top edge for Audio & Power, Bottom edge for FS2)
+    # Bottom Side: JST-XH Headers (Top edge for Audio & Power, Bottom edge for FS2 & BYP)
     def jst_pads(n):
         return [(str(i + 1), "thru_hole", "rect" if i == 0 else "circle",
                  -((n - 1) * 1.25) + i * 2.5, 0, 1.7, 1.7, 0.9) for i in range(n)]
 
-    add_fp("Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical", "J_AUD", "FX_IO", bx0 + 22.0, by0 + 10.0, "B.Cu", jst_pads(6))
-    add_fp("Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "J_PWR", "9V_IN", bx0 + 55.0, by0 + 10.0, "B.Cu", jst_pads(2))
-    add_fp("Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "J_RLY_PWR", "RLY_9V", bx0 + 66.0, by0 + 10.0, "B.Cu", jst_pads(2))
-    add_fp("Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "J_FS2", "FS2", bx0 + 82.0, by0 + 90.0, "B.Cu", jst_pads(2))
-    add_fp("Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "J_BYP", "BYP_SENSE", bx0 + 30.0, by0 + 90.0, "B.Cu", jst_pads(2))
+    add_fp("Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical", "J_AUD", "FX_IO", bx0 + 21.0, by0 + 9.0, "B.Cu", jst_pads(6))
+    add_fp("Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "J_PWR", "9V_IN", bx0 + 56.0, by0 + 9.0, "B.Cu", jst_pads(2))
+    add_fp("Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "J_RLY_PWR", "RLY_9V", bx0 + 68.0, by0 + 9.0, "B.Cu", jst_pads(2))
+    add_fp("Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "J_BYP", "BYP_SENSE", bx0 + 25.6, by0 + 85.0, "B.Cu", jst_pads(2))
+    add_fp("Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "J_FS2", "FS2", bx0 + 72.4, by0 + 85.0, "B.Cu", jst_pads(2))
 
     lines.append(")")
     with open(path, "w", encoding="utf-8") as f:
@@ -880,7 +880,7 @@ def write_drill_template_pdf(path: str) -> None:
     # Header
     pdf.color_fill(0.1, 0.14, 0.22)
     pdf.text(15 * MM, 14 * MM, "RETROPEDAL - MUSIKDING 1590XX TRUE 1:1 DRILL TEMPLATE (PRINT AT 100% / NO SCALING)", size=10.0, font="F2")
-    pdf.text(15 * MM, 20 * MM, "Enclosure: 121 x 145 x 39 mm | PCB: 110 x 98 mm centered horizontally, top edge 19.5 mm from north wall", size=7.8, font="F1")
+    pdf.text(15 * MM, 20 * MM, "Enclosure: 121 x 145 x 39 mm | PCB: 98 x 92 mm (<=100x100 JLCPCB tier) centered horizontally, top edge 20.0 mm from north wall", size=7.6, font="F1")
 
     # 50 mm Print Scale Calibration Ruler
     rx, ry = 145 * MM, 25 * MM
@@ -898,26 +898,26 @@ def write_drill_template_pdf(path: str) -> None:
     pdf.color_stroke(0.0, 0.0, 0.0)
     pdf.line_width(1.2)
     pdf.rect(ox * MM, oy * MM, 121.0 * MM, 145.0 * MM)
-    # Dashed PCB outline (110 x 98 mm, centered X -> +5.5 mm, Y -> +19.5 mm from top)
-    pcb_x, pcb_y = ox + 5.5, oy + 19.5
+    # Dashed PCB outline (98 x 92 mm, centered X -> +11.5 mm, Y -> +20.0 mm from top)
+    pcb_x, pcb_y = ox + 11.5, oy + 20.0
     pdf.color_stroke(0.45, 0.55, 0.65)
     pdf.line_width(0.5)
-    pdf.rect(pcb_x * MM, pcb_y * MM, 110.0 * MM, 98.0 * MM)
+    pdf.rect(pcb_x * MM, pcb_y * MM, 98.0 * MM, 92.0 * MM)
     pdf.color_fill(0.35, 0.45, 0.55)
-    pdf.text((pcb_x + 2) * MM, (pcb_y + 4) * MM, "PCB OUTLINE (110 x 98 mm)", size=6.0, font="F1")
+    pdf.text((pcb_x + 2) * MM, (pcb_y + 4) * MM, "PCB OUTLINE (98 x 92 mm)", size=6.0, font="F1")
 
     # 10x Alpha 9mm Pots (7.2 mm drill) — exact KiCad coords relative to PCB origin
     pot_labels = ["CHAR", "MOVE", "DIFF", "TEXT", "MIX", "TILT", "DRIFT", "SENS", "ECHO", "OUT"]
     for i, lbl in enumerate(pot_labels):
         col, row = i % 5, i // 5
-        hole(pcb_x, pcb_y, 12.0 + col * 21.5, 22.0 + row * 26.0, 7.2, f"{lbl} (7.2)")
+        hole(pcb_x, pcb_y, 10.0 + col * 19.5, 20.0 + row * 24.0, 7.2, f"{lbl} (7.2)")
 
-    # 6x Omron B32-1010 Button Caps (6.5 mm drill) + 6x 5mm LED Bezels (8.0 mm drill, 13.0 mm above SW)
+    # 6x Omron B32-1010 Button Caps (6.5 mm drill) + 6x 5mm LED Bezels (8.0 mm drill, 12.5 mm above SW)
     btn_labels = ["CHAR", "MOVE", "DIFF", "TEXT", "ALT", "PRE"]
     for i, lbl in enumerate(btn_labels):
-        sx = 12.0 + i * 17.2
-        hole(pcb_x, pcb_y, sx, 78.5, 6.5, f"SW:{lbl} (6.5)")
-        hole(pcb_x, pcb_y, sx, 65.5, 8.0, "LED (8.0)", label_above=True)
+        sx = 10.0 + i * 15.6
+        hole(pcb_x, pcb_y, sx, 74.5, 6.5, f"SW:{lbl} (6.5)")
+        hole(pcb_x, pcb_y, sx, 62.0, 8.0, "LED (8.0)", label_above=True)
 
     # 2x Footswitches (12.2 mm drill) centered in bottom 27.5 mm clearance
     hole(ox, oy, 121.0 / 2.0 - 28.0, 129.0, 12.2, "FS1 BYPASS (12.2)")
