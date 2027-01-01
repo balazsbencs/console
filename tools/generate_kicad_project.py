@@ -910,14 +910,14 @@ def write_drill_template_pdf(path: str) -> None:
     pot_labels = ["CHAR", "MOVE", "DIFF", "TEXT", "MIX", "TILT", "DRIFT", "SENS", "ECHO", "OUT"]
     for i, lbl in enumerate(pot_labels):
         col, row = i % 5, i // 5
-        hole(pcb_x, pcb_y, 10.0 + col * 19.5, 20.0 + row * 24.0, 7.2, f"{lbl} (7.2)")
+        hole(pcb_x, pcb_y, 10.0 + col * 19.5, 17.0 + row * 29.0, 7.2, f"{lbl} (7.2)")
 
     # 6x Omron B32-1010 Button Caps (6.5 mm drill) + 6x 5mm LED Bezels (8.0 mm drill, 12.5 mm above SW)
     btn_labels = ["CHAR", "MOVE", "DIFF", "TEXT", "ALT", "PRE"]
     for i, lbl in enumerate(btn_labels):
         sx = 10.0 + i * 15.6
-        hole(pcb_x, pcb_y, sx, 74.5, 6.5, f"SW:{lbl} (6.5)")
-        hole(pcb_x, pcb_y, sx, 62.0, 8.0, "LED (8.0)", label_above=True)
+        hole(pcb_x, pcb_y, sx, 75.5, 6.5, f"SW:{lbl} (6.5)")
+        hole(pcb_x, pcb_y, sx, 63.0, 8.0, "LED (8.0)", label_above=True)
 
     # 2x Footswitches (12.2 mm drill) centered in bottom 27.5 mm clearance
     hole(ox, oy, 121.0 / 2.0 - 28.0, 129.0, 12.2, "FS1 BYPASS (12.2)")

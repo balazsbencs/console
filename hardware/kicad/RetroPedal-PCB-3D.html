@@ -298,7 +298,7 @@
     for (let i = 0; i < 10; i++) {
       const col = i % 5, row = Math.floor(i / 5);
       const px = ox(10.0 + col * 19.5);
-      const py = oy(20.0 + row * 24.0);
+      const py = oy(17.0 + row * 29.0);
       addBox(top, px, py, BT, 9.6, 10.6, 6.2, '#1f2937', 1.0);
       addCylinder(top, px, py, BT + 6.2, 3.4, 5.0, '#94a3b8', 10);
       if (showKnobs) {
@@ -314,7 +314,7 @@
     const ledColors = ['#f59e0b', '#06b6d4', '#10b981', '#a855f7', '#3b82f6', '#f43f5e'];
     for (let i = 0; i < 6; i++) {
       const sx = ox(10.0 + i * 15.6);
-      const sy = oy(74.5);
+      const sy = oy(75.5);
       addBox(top, sx, sy, BT, 6.0, 6.0, 4.3, '#334155', 1.0);
       addBox(top, sx, sy, BT + 4.3, 3.2, 3.2, 3.0, '#64748b', 1.0);
       addCylinder(top, sx, sy, BT + 7.3, 3.0, 5.7, '#e2e8f0', 12, btnLabels[i]);
