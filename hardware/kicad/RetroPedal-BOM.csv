@@ -1,0 +1,38 @@
+Designator,Qty,Value,Footprint,MPN / Part,Notes
+U_DAISY,1,Daisy Seed Rev7,2x20 2.54mm Socket,Electrosmith Daisy Seed,Mount on low-profile female headers
+"U1,U2,U3",3,OPA1656,SOIC-8,OPA1656IDR,Low-noise FET-input dual op-amp (+/-9VA)
+U4,1,ADG1436,TSSOP-16,ADG1436BRUZ,Dual SPDT +/-9V analog switch (0/-12dB pad)
+U_NEG,1,LT1054,SOIC-8,LT1054IS8,25 kHz charge pump for -9VA rail
+U_LDO,1,AP2112K-5.0,SOT-23-5,AP2112K-5.0TRG1,Dedicated 5V/600mA LDO for RGB LED anodes
+U5,1,LP5018,VSSOP-28,LP5018RSMR / LP5018DGS,18-ch 29kHz PWM RGB LED driver (alt: TLC59116)
+Q1,1,AO3401A,SOT-23,AO3401A,P-MOSFET reverse polarity protection
+D_Z1,1,BZT52C10,SOD-123,BZT52C10,10V Zener for Q1 Vgs clamp
+D_TVS,1,SMBJ15A,SMB,SMBJ15A,Input ESD / overvoltage protection
+"D_CLAMP1,D_CLAMP2",2,BAT54S,SOT-23,BAT54S,Dual Schottky ADC protection clamp to 3V3A/AGND
+FB1,1,220R @ 100MHz,0805,BLM21PG221SN1D,2A ferrite bead isolating Daisy VIN
+RV1-RV10,10,10kB Linear,Alpha 9mm Vertical,RD901F-40-15F-B10K,10 panel potentiometers (D15-D24)
+SW1-SW6,6,Tactile 6x6mm Tall,THT 6x6mm,Omron B3F-1052,7.3mm tall projected-stem tact for B32 cap (D0-D5)
+CAP1-CAP6,6,6mm Round Cap,Snap-on 6mm,Omron B32-1010,Snap-on round cap (~13mm total height -> ~4.5mm above 1590XX lid; 6.5mm drill)
+D1-D6,6,RGB Common Anode,5mm 4-pin THT,5mm Diffused CA RGB,"Anodes to +5V_LED, cathodes to LP5018 OUT0-17; solder at ~8.5mm height into 5mm bezels"
+BZ1-BZ6,6,5mm LED Bezel,Panel 8mm,Musikding 5mm Chrome/Black Bezel,"Panel mount bezels for D1-D6 (8.0mm drill, 8.5mm above SW1-SW6)"
+"C_IN_L,C_IN_R",2,1uF / 50V Film,5mm Pitch Film,WIMA MKS2 1uF,Input DC blocking (0.16 Hz HPF with 1M)
+"C_OUT_L,C_OUT_R",2,10uF / 25V NP,Radial 5mm,Nichicon UES1E100MEM,Output DC blocking (non-polar)
+C_BULK1,1,220uF / 25V,Radial 8mm,Panasonic FR 220uF,Main 9V bulk reservoir
+"C_P1,C_CP2,C_N1",3,100uF / 25V,Radial 6.3mm,Panasonic FR 100uF,+/-9VA RC filter & charge pump reservoir
+C_D1,1,47uF / 25V,Radial 5mm,Panasonic FR 47uF,Daisy VIN decoupling
+"C_CP1,C_LDO1,C_LDO2",3,10uF / 25V,0805 X5R,10uF 25V,LT1054 flying cap & 5V LDO caps
+C_DECOUP,26,100nF / 50V,0805 X7R,100nF X7R,"IC decoupling, 10x pot filters, 7x button debounce"
+"C_RF_L,C_RF_R",2,220pF C0G,0805,220pF NP0/C0G,Input RF low-pass filter
+"C_FB_L,C_FB_R",2,150pF C0G,0805,150pF NP0/C0G,Pad stage ultrasonic roll-off
+"R_IN_L,R_IN_R",2,1M 1%,0805,1M 1%,Always-on Hi-Z input impedance
+"R_G1,R_O1-R_O4",5,100k 1%,0805,100k 1%,MOSFET gate + output bias/anti-pop pull-downs
+"R_P3-R_P6,R_PAD_PD,R_EN",6,10k 1%,0805,10k 1%,"Pad stage 0dB resistors, D8 pull-down, LP5018 EN"
+"R_I2C1,R_I2C2",2,4.7k 1%,0805,4.7k 1%,I2C1 SCL/SDA pull-ups to 3V3D
+R_IREF,1,5.1k 1%,0805,5.1k 1%,LP5018 constant-current ref (~15 mA/ch)
+"R_PAD_L,R_PAD_R",2,2.49k 1%,0805,2.49k 1%,Pad stage -12.1 dB feedback resistors
+"R_RF_L,R_RF_R",2,1k 1%,0805,1k 1%,Input series protection / RF filter
+"R_ADC_L,R_ADC_R,R_OUT_L,R_OUT_R",4,100R 1%,0805,100R 1%,ADC clamp series & output isolation
+"R_P1,R_N1",2,10R 1/4W,0805/1206,10R 1%,+/-9VA RC filter series resistors
+J_AUD,1,JST-XH 6-pin,2.5mm THT,B6B-XH-A,FX_IN L/R & FX_OUT L/R to Relay Bypass board
+"J_PWR,J_RLY_PWR,J_FS2,J_BYP",4,JST-XH 2-pin,2.5mm THT,B2B-XH-A,"9V in, Relay 9V tap, FS2, optional Bypass sense"
+ENC,1,1590XX Natural,145x121x39mm,Musikding 1590XX,Standard natural aluminum enclosure
